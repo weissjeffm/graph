@@ -149,21 +149,25 @@ class NodeItem(QGraphicsItem):
 
 
 class EdgeItem(QGraphicsLineItem):
-    """Directed Arrow Edge between two NodeItems with Selection & Inspection."""
+    """Directed or Bidirectional Arrow Edge between two NodeItems with Selection & Status Styling."""
     
-    def __init__(self, source_node: NodeItem, target_node: NodeItem, relation: str, properties: dict, parent=None):
+    def __init__(self, source_node: NodeItem, target_node: NodeItem, relation: str, properties: dict, is_registered: bool = True, is_symmetric: bool = False, parent=None):
         super().__init__(parent)
         self.source_node = source_node
         self.target_node = target_node
         self.relation = relation
         self.properties = properties
+        self.is_registered = is_registered
+        self.is_symmetric = is_symmetric
         
         self.source_node.edges.append(self)
         self.target_node.edges.append(self)
         
         self.setZValue(1)
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
-        self.setToolTip(f"{self.source_node.name} ──[:{self.relation}]──► {self.target_node.name}")
+        symbol = f"◄──[:{self.relation}]──►" if self.is_symmetric else f"──[:{self.relation}]──►"
+        status_suffix = "" if self.is_registered else " [⚠️ Ad-hoc Unregistered]"
+        self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}{status_suffix}")
         self.adjust()
 
     def adjust(self):
@@ -194,17 +198,23 @@ class EdgeItem(QGraphicsLineItem):
         
         painter.setRenderHint(QPainter.Antialiasing)
         
-        # 1. Color & Width based on selection
+        # 1. Color, Width & Pen Style based on selection & registration
         if self.isSelected():
-            pen = QPen(QColor("#60A5FA"), 3.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+            line_color = QColor("#60A5FA") # Selected Cyan
+            pen_style = Qt.DashLine if not self.is_registered else Qt.SolidLine
+            pen = QPen(line_color, 3.2, pen_style, Qt.RoundCap, Qt.RoundJoin)
+        elif not self.is_registered:
+            line_color = QColor("#F87171") # Soft red for unregistered relations
+            pen = QPen(line_color, 2.0, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin)
         else:
-            pen = QPen(QColor("#9CA3AF"), 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+            line_color = QColor("#9CA3AF") # Neutral grey for registered relations
+            pen = QPen(line_color, 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
 
         painter.setPen(pen)
         painter.drawLine(line)
 
-        # 2. Draw Arrow Head at Target
-        arrow_size = 12.0
+        # 2. Draw Arrow Head at Target (and at Source if symmetric)
+        arrow_size = 11.0
         angle = math.atan2(-line.dy(), line.dx())
         dest_p = line.p2()
         
@@ -212,21 +222,45 @@ class EdgeItem(QGraphicsLineItem):
         arrow_p2 = dest_p - QPointF(math.sin(angle + math.pi - math.pi / 3) * arrow_size, math.cos(angle + math.pi - math.pi / 3) * arrow_size)
         
         arrow_head = QPolygonF([dest_p, arrow_p1, arrow_p2])
-        painter.setBrush(QBrush(pen.color()))
+        painter.setBrush(QBrush(line_color))
+        painter.setPen(Qt.NoPen)
         painter.drawPolygon(arrow_head)
+
+        if self.is_symmetric:
+            # Draw reverse arrow head at source for symmetric relationships
+            src_p = line.p1()
+            src_arrow_p1 = src_p + QPointF(math.sin(angle + math.pi / 3) * arrow_size, math.cos(angle + math.pi / 3) * arrow_size)
+            src_arrow_p2 = src_p + QPointF(math.sin(angle + math.pi - math.pi / 3) * arrow_size, math.cos(angle + math.pi - math.pi / 3) * arrow_size)
+            src_arrow_head = QPolygonF([src_p, src_arrow_p1, src_arrow_p2])
+            painter.drawPolygon(src_arrow_head)
 
         # 3. Draw Relation Label with Background Box
         mid_point = (line.p1() + line.p2()) / 2
         font = QFont("Sans-Serif", 8, QFont.Bold)
         painter.setFont(font)
         
-        label_rect = QRectF(mid_point.x() - 45, mid_point.y() - 10, 90, 20)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QBrush(QColor(17, 24, 39, 210))) # Dark pill background
+        badge_text = f":{self.relation}" if self.is_registered else f"⚠️ :{self.relation}"
+        label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
+        
+        if not self.is_registered:
+            bg_color = QColor(127, 29, 29, 230) # Soft red pill background
+            border_color = QColor("#EF4444")
+            text_color = QColor("#FECACA")
+        elif self.isSelected():
+            bg_color = QColor(30, 58, 138, 230)
+            border_color = QColor("#60A5FA")
+            text_color = QColor("#FFFFFF")
+        else:
+            bg_color = QColor(17, 24, 39, 210)
+            border_color = QColor("#374151")
+            text_color = QColor("#D1D5DB")
+            
+        painter.setPen(QPen(border_color, 1.0))
+        painter.setBrush(QBrush(bg_color))
         painter.drawRoundedRect(label_rect, 4, 4)
         
-        painter.setPen(QColor("#FFFFFF") if self.isSelected() else QColor("#D1D5DB"))
-        painter.drawText(label_rect, Qt.AlignCenter, self.relation)
+        painter.setPen(text_color)
+        painter.drawText(label_rect, Qt.AlignCenter, badge_text)
 
 
 class GraphView(QGraphicsView):
@@ -675,6 +709,14 @@ class GraphExplorerApp(QMainWindow):
         self.lbl_edge_endpoints.setStyleSheet("color: #60A5FA; font-weight: bold;")
         f_edge.addRow("Connection:", self.lbl_edge_endpoints)
         
+        self.lbl_edge_status = QLabel("")
+        f_edge.addRow("Schema Status:", self.lbl_edge_status)
+        
+        self.btn_promote_edge = QPushButton("✨ Promote to Official RelationType")
+        self.btn_promote_edge.setObjectName("secondaryBtn")
+        self.btn_promote_edge.clicked.connect(self._promote_selected_edge)
+        f_edge.addRow(self.btn_promote_edge)
+        
         self.edit_edge_rel = QLineEdit()
         f_edge.addRow("Relation:", self.edit_edge_rel)
         
@@ -890,11 +932,16 @@ class GraphExplorerApp(QMainWindow):
             src = self.node_items_map.get(r["source_id"])
             tgt = self.node_items_map.get(r["target_id"])
             if src and tgt:
+                rel = r["relation"]
+                is_reg = self.engine.is_registered_relation(rel)
+                is_sym = self.engine.is_symmetric_relation(rel)
                 edge_item = EdgeItem(
                     source_node=src,
                     target_node=tgt,
-                    relation=r["relation"],
-                    properties=json.loads(r["properties"] or "{}")
+                    relation=rel,
+                    properties=json.loads(r["properties"] or "{}"),
+                    is_registered=is_reg,
+                    is_symmetric=is_sym
                 )
                 self.scene.addItem(edge_item)
 
@@ -943,10 +990,12 @@ class GraphExplorerApp(QMainWindow):
         self.list_neighbors.clear()
         for edge in node_item.edges:
             if edge.source_node == node_item:
-                text = f"──[:{edge.relation}]──► [{edge.target_node.node_type}] {edge.target_node.name}"
+                arrow = "◄──►" if edge.is_symmetric else "──►"
+                text = f"{arrow}[:{edge.relation}] [{edge.target_node.node_type}] {edge.target_node.name}"
                 target_id = edge.target_node.node_id
             else:
-                text = f"◄──[:{edge.relation}]── [{edge.source_node.node_type}] {edge.source_node.name}"
+                arrow = "◄──►" if edge.is_symmetric else "◄──"
+                text = f"{arrow}[:{edge.relation}] [{edge.source_node.node_type}] {edge.source_node.name}"
                 target_id = edge.source_node.node_id
                 
             item = QListWidgetItem(text)
@@ -967,9 +1016,35 @@ class GraphExplorerApp(QMainWindow):
         self.group_neighbors.setVisible(False)
         self.right_panel.setCurrentIndex(0)
         
-        self.lbl_edge_endpoints.setText(f"[{edge_item.source_node.name}] ──► [{edge_item.target_node.name}]")
+        arrow = "◄──►" if edge_item.is_symmetric else "──►"
+        self.lbl_edge_endpoints.setText(f"[{edge_item.source_node.name}] {arrow} [{edge_item.target_node.name}]")
         self.edit_edge_rel.setText(edge_item.relation)
         self.edit_edge_props.setText(json.dumps(edge_item.properties, indent=2))
+        
+        is_reg = self.engine.is_registered_relation(edge_item.relation)
+        is_sym = self.engine.is_symmetric_relation(edge_item.relation)
+        
+        if is_reg:
+            sym_text = " (⇄ Symmetric)" if is_sym else ""
+            self.lbl_edge_status.setText(f"✓ Official RelationType{sym_text}")
+            self.lbl_edge_status.setStyleSheet("color: #34D399; font-size: 11px; font-weight: bold;")
+            self.btn_promote_edge.setVisible(False)
+        else:
+            self.lbl_edge_status.setText("⚠️ Ad-hoc / Unregistered Relation")
+            self.lbl_edge_status.setStyleSheet("color: #F87171; font-size: 11px; font-weight: bold;")
+            self.btn_promote_edge.setVisible(True)
+
+    def _promote_selected_edge(self):
+        if not self.selected_edge_item:
+            return
+        rel = self.selected_edge_item.relation.strip()
+        if not rel:
+            return
+        self.engine.register_relation_type(rel, {"description": f"Registered RelationType :{rel}"})
+        self.selected_edge_item.is_registered = True
+        self.selected_edge_item.update()
+        self._on_edge_selected(self.selected_edge_item)
+        QMessageBox.information(self, "Promoted", f"Relation ':{rel}' is now registered as an official RelationType in the schema!")
 
     def _save_node_changes(self):
         if not self.selected_node_item:
@@ -1020,7 +1095,10 @@ class GraphExplorerApp(QMainWindow):
         
         edge.relation = new_rel
         edge.properties = props
+        edge.is_registered = self.engine.is_registered_relation(new_rel)
+        edge.is_symmetric = self.engine.is_symmetric_relation(new_rel)
         edge.update()
+        self._on_edge_selected(edge)
         QMessageBox.information(self, "Saved", f"Edge ':{new_rel}' updated successfully.")
 
     def _delete_selected_node(self):
