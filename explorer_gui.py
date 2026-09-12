@@ -4,7 +4,7 @@ Native Desktop Graph Explorer for SQLite Property Graph.
 Built with PySide6 (Qt 6) for Fedora / Linux.
 Features:
 - Physics Force-Directed Interactive Canvas
-- Touchpad Pinch-to-Zoom & Smooth Navigation
+- 2-Finger Touchpad Pan/Scroll & Pinch-to-Zoom with Scale Limits
 - Live Node Inspection & Click-to-Traverse
 - Spreading Activation Simulator with Energy Heatmap Glow
 - Cypher Macro Expansion Playground
@@ -111,7 +111,6 @@ class NodeItem(QGraphicsItem):
         font = QFont("Sans-Serif", 9, QFont.Bold)
         painter.setFont(font)
         
-        # Display Name centered
         display_text = self.name if len(self.name) <= 16 else self.name[:14] + ".."
         text_rect = QRectF(-self.radius - 20, -self.radius, 2 * self.radius + 40, 2 * self.radius)
         painter.drawText(text_rect, Qt.AlignCenter | Qt.TextWordWrap, display_text)
@@ -165,7 +164,6 @@ class EdgeItem(QGraphicsLineItem):
         if length == 0.0:
             return
         
-        # Offset end points so arrow touches node boundary
         src_offset = (line.unitVector().dx() * self.source_node.radius, line.unitVector().dy() * self.source_node.radius)
         tgt_offset = (line.unitVector().dx() * self.target_node.radius, line.unitVector().dy() * self.target_node.radius)
         
@@ -210,9 +208,12 @@ class EdgeItem(QGraphicsLineItem):
 
 
 class GraphView(QGraphicsView):
-    """Zoomable, Pannable Interactive Graph Canvas with Force Physics & Touchpad Gestures."""
+    """Zoomable, Pannable Interactive Graph Canvas with Clamped Zoom Limits & 2-Finger Scrolling."""
     
     node_selected = Signal(object)
+    
+    MIN_ZOOM = 0.25  # Minimum zoom scale (prevents collapsing to a single pixel)
+    MAX_ZOOM = 3.50  # Maximum zoom scale
     
     def __init__(self, scene, parent=None):
         super().__init__(scene, parent)
@@ -220,7 +221,7 @@ class GraphView(QGraphicsView):
         self.setDragMode(QGraphicsView.RubberBandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.AnchorViewCenter)
-        self.setBackgroundBrush(QBrush(QColor("#111827"))) # Dark Gray / Slate
+        self.setBackgroundBrush(QBrush(QColor("#111827"))) # Dark Slate
         
         # Enable Touchpad Pinch Gesture on Viewport
         self.viewport().grabGesture(Qt.PinchGesture)
@@ -230,34 +231,63 @@ class GraphView(QGraphicsView):
         self.physics_timer.timeout.connect(self._step_physics)
         self.physics_steps = 0
 
+    def apply_zoom(self, factor: float):
+        """Applies zoom factor while strictly clamping within [MIN_ZOOM, MAX_ZOOM]."""
+        current_zoom = self.transform().m11()
+        new_zoom = current_zoom * factor
+        
+        if new_zoom < self.MIN_ZOOM:
+            factor = self.MIN_ZOOM / current_zoom
+        elif new_zoom > self.MAX_ZOOM:
+            factor = self.MAX_ZOOM / current_zoom
+            
+        if abs(factor - 1.0) > 0.001:
+            self.scale(factor, factor)
+
     def viewportEvent(self, event: QEvent) -> bool:
         # 1. Native Trackpad Pinch Gestures (Wayland / libinput)
         if event.type() == QEvent.NativeGesture:
             if event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
                 factor = 1.0 + event.value()
-                if 0.5 < factor < 1.5:
-                    self.scale(factor, factor)
+                self.apply_zoom(factor)
                 return True
         # 2. Qt Gesture Event (Pinch Gesture)
         elif event.type() == QEvent.Gesture:
             gesture_event = event
             pinch = gesture_event.gesture(Qt.PinchGesture)
             if pinch:
-                scale_factor = pinch.scaleFactor()
-                if 0.5 < scale_factor < 1.5:
-                    self.scale(scale_factor, scale_factor)
+                self.apply_zoom(pinch.scaleFactor())
                 return True
         return super().viewportEvent(event)
 
     def wheelEvent(self, event):
-        factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
-        self.scale(factor, factor)
+        # If Ctrl is held -> Zoom
+        if event.modifiers() & Qt.ControlModifier:
+            delta = event.angleDelta().y()
+            if delta != 0:
+                factor = 1.12 if delta > 0 else 1.0 / 1.12
+                self.apply_zoom(factor)
+            event.accept()
+        else:
+            # 2-Finger Touchpad Scroll or Mouse Wheel -> Smooth Pan/Scroll in X and Y
+            pixel_delta = event.pixelDelta()
+            angle_delta = event.angleDelta()
+            
+            dx = pixel_delta.x() if not pixel_delta.isNull() else (angle_delta.x() / 2.0)
+            dy = pixel_delta.y() if not pixel_delta.isNull() else (angle_delta.y() / 2.0)
+            
+            if dx != 0 or dy != 0:
+                h_bar = self.horizontalScrollBar()
+                v_bar = self.verticalScrollBar()
+                h_bar.setValue(int(h_bar.value() - dx))
+                v_bar.setValue(int(v_bar.value() - dy))
+            event.accept()
 
     def mousePressEvent(self, event):
         item = self.itemAt(event.pos())
         if isinstance(item, NodeItem):
             self.node_selected.emit(item)
-        elif event.button() == Qt.RightButton:
+        elif event.button() == Qt.RightButton or event.button() == Qt.MiddleButton:
             self.setDragMode(QGraphicsView.ScrollHandDrag)
         super().mousePressEvent(event)
 
@@ -268,7 +298,7 @@ class GraphView(QGraphicsView):
     def start_physics(self, steps=100):
         self.physics_steps = steps
         if not self.physics_timer.isActive():
-            self.physics_timer.start(16) # ~60fps
+            self.physics_timer.start(16)
 
     def _step_physics(self):
         nodes = [i for i in self.scene().items() if isinstance(i, NodeItem)]
@@ -283,7 +313,7 @@ class GraphView(QGraphicsView):
         spring_len = 160.0
         center_gravity = 0.002
 
-        # 1. Node Repulsion (Coulomb)
+        # 1. Repulsion
         for i, n1 in enumerate(nodes):
             for n2 in nodes[i + 1:]:
                 dx = n1.x() - n2.x()
@@ -296,7 +326,7 @@ class GraphView(QGraphicsView):
                     n1.velocity += QPointF(fx, fy)
                     n2.velocity -= QPointF(fx, fy)
 
-        # 2. Edge Springs (Hooke)
+        # 2. Springs
         edges = [i for i in self.scene().items() if isinstance(i, EdgeItem)]
         for e in edges:
             n1 = e.source_node
@@ -310,7 +340,7 @@ class GraphView(QGraphicsView):
             n1.velocity += QPointF(fx, fy)
             n2.velocity -= QPointF(fx, fy)
 
-        # 3. Center Gravity & Velocity Update
+        # 3. Center Gravity & Position Update
         for n in nodes:
             n.velocity += QPointF(-n.x() * center_gravity, -n.y() * center_gravity)
             n.velocity *= damping
@@ -379,23 +409,34 @@ class GraphExplorerApp(QMainWindow):
         
         toolbar.addSpacing(15)
         
-        # Layout & View Controls
-        relayout_btn = QPushButton("Re-Layout / Settle Physics")
-        relayout_btn.setObjectName("secondaryBtn")
-        relayout_btn.clicked.connect(lambda: self.view.start_physics(120))
-        toolbar.addWidget(relayout_btn)
+        # Zoom +/- and Layout Controls
+        zoom_in_btn = QPushButton("🔍 +")
+        zoom_in_btn.setObjectName("secondaryBtn")
+        zoom_in_btn.setToolTip("Zoom In (or pinch / Ctrl+scroll)")
+        zoom_in_btn.clicked.connect(lambda: self.view.apply_zoom(1.2))
+        toolbar.addWidget(zoom_in_btn)
+        
+        zoom_out_btn = QPushButton("🔍 -")
+        zoom_out_btn.setObjectName("secondaryBtn")
+        zoom_out_btn.setToolTip("Zoom Out (or pinch / Ctrl+scroll)")
+        zoom_out_btn.clicked.connect(lambda: self.view.apply_zoom(1.0 / 1.2))
+        toolbar.addWidget(zoom_out_btn)
         
         reset_view_btn = QPushButton("Fit In View")
         reset_view_btn.setObjectName("secondaryBtn")
         reset_view_btn.clicked.connect(self._fit_in_view)
         toolbar.addWidget(reset_view_btn)
         
+        relayout_btn = QPushButton("Re-Layout Physics")
+        relayout_btn.setObjectName("secondaryBtn")
+        relayout_btn.clicked.connect(lambda: self.view.start_physics(120))
+        toolbar.addWidget(relayout_btn)
+        
         main_layout.addLayout(toolbar)
         
-        # 2. Central Splitter (Canvas on Left, Inspector/Tools on Right)
+        # 2. Central Splitter
         splitter = QSplitter(Qt.Horizontal)
         
-        # Graphics View
         self.scene = QGraphicsScene(self)
         self.scene.setSceneRect(-2000, -2000, 4000, 4000)
         self.view = GraphView(self.scene)
@@ -406,19 +447,15 @@ class GraphExplorerApp(QMainWindow):
         right_panel = QTabWidget()
         right_panel.setMinimumWidth(380)
         
-        # Tab 1: Inspector
         self.tab_inspector = self._build_inspector_tab()
         right_panel.addTab(self.tab_inspector, "Inspector")
         
-        # Tab 2: Spreading Activation
         self.tab_activation = self._build_activation_tab()
         right_panel.addTab(self.tab_activation, "Spreading Activation")
         
-        # Tab 3: Cypher Macro Playground
         self.tab_cypher = self._build_cypher_tab()
         right_panel.addTab(self.tab_cypher, "Cypher Macros")
         
-        # Tab 4: Add Data
         self.tab_add = self._build_add_data_tab()
         right_panel.addTab(self.tab_add, "Add Entity / Edge")
         
