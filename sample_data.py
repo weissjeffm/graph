@@ -11,7 +11,9 @@ def populate_sample_data(db_path: str = "graph.db"):
 
     # 1. People (demonstrating format_string: "$first_name $last_name")
     engine.upsert_node("person_me", "Person", properties={"first_name": "Jeff", "last_name": "Weiss", "role": "Parent"})
+    engine.upsert_node("person_sarah", "Person", properties={"first_name": "Sarah", "last_name": "Weiss", "role": "Parent"})
     engine.upsert_node("person_serena", "Person", properties={"first_name": "Serena", "last_name": "Weiss", "gender": "female", "birthday": "2012-05-14", "allergy": "peanuts"})
+    engine.upsert_node("person_leo", "Person", properties={"first_name": "Leo", "last_name": "Weiss", "gender": "male", "birthday": "2015-09-20"})
     engine.upsert_node("person_coach_dave", "Person", properties={"first_name": "Coach", "last_name": "Dave", "phone": "555-0199", "role": "Head Coach"})
     engine.upsert_node("person_maya", "Person", properties={"first_name": "Maya", "last_name": "Lin", "gender": "female", "role": "Teammate"})
     engine.upsert_node("person_dr_smith", "Person", properties={"first_name": "Dr.", "last_name": "Smith", "role": "Pediatrician", "clinic": "Metro Health"})
@@ -49,8 +51,12 @@ def populate_sample_data(db_path: str = "graph.db"):
     })
 
     # Edges
-    # Family
+    # Family (spouse_of, child_of)
+    engine.upsert_edge("person_me", "person_sarah", "spouse_of")
     engine.upsert_edge("person_serena", "person_me", "child_of")
+    engine.upsert_edge("person_serena", "person_sarah", "child_of")
+    engine.upsert_edge("person_leo", "person_me", "child_of")
+    engine.upsert_edge("person_leo", "person_sarah", "child_of")
     
     # Sports & School
     engine.upsert_edge("person_serena", "org_spikers", "member_of", {"jersey": 12, "position": "Setter"})
