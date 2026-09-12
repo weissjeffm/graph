@@ -338,19 +338,42 @@ class GraphView(QGraphicsView):
                 v_bar.setValue(int(v_bar.value() - dy))
             event.accept()
 
+    def _find_node_at_pos(self, view_pos) -> Optional[NodeItem]:
+        """Finds a NodeItem under or near the given viewport position."""
+        item = self.itemAt(view_pos)
+        if isinstance(item, NodeItem):
+            return item
+        scene_pos = self.mapToScene(view_pos)
+        rect = QRectF(scene_pos.x() - 20, scene_pos.y() - 20, 40, 40)
+        for it in self.scene().items(rect):
+            if isinstance(it, NodeItem):
+                return it
+        return None
+
     def mousePressEvent(self, event):
         item = self.itemAt(event.pos())
         
-        # Shift+Click on a Node = Start Drag-to-Connect
-        if event.button() == Qt.LeftButton and (event.modifiers() & Qt.ShiftModifier) and isinstance(item, NodeItem):
-            self.connecting_source = item
-            scene_pos = self.mapToScene(event.pos())
-            self.temp_connection_line = QGraphicsLineItem(QLineF(item.pos(), scene_pos))
-            self.temp_connection_line.setPen(QPen(QColor("#60A5FA"), 2.5, Qt.DashLine))
-            self.temp_connection_line.setZValue(10)
-            self.scene().addItem(self.temp_connection_line)
-            event.accept()
-            return
+        # Shift+Click or Shift+Drag connection
+        if event.button() == Qt.LeftButton and (event.modifiers() & Qt.ShiftModifier):
+            node_target = self._find_node_at_pos(event.pos())
+            if node_target:
+                app = self.window()
+                active_selected = getattr(app, 'selected_node_item', None)
+                # Two-step Shift+Click: if Node A is already selected and user Shift+Clicks Node B -> Connect!
+                if active_selected and active_selected != node_target:
+                    self.create_edge_requested.emit(active_selected.node_id, node_target.node_id)
+                    event.accept()
+                    return
+                else:
+                    # One-step Shift+Drag: start drawing rubberband connection line from this node
+                    self.connecting_source = node_target
+                    scene_pos = self.mapToScene(event.pos())
+                    self.temp_connection_line = QGraphicsLineItem(QLineF(node_target.pos(), scene_pos))
+                    self.temp_connection_line.setPen(QPen(QColor("#60A5FA"), 2.5, Qt.DashLine))
+                    self.temp_connection_line.setZValue(10)
+                    self.scene().addItem(self.temp_connection_line)
+                    event.accept()
+                    return
             
         if event.button() == Qt.LeftButton:
             if isinstance(item, NodeItem):
@@ -378,7 +401,7 @@ class GraphView(QGraphicsView):
             self.scene().removeItem(self.temp_connection_line)
             self.temp_connection_line = None
             
-            target_item = self.itemAt(event.pos())
+            target_item = self._find_node_at_pos(event.pos())
             if isinstance(target_item, NodeItem) and target_item != self.connecting_source:
                 self.create_edge_requested.emit(self.connecting_source.node_id, target_item.node_id)
                 
@@ -633,7 +656,7 @@ class GraphExplorerApp(QMainWindow):
         layout = QVBoxLayout(widget)
         
         # Instruction banner
-        self.lbl_inspect_hint = QLabel("💡 Tip: Click node or edge to edit. Hold Shift+Drag between nodes to connect. Press Delete to remove.")
+        self.lbl_inspect_hint = QLabel("💡 Tip: Click node/edge to edit. Select Node A and Shift+Click Node B to connect (or Shift+Drag). Press Delete to remove.")
         self.lbl_inspect_hint.setWordWrap(True)
         self.lbl_inspect_hint.setStyleSheet("color: #9CA3AF; font-size: 11px;")
         layout.addWidget(self.lbl_inspect_hint)
@@ -692,7 +715,7 @@ class GraphExplorerApp(QMainWindow):
         
         self.combo_conn_relation = QComboBox()
         self.combo_conn_relation.setEditable(True)
-        self.combo_conn_relation.addItems(["member_of", "child_of", "located_at", "occurs_at", "manages", "references", "contains", "allowed_relation", "instance_of"])
+        self.combo_conn_relation.addItems(self.engine.get_registered_relations())
         f_conn.addRow("Relation:", self.combo_conn_relation)
         
         self.combo_conn_target = QComboBox()
@@ -1005,6 +1028,13 @@ class GraphExplorerApp(QMainWindow):
             item.setData(Qt.UserRole, target_id)
             self.list_neighbors.addItem(item)
 
+        # Refresh connect dropdown relations
+        current_rel = self.combo_conn_relation.currentText()
+        self.combo_conn_relation.clear()
+        self.combo_conn_relation.addItems(self.engine.get_registered_relations())
+        if current_rel:
+            self.combo_conn_relation.setEditText(current_rel)
+
     def _on_edge_selected(self, edge_item: Optional[EdgeItem]):
         self.selected_edge_item = edge_item
         self.selected_node_item = None
@@ -1146,28 +1176,76 @@ class GraphExplorerApp(QMainWindow):
         
         dialog = QDialog(self)
         dialog.setWindowTitle("Connect Nodes")
+        dialog.setMinimumWidth(360)
         form = QFormLayout(dialog)
         
-        lbl = QLabel(f"Create edge from <b>{src_name}</b> to <b>{tgt_name}</b>:")
-        lbl.setStyleSheet("color: #60A5FA;")
+        lbl = QLabel(f"Create edge: <b>{src_name}</b> ──► <b>{tgt_name}</b>")
+        lbl.setStyleSheet("color: #60A5FA; font-size: 13px;")
+        lbl.setWordWrap(True)
         form.addRow(lbl)
         
         combo_rel = QComboBox()
         combo_rel.setEditable(True)
-        combo_rel.addItems(["member_of", "child_of", "located_at", "occurs_at", "manages", "references", "contains", "allowed_relation", "instance_of"])
+        registered = self.engine.get_registered_relations()
+        combo_rel.addItems(registered)
+        
+        # Intelligent relation suggestion based on node types
+        suggested = "member_of"
+        if src_node and tgt_node:
+            s_type = src_node.node_type
+            t_type = tgt_node.node_type
+            if s_type == "Person" and t_type == "Organization":
+                suggested = "member_of"
+            elif s_type == "Person" and t_type == "Place":
+                suggested = "lives_at"
+            elif s_type == "Person" and t_type == "Person":
+                suggested = "spouse_of"
+            elif s_type == "Event" and t_type == "Place":
+                suggested = "located_at"
+            elif s_type == "Event" and t_type == "Person":
+                suggested = "participant"
+            elif s_type == "Document":
+                suggested = "references"
+            elif s_type == "ChatSession" and t_type == "Person":
+                suggested = "participant"
+                
+        idx = combo_rel.findText(suggested)
+        if idx >= 0:
+            combo_rel.setCurrentIndex(idx)
+        else:
+            combo_rel.setEditText(suggested)
+            
         form.addRow("Relation:", combo_rel)
+        
+        lbl_help = QLabel("Select from registered relations or type custom relation.")
+        lbl_help.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        form.addRow(lbl_help)
         
         btn_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         btn_box.accepted.connect(dialog.accept)
         btn_box.rejected.connect(dialog.reject)
         form.addRow(btn_box)
         
+        combo_rel.setFocus()
+        
         if dialog.exec() == QDialog.Accepted:
             relation = combo_rel.currentText().strip()
             if relation:
                 self.engine.upsert_edge(source_id, target_id, relation)
                 self.engine.conn.commit()
-                self.load_graph_data(mode="all")
+                
+                modes = ["all", "data", "schema"]
+                current_mode = modes[self.mode_combo.currentIndex()]
+                self.load_graph_data(mode=current_mode)
+                
+                # Auto-select the newly created edge and open inspector
+                for item in self.scene.items():
+                    if isinstance(item, EdgeItem):
+                        if item.source_node.node_id == source_id and item.target_node.node_id == target_id and item.relation == relation:
+                            self.scene.clearSelection()
+                            item.setSelected(True)
+                            self._on_edge_selected(item)
+                            break
 
     def _prompt_create_node_at_pos(self, canvas_x: float, canvas_y: float):
         dialog = QDialog(self)
@@ -1302,13 +1380,19 @@ class GraphExplorerApp(QMainWindow):
             
         self.engine.upsert_edge(source_id, target_id, relation)
         self.engine.conn.commit()
-        self.load_graph_data(mode="all")
         
-        # Reselect source node
-        node_item = self.node_items_map.get(source_id)
-        if node_item:
-            node_item.setSelected(True)
-            self._on_node_selected(node_item)
+        modes = ["all", "data", "schema"]
+        current_mode = modes[self.mode_combo.currentIndex()]
+        self.load_graph_data(mode=current_mode)
+        
+        # Select the newly created edge in inspector
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                if item.source_node.node_id == source_id and item.target_node.node_id == target_id and item.relation == relation:
+                    self.scene.clearSelection()
+                    item.setSelected(True)
+                    self._on_edge_selected(item)
+                    break
         QMessageBox.information(self, "Connected", f"Edge {source_id} ──[:{relation}]──► {target_id} created.")
 
     def _on_neighbor_double_clicked(self, item: QListWidgetItem):
