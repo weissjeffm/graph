@@ -191,5 +191,20 @@ class GraphEngine:
             "property_keys": sorted(keys)
         }
 
+
+    def delete_node(self, node_id: str):
+        """Deletes a node and its attached edges."""
+        self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (node_id, node_id))
+        self.conn.execute("DELETE FROM nodes WHERE id = ?;", (node_id,))
+        self.conn.commit()
+
+    def delete_edge(self, source_id: str, target_id: str, relation: str):
+        """Deletes a specific edge."""
+        self.conn.execute(
+            "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?;",
+            (source_id, target_id, relation)
+        )
+        self.conn.commit()
+
     def close(self):
         self.conn.close()

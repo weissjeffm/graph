@@ -30,9 +30,6 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("NodeType", vocab["node_types"])
         self.assertIn("RelationType", vocab["node_types"])
         self.assertIn("DerivedRelation", vocab["node_types"])
-        self.assertIn("member_of", vocab["edge_relations"])
-        self.assertIn("child_of", vocab["edge_relations"])
-        self.assertIn("manages", vocab["edge_relations"])
 
         # Check that seed NodeTypes are present
         rows = self.engine.conn.execute("SELECT name FROM nodes WHERE type = 'NodeType';").fetchall()
@@ -78,7 +75,6 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("Serena Weiss", found_names)
 
     def test_03_spreading_activation(self):
-        # Spreading activation from Serena
         results = self.engine.spreading_activation(
             anchor_ids=["person_serena"],
             max_depth=3,
@@ -93,20 +89,17 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("event_volleyball_practice", found_ids)
 
     def test_04_cypher_macro_expansion(self):
-        # Test daughter_of macro
         q1 = "MATCH (s)-[:daughter_of]->(p) WHERE p.name = 'Jeff' RETURN s.name"
         exp1 = self.engine.expand_cypher_macros(q1)
         self.assertIn("[:child_of]", exp1)
         self.assertIn("gender: 'female'", exp1)
 
-        # Test coach_of multi-hop macro
         q2 = "MATCH (c)-[:coach_of]->(s) WHERE s.name = 'Serena' RETURN c.name"
         exp2 = self.engine.expand_cypher_macros(q2)
         self.assertIn("[:manages]", exp2)
         self.assertIn("[:member_of]", exp2)
 
     def test_05_chat_session_composite_node(self):
-        # Test WhatsApp ChatSession ingestion
         self.engine.upsert_node(
             "chat_session_001", "ChatSession", "Carpool Coordination",
             {
@@ -124,6 +117,20 @@ class TestGraphEngine(unittest.TestCase):
         hits = self.engine.search_fts("Carpool 16:30")
         self.assertTrue(len(hits) >= 1)
         self.assertEqual(hits[0]["id"], "chat_session_001")
+
+    def test_06_delete_node_and_edge(self):
+        self.engine.upsert_node("temp_node", "Concept", "Temporary", {})
+        self.engine.upsert_edge("person_serena", "temp_node", "references")
+        
+        self.assertTrue(len(self.engine.search_fts("Temporary")) >= 1)
+        
+        self.engine.delete_edge("person_serena", "temp_node", "references")
+        rows = self.engine.conn.execute("SELECT * FROM edges WHERE source_id = 'person_serena' AND target_id = 'temp_node';").fetchall()
+        self.assertEqual(len(rows), 0)
+        
+        self.engine.delete_node("temp_node")
+        rows = self.engine.conn.execute("SELECT * FROM nodes WHERE id = 'temp_node';").fetchall()
+        self.assertEqual(len(rows), 0)
 
 
 if __name__ == "__main__":

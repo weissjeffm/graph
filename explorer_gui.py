@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-Native Desktop Graph Explorer for SQLite Property Graph.
+Native Desktop Graph Explorer & Editor for SQLite Property Graph.
 Built with PySide6 (Qt 6) for Fedora / Linux.
 Features:
 - Physics Force-Directed Interactive Canvas
-- 2-Finger Touchpad Pan/Scroll & Pinch-to-Zoom with Scale Limits
-- Live Node Inspection & Click-to-Traverse
-- Spreading Activation Simulator with Energy Heatmap Glow
+- Select & Edit Nodes and Edges (Name, Type, Relation, JSON Properties)
+- Delete Nodes & Edges (UI Button, Context Menu, or Delete Key)
+- Right-Click Canvas to Create New Nodes at Click Position
+- Drag-to-Connect Nodes (Hold Shift and Drag from Node A to Node B)
+- Connect via Searchable Target Dropdown in Inspector
+- Touchpad Pinch-to-Zoom & 2-Finger Pan with Zoom Boundaries
+- Spreading Activation Simulator with Visual Energy Heatmap Glow
 - Cypher Macro Expansion Playground
 - Full-Text Search (FTS5) & Mode Filtering (Data vs Schema)
-- Interactive Node/Edge Insertion
 """
 
 import json
@@ -22,16 +25,17 @@ from PySide6.QtCore import (
     QEvent, QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
 )
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPolygonF
+    QAction, QBrush, QColor, QFont, QIcon, QKeySequence, QPainter,
+    QPainterPath, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDoubleSpinBox, QFormLayout, QFrame,
-    QGestureEvent, QGraphicsItem, QGraphicsLineItem, QGraphicsScene,
-    QGraphicsView, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
-    QPinchGesture, QPushButton, QSlider, QSpinBox, QSplitter,
-    QStyleFactory, QTableWidget, QTableWidgetItem, QTabWidget,
-    QTextEdit, QVBoxLayout, QWidget
+    QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+    QFormLayout, QFrame, QGestureEvent, QGraphicsItem, QGraphicsLineItem,
+    QGraphicsScene, QGraphicsView, QGroupBox, QHBoxLayout, QHeaderView,
+    QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QMainWindow, QMenu, QMessageBox, QPinchGesture, QPushButton,
+    QSlider, QSpinBox, QSplitter, QStyleFactory, QTableWidget,
+    QTableWidgetItem, QTabWidget, QTextEdit, QVBoxLayout, QWidget
 )
 
 from graph_engine import GraphEngine
@@ -55,7 +59,7 @@ DEFAULT_NODE_COLOR = QColor("#6B7280")  # Neutral Grey
 
 
 class NodeItem(QGraphicsItem):
-    """Interactive Graphical Node with Physics and Energy Glow."""
+    """Interactive Graphical Node with Physics, Energy Glow, and Drag-to-Connect."""
     
     def __init__(self, node_id: str, node_type: str, name: str, properties: dict, parent=None):
         super().__init__(parent)
@@ -76,10 +80,10 @@ class NodeItem(QGraphicsItem):
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
         self.setZValue(2)
-        self.setToolTip(f"[{self.node_type}] {self.name} (ID: {self.node_id})")
+        self.setToolTip(f"[{self.node_type}] {self.name}\nID: {self.node_id}\n(Hold Shift & Drag to connect)")
 
     def boundingRect(self) -> QRectF:
-        glow_margin = 15.0 if self.energy > 0 else 6.0
+        glow_margin = 15.0 if self.energy > 0 else 8.0
         r = self.radius + glow_margin
         return QRectF(-r, -r, 2 * r, 2 * r)
 
@@ -115,7 +119,7 @@ class NodeItem(QGraphicsItem):
         text_rect = QRectF(-self.radius - 20, -self.radius, 2 * self.radius + 40, 2 * self.radius)
         painter.drawText(text_rect, Qt.AlignCenter | Qt.TextWordWrap, display_text)
 
-        # If energy > 0, show score badge below
+        # 4. Energy Score Badge
         if self.energy > 0:
             painter.setPen(QColor("#FBBF24"))
             badge_font = QFont("Sans-Serif", 8, QFont.Bold)
@@ -140,7 +144,7 @@ class NodeItem(QGraphicsItem):
 
 
 class EdgeItem(QGraphicsLineItem):
-    """Directed Arrow Edge between two NodeItems."""
+    """Directed Arrow Edge between two NodeItems with Selection & Inspection."""
     
     def __init__(self, source_node: NodeItem, target_node: NodeItem, relation: str, properties: dict, parent=None):
         super().__init__(parent)
@@ -153,7 +157,8 @@ class EdgeItem(QGraphicsLineItem):
         self.target_node.edges.append(self)
         
         self.setZValue(1)
-        self.setPen(QPen(QColor("#9CA3AF"), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        self.setFlag(QGraphicsItem.ItemIsSelectable, True)
+        self.setToolTip(f"{self.source_node.name} ──[:{self.relation}]──► {self.target_node.name}")
         self.adjust()
 
     def adjust(self):
@@ -171,6 +176,10 @@ class EdgeItem(QGraphicsLineItem):
         p2 = QPointF(self.target_node.pos().x() - tgt_offset[0], self.target_node.pos().y() - tgt_offset[1])
         self.setLine(QLineF(p1, p2))
 
+    def boundingRect(self) -> QRectF:
+        extra = 15.0
+        return QRectF(self.line().p1(), self.line().p2()).normalized().adjusted(-extra, -extra, extra, extra)
+
     def paint(self, painter: QPainter, option, widget=None):
         if not self.source_node or not self.target_node:
             return
@@ -180,13 +189,17 @@ class EdgeItem(QGraphicsLineItem):
         
         painter.setRenderHint(QPainter.Antialiasing)
         
-        # 1. Draw Line
-        pen = self.pen()
+        # 1. Color & Width based on selection
+        if self.isSelected():
+            pen = QPen(QColor("#60A5FA"), 3.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        else:
+            pen = QPen(QColor("#9CA3AF"), 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+
         painter.setPen(pen)
         painter.drawLine(line)
 
         # 2. Draw Arrow Head at Target
-        arrow_size = 11.0
+        arrow_size = 12.0
         angle = math.atan2(-line.dy(), line.dx())
         dest_p = line.p2()
         
@@ -197,23 +210,31 @@ class EdgeItem(QGraphicsLineItem):
         painter.setBrush(QBrush(pen.color()))
         painter.drawPolygon(arrow_head)
 
-        # 3. Draw Relation Label at Center
+        # 3. Draw Relation Label with Background Box
         mid_point = (line.p1() + line.p2()) / 2
-        painter.setPen(QColor("#D1D5DB"))
-        font = QFont("Sans-Serif", 8)
+        font = QFont("Sans-Serif", 8, QFont.Bold)
         painter.setFont(font)
         
-        label_rect = QRectF(mid_point.x() - 40, mid_point.y() - 10, 80, 20)
+        label_rect = QRectF(mid_point.x() - 45, mid_point.y() - 10, 90, 20)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QBrush(QColor(17, 24, 39, 210))) # Dark pill background
+        painter.drawRoundedRect(label_rect, 4, 4)
+        
+        painter.setPen(QColor("#FFFFFF") if self.isSelected() else QColor("#D1D5DB"))
         painter.drawText(label_rect, Qt.AlignCenter, self.relation)
 
 
 class GraphView(QGraphicsView):
-    """Zoomable, Pannable Interactive Graph Canvas with Clamped Zoom Limits & 2-Finger Scrolling."""
+    """Zoomable, Pannable Interactive Graph Canvas with Drag-to-Connect and Touchpad Gestures."""
     
     node_selected = Signal(object)
+    edge_selected = Signal(object)
+    create_edge_requested = Signal(str, str) # (source_id, target_id)
+    create_node_requested = Signal(float, float) # (canvas_x, canvas_y)
+    delete_selected_requested = Signal()
     
-    MIN_ZOOM = 0.25  # Minimum zoom scale (prevents collapsing to a single pixel)
-    MAX_ZOOM = 3.50  # Maximum zoom scale
+    MIN_ZOOM = 0.25
+    MAX_ZOOM = 3.50
     
     def __init__(self, scene, parent=None):
         super().__init__(scene, parent)
@@ -223,8 +244,12 @@ class GraphView(QGraphicsView):
         self.setResizeAnchor(QGraphicsView.AnchorViewCenter)
         self.setBackgroundBrush(QBrush(QColor("#111827"))) # Dark Slate
         
-        # Enable Touchpad Pinch Gesture on Viewport
+        # Touchpad Pinch Gesture
         self.viewport().grabGesture(Qt.PinchGesture)
+        
+        # Drag-to-Connect state
+        self.connecting_source: Optional[NodeItem] = None
+        self.temp_connection_line: Optional[QGraphicsLineItem] = None
         
         # Physics simulation timer
         self.physics_timer = QTimer(self)
@@ -232,26 +257,21 @@ class GraphView(QGraphicsView):
         self.physics_steps = 0
 
     def apply_zoom(self, factor: float):
-        """Applies zoom factor while strictly clamping within [MIN_ZOOM, MAX_ZOOM]."""
         current_zoom = self.transform().m11()
         new_zoom = current_zoom * factor
-        
         if new_zoom < self.MIN_ZOOM:
             factor = self.MIN_ZOOM / current_zoom
         elif new_zoom > self.MAX_ZOOM:
             factor = self.MAX_ZOOM / current_zoom
-            
         if abs(factor - 1.0) > 0.001:
             self.scale(factor, factor)
 
     def viewportEvent(self, event: QEvent) -> bool:
-        # 1. Native Trackpad Pinch Gestures (Wayland / libinput)
         if event.type() == QEvent.NativeGesture:
             if event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
                 factor = 1.0 + event.value()
                 self.apply_zoom(factor)
                 return True
-        # 2. Qt Gesture Event (Pinch Gesture)
         elif event.type() == QEvent.Gesture:
             gesture_event = event
             pinch = gesture_event.gesture(Qt.PinchGesture)
@@ -261,7 +281,6 @@ class GraphView(QGraphicsView):
         return super().viewportEvent(event)
 
     def wheelEvent(self, event):
-        # If Ctrl is held -> Zoom
         if event.modifiers() & Qt.ControlModifier:
             delta = event.angleDelta().y()
             if delta != 0:
@@ -269,13 +288,10 @@ class GraphView(QGraphicsView):
                 self.apply_zoom(factor)
             event.accept()
         else:
-            # 2-Finger Touchpad Scroll or Mouse Wheel -> Smooth Pan/Scroll in X and Y
             pixel_delta = event.pixelDelta()
             angle_delta = event.angleDelta()
-            
             dx = pixel_delta.x() if not pixel_delta.isNull() else (angle_delta.x() / 2.0)
             dy = pixel_delta.y() if not pixel_delta.isNull() else (angle_delta.y() / 2.0)
-            
             if dx != 0 or dy != 0:
                 h_bar = self.horizontalScrollBar()
                 v_bar = self.verticalScrollBar()
@@ -285,15 +301,100 @@ class GraphView(QGraphicsView):
 
     def mousePressEvent(self, event):
         item = self.itemAt(event.pos())
-        if isinstance(item, NodeItem):
-            self.node_selected.emit(item)
-        elif event.button() == Qt.RightButton or event.button() == Qt.MiddleButton:
+        
+        # Shift+Click on a Node = Start Drag-to-Connect
+        if event.button() == Qt.LeftButton and (event.modifiers() & Qt.ShiftModifier) and isinstance(item, NodeItem):
+            self.connecting_source = item
+            scene_pos = self.mapToScene(event.pos())
+            self.temp_connection_line = QGraphicsLineItem(QLineF(item.pos(), scene_pos))
+            self.temp_connection_line.setPen(QPen(QColor("#60A5FA"), 2.5, Qt.DashLine))
+            self.temp_connection_line.setZValue(10)
+            self.scene().addItem(self.temp_connection_line)
+            event.accept()
+            return
+            
+        if event.button() == Qt.LeftButton:
+            if isinstance(item, NodeItem):
+                self.node_selected.emit(item)
+            elif isinstance(item, EdgeItem):
+                self.edge_selected.emit(item)
+            else:
+                self.node_selected.emit(None)
+                
+        elif event.button() == Qt.MiddleButton or (event.button() == Qt.RightButton and not item):
             self.setDragMode(QGraphicsView.ScrollHandDrag)
+            
         super().mousePressEvent(event)
 
+    def mouseMoveEvent(self, event):
+        if self.connecting_source and self.temp_connection_line:
+            scene_pos = self.mapToScene(event.pos())
+            self.temp_connection_line.setLine(QLineF(self.connecting_source.pos(), scene_pos))
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
     def mouseReleaseEvent(self, event):
+        if self.connecting_source and self.temp_connection_line:
+            self.scene().removeItem(self.temp_connection_line)
+            self.temp_connection_line = None
+            
+            target_item = self.itemAt(event.pos())
+            if isinstance(target_item, NodeItem) and target_item != self.connecting_source:
+                self.create_edge_requested.emit(self.connecting_source.node_id, target_item.node_id)
+                
+            self.connecting_source = None
+            event.accept()
+            return
+            
         self.setDragMode(QGraphicsView.RubberBandDrag)
         super().mouseReleaseEvent(event)
+
+    def contextMenuEvent(self, event):
+        item = self.itemAt(event.pos())
+        menu = QMenu(self)
+        menu.setStyleSheet("""
+            QMenu { background-color: #1F2937; color: #F9FAFB; border: 1px solid #374151; padding: 4px; }
+            QMenu::item { padding: 6px 20px; }
+            QMenu::item:selected { background-color: #3B82F6; }
+        """)
+        
+        scene_pt = self.mapToScene(event.pos())
+        
+        if isinstance(item, NodeItem):
+            self.scene().clearSelection()
+            item.setSelected(True)
+            self.node_selected.emit(item)
+            
+            act_edit = menu.addAction(f"✏️ Inspect & Edit '{item.name}'")
+            act_edit.triggered.connect(lambda: self.node_selected.emit(item))
+            
+            act_del = menu.addAction(f"🗑️ Delete Node '{item.name}'")
+            act_del.triggered.connect(self.delete_selected_requested.emit)
+            
+        elif isinstance(item, EdgeItem):
+            self.scene().clearSelection()
+            item.setSelected(True)
+            self.edge_selected.emit(item)
+            
+            act_del = menu.addAction(f"🗑️ Delete Edge ':{item.relation}'")
+            act_del.triggered.connect(self.delete_selected_requested.emit)
+            
+        else:
+            act_add = menu.addAction("➕ Create Node Here...")
+            act_add.triggered.connect(lambda: self.create_node_requested.emit(scene_pt.x(), scene_pt.y()))
+            
+            act_fit = menu.addAction("🔍 Fit All in View")
+            act_fit.triggered.connect(lambda: self.window()._fit_in_view() if hasattr(self.window(), '_fit_in_view') else None)
+            
+        menu.exec(event.globalPos())
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+            self.delete_selected_requested.emit()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
 
     def start_physics(self, steps=100):
         self.physics_steps = steps
@@ -340,7 +441,7 @@ class GraphView(QGraphicsView):
             n1.velocity += QPointF(fx, fy)
             n2.velocity -= QPointF(fx, fy)
 
-        # 3. Center Gravity & Position Update
+        # 3. Center Gravity & Update
         for n in nodes:
             n.velocity += QPointF(-n.x() * center_gravity, -n.y() * center_gravity)
             n.velocity *= damping
@@ -349,15 +450,15 @@ class GraphView(QGraphicsView):
 
 
 class GraphExplorerApp(QMainWindow):
-    """Main Application Window."""
+    """Main Application Window with Interactive Graph Editing."""
     
     def __init__(self, db_path: str = "graph.db"):
         super().__init__()
         self.db_path = db_path
         self.engine = GraphEngine(db_path)
         
-        self.setWindowTitle("Graph Node Explorer - SQLite Property Graph")
-        self.resize(1300, 850)
+        self.setWindowTitle("Graph Node Explorer & Editor - SQLite Property Graph")
+        self.resize(1350, 880)
         self.setStyleSheet("""
             QMainWindow { background-color: #111827; color: #F9FAFB; }
             QWidget { background-color: #111827; color: #F9FAFB; font-family: 'Segoe UI', 'Ubuntu', sans-serif; }
@@ -370,6 +471,8 @@ class GraphExplorerApp(QMainWindow):
             QPushButton:pressed { background-color: #1D4ED8; }
             QPushButton#secondaryBtn { background-color: #374151; color: #E5E7EB; }
             QPushButton#secondaryBtn:hover { background-color: #4B5563; }
+            QPushButton#dangerBtn { background-color: #DC2626; color: white; }
+            QPushButton#dangerBtn:hover { background-color: #B91C1C; }
             QTableWidget { background-color: #1F2937; gridline-color: #374151; border: 1px solid #374151; }
             QHeaderView::section { background-color: #111827; color: #9CA3AF; padding: 4px; border: 1px solid #374151; }
             QGroupBox { border: 1px solid #374151; border-radius: 6px; margin-top: 12px; padding-top: 10px; font-weight: bold; }
@@ -377,6 +480,9 @@ class GraphExplorerApp(QMainWindow):
         """)
         
         self.node_items_map: Dict[str, NodeItem] = {}
+        self.selected_node_item: Optional[NodeItem] = None
+        self.selected_edge_item: Optional[EdgeItem] = None
+        
         self._init_ui()
         self.load_graph_data(mode="all")
 
@@ -385,10 +491,9 @@ class GraphExplorerApp(QMainWindow):
         main_layout = QVBoxLayout(main_widget)
         main_layout.setContentsMargins(10, 10, 10, 10)
         
-        # 1. Top Control Bar
+        # 1. Top Toolbar
         toolbar = QHBoxLayout()
         
-        # Mode Selector
         toolbar.addWidget(QLabel("View Mode:"))
         self.mode_combo = QComboBox()
         self.mode_combo.addItems(["All Nodes", "Data Entities Only", "Schema / Metamodel Only"])
@@ -397,9 +502,8 @@ class GraphExplorerApp(QMainWindow):
         
         toolbar.addSpacing(15)
         
-        # FTS Search Box
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Search graph (FTS5 keyword: e.g. Serena, Practice, Coach)...")
+        self.search_input.setPlaceholderText("Search graph (FTS5: Serena, Practice, Coach)...")
         self.search_input.returnPressed.connect(self._on_search)
         toolbar.addWidget(self.search_input)
         
@@ -409,23 +513,20 @@ class GraphExplorerApp(QMainWindow):
         
         toolbar.addSpacing(15)
         
-        # Zoom +/- and Layout Controls
         zoom_in_btn = QPushButton("🔍 +")
         zoom_in_btn.setObjectName("secondaryBtn")
-        zoom_in_btn.setToolTip("Zoom In (or pinch / Ctrl+scroll)")
         zoom_in_btn.clicked.connect(lambda: self.view.apply_zoom(1.2))
         toolbar.addWidget(zoom_in_btn)
         
         zoom_out_btn = QPushButton("🔍 -")
         zoom_out_btn.setObjectName("secondaryBtn")
-        zoom_out_btn.setToolTip("Zoom Out (or pinch / Ctrl+scroll)")
         zoom_out_btn.clicked.connect(lambda: self.view.apply_zoom(1.0 / 1.2))
         toolbar.addWidget(zoom_out_btn)
         
-        reset_view_btn = QPushButton("Fit In View")
-        reset_view_btn.setObjectName("secondaryBtn")
-        reset_view_btn.clicked.connect(self._fit_in_view)
-        toolbar.addWidget(reset_view_btn)
+        fit_btn = QPushButton("Fit In View")
+        fit_btn.setObjectName("secondaryBtn")
+        fit_btn.clicked.connect(self._fit_in_view)
+        toolbar.addWidget(fit_btn)
         
         relayout_btn = QPushButton("Re-Layout Physics")
         relayout_btn.setObjectName("secondaryBtn")
@@ -441,25 +542,33 @@ class GraphExplorerApp(QMainWindow):
         self.scene.setSceneRect(-2000, -2000, 4000, 4000)
         self.view = GraphView(self.scene)
         self.view.node_selected.connect(self._on_node_selected)
+        self.view.edge_selected.connect(self._on_edge_selected)
+        self.view.create_edge_requested.connect(self._prompt_create_edge)
+        self.view.create_node_requested.connect(self._prompt_create_node_at_pos)
+        self.view.delete_selected_requested.connect(self._delete_current_selection)
         splitter.addWidget(self.view)
         
         # Right Panel Tabs
-        right_panel = QTabWidget()
-        right_panel.setMinimumWidth(380)
+        self.right_panel = QTabWidget()
+        self.right_panel.setMinimumWidth(400)
         
+        # Tab 1: Inspector & Editor
         self.tab_inspector = self._build_inspector_tab()
-        right_panel.addTab(self.tab_inspector, "Inspector")
+        self.right_panel.addTab(self.tab_inspector, "Inspector & Editor")
         
+        # Tab 2: Spreading Activation
         self.tab_activation = self._build_activation_tab()
-        right_panel.addTab(self.tab_activation, "Spreading Activation")
+        self.right_panel.addTab(self.tab_activation, "Spreading Activation")
         
+        # Tab 3: Cypher Macros
         self.tab_cypher = self._build_cypher_tab()
-        right_panel.addTab(self.tab_cypher, "Cypher Macros")
+        self.right_panel.addTab(self.tab_cypher, "Cypher Macros")
         
+        # Tab 4: Add Entity
         self.tab_add = self._build_add_data_tab()
-        right_panel.addTab(self.tab_add, "Add Entity / Edge")
+        self.right_panel.addTab(self.tab_add, "Add New Entity")
         
-        splitter.addWidget(right_panel)
+        splitter.addWidget(self.right_panel)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 1)
         
@@ -470,28 +579,103 @@ class GraphExplorerApp(QMainWindow):
         widget = QWidget()
         layout = QVBoxLayout(widget)
         
-        self.lbl_node_title = QLabel("Select a node to inspect")
-        self.lbl_node_title.setFont(QFont("Sans-Serif", 13, QFont.Bold))
-        self.lbl_node_title.setStyleSheet("color: #60A5FA;")
-        layout.addWidget(self.lbl_node_title)
+        # Instruction banner
+        self.lbl_inspect_hint = QLabel("💡 Tip: Click node or edge to edit. Hold Shift+Drag between nodes to connect. Press Delete to remove.")
+        self.lbl_inspect_hint.setWordWrap(True)
+        self.lbl_inspect_hint.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        layout.addWidget(self.lbl_inspect_hint)
         
-        self.lbl_node_meta = QLabel("ID: - | Type: -")
-        self.lbl_node_meta.setStyleSheet("color: #9CA3AF;")
-        layout.addWidget(self.lbl_node_meta)
+        # --- Node Editor Group ---
+        self.group_node_editor = QGroupBox("Node Properties")
+        f_node = QFormLayout(self.group_node_editor)
         
-        group_props = QGroupBox("Node Properties")
-        box_props = QVBoxLayout(group_props)
-        self.txt_properties = QTextEdit()
-        self.txt_properties.setReadOnly(True)
-        box_props.addWidget(self.txt_properties)
-        layout.addWidget(group_props)
+        self.edit_node_id = QLineEdit()
+        self.edit_node_id.setReadOnly(True)
+        f_node.addRow("ID:", self.edit_node_id)
         
-        group_edges = QGroupBox("Connected Neighbors")
-        box_edges = QVBoxLayout(group_edges)
+        self.edit_node_name = QLineEdit()
+        f_node.addRow("Name:", self.edit_node_name)
+        
+        self.edit_node_type = QComboBox()
+        self.edit_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType", "DerivedRelation"])
+        f_node.addRow("Type:", self.edit_node_type)
+        
+        self.edit_node_props = QTextEdit()
+        self.edit_node_props.setMaximumHeight(130)
+        f_node.addRow("JSON Props:", self.edit_node_props)
+        
+        btn_box_node = QHBoxLayout()
+        self.btn_save_node = QPushButton("💾 Save Node Changes")
+        self.btn_save_node.clicked.connect(self._save_node_changes)
+        btn_box_node.addWidget(self.btn_save_node)
+        
+        self.btn_del_node = QPushButton("🗑️ Delete Node")
+        self.btn_del_node.setObjectName("dangerBtn")
+        self.btn_del_node.clicked.connect(self._delete_selected_node)
+        btn_box_node.addWidget(self.btn_del_node)
+        f_node.addRow(btn_box_node)
+        
+        layout.addWidget(self.group_node_editor)
+        
+        # --- Connect Selected Node to Target Group ---
+        self.group_connect = QGroupBox("Connect to Another Node")
+        f_conn = QFormLayout(self.group_connect)
+        
+        self.combo_conn_relation = QComboBox()
+        self.combo_conn_relation.setEditable(True)
+        self.combo_conn_relation.addItems(["member_of", "child_of", "located_at", "occurs_at", "manages", "references", "contains", "allowed_relation", "instance_of"])
+        f_conn.addRow("Relation:", self.combo_conn_relation)
+        
+        self.combo_conn_target = QComboBox()
+        self.combo_conn_target.setEditable(True)
+        f_conn.addRow("Target Node:", self.combo_conn_target)
+        
+        self.btn_add_edge_quick = QPushButton("🔗 Add Edge Connection")
+        self.btn_add_edge_quick.clicked.connect(self._quick_connect_from_selected)
+        f_conn.addRow(self.btn_add_edge_quick)
+        layout.addWidget(self.group_connect)
+        
+        # --- Edge Editor Group ---
+        self.group_edge_editor = QGroupBox("Edge Properties")
+        f_edge = QFormLayout(self.group_edge_editor)
+        
+        self.lbl_edge_endpoints = QLabel("Source ──► Target")
+        self.lbl_edge_endpoints.setStyleSheet("color: #60A5FA; font-weight: bold;")
+        f_edge.addRow("Connection:", self.lbl_edge_endpoints)
+        
+        self.edit_edge_rel = QLineEdit()
+        f_edge.addRow("Relation:", self.edit_edge_rel)
+        
+        self.edit_edge_props = QTextEdit()
+        self.edit_edge_props.setMaximumHeight(80)
+        f_edge.addRow("JSON Props:", self.edit_edge_props)
+        
+        btn_box_edge = QHBoxLayout()
+        self.btn_save_edge = QPushButton("💾 Save Edge Changes")
+        self.btn_save_edge.clicked.connect(self._save_edge_changes)
+        btn_box_edge.addWidget(self.btn_save_edge)
+        
+        self.btn_del_edge = QPushButton("🗑️ Delete Edge")
+        self.btn_del_edge.setObjectName("dangerBtn")
+        self.btn_del_edge.clicked.connect(self._delete_selected_edge)
+        btn_box_edge.addWidget(self.btn_del_edge)
+        f_edge.addRow(btn_box_edge)
+        
+        layout.addWidget(self.group_edge_editor)
+        
+        # --- Connected Neighbors List ---
+        self.group_neighbors = QGroupBox("Connected Neighbors")
+        box_n = QVBoxLayout(self.group_neighbors)
         self.list_neighbors = QListWidget()
         self.list_neighbors.itemDoubleClicked.connect(self._on_neighbor_double_clicked)
-        box_edges.addWidget(self.list_neighbors)
-        layout.addWidget(group_edges)
+        box_n.addWidget(self.list_neighbors)
+        layout.addWidget(self.group_neighbors)
+        
+        # Default state: hide edge group
+        self.group_edge_editor.setVisible(False)
+        self.group_node_editor.setVisible(False)
+        self.group_connect.setVisible(False)
+        self.group_neighbors.setVisible(False)
         
         return widget
 
@@ -572,14 +756,14 @@ class GraphExplorerApp(QMainWindow):
         widget = QWidget()
         layout = QVBoxLayout(widget)
         
-        group_node = QGroupBox("Create Node")
+        group_node = QGroupBox("Create New Entity Node")
         f1 = QFormLayout(group_node)
         self.in_node_id = QLineEdit()
         self.in_node_id.setPlaceholderText("e.g. person_alex")
         f1.addRow("ID:", self.in_node_id)
         
         self.in_node_type = QComboBox()
-        self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "NodeType", "RelationType"])
+        self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType"])
         f1.addRow("Type:", self.in_node_type)
         
         self.in_node_name = QLineEdit()
@@ -590,29 +774,10 @@ class GraphExplorerApp(QMainWindow):
         self.in_node_props.setPlaceholderText('{"birthday": "2014-06-10"}')
         f1.addRow("Properties (JSON):", self.in_node_props)
         
-        btn_add_node = QPushButton("Insert Node")
+        btn_add_node = QPushButton("➕ Insert Node into Graph")
         btn_add_node.clicked.connect(self._on_insert_node)
         f1.addRow(btn_add_node)
         layout.addWidget(group_node)
-        
-        group_edge = QGroupBox("Create Edge")
-        f2 = QFormLayout(group_edge)
-        self.in_edge_src = QLineEdit()
-        self.in_edge_src.setPlaceholderText("Source Node ID")
-        f2.addRow("Source ID:", self.in_edge_src)
-        
-        self.in_edge_rel = QComboBox()
-        self.in_edge_rel.addItems(["member_of", "child_of", "located_at", "occurs_at", "manages", "references", "contains", "instance_of", "allowed_relation"])
-        f2.addRow("Relation:", self.in_edge_rel)
-        
-        self.in_edge_tgt = QLineEdit()
-        self.in_edge_tgt.setPlaceholderText("Target Node ID")
-        f2.addRow("Target ID:", self.in_edge_tgt)
-        
-        btn_add_edge = QPushButton("Insert Edge")
-        btn_add_edge.clicked.connect(self._on_insert_edge)
-        f2.addRow(btn_add_edge)
-        layout.addWidget(group_edge)
         
         layout.addStretch()
         return widget
@@ -621,6 +786,7 @@ class GraphExplorerApp(QMainWindow):
         self.scene.clear()
         self.node_items_map.clear()
         self.list_anchor_select.clear()
+        self.combo_conn_target.clear()
         
         if mode == "schema":
             sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation');"
@@ -634,7 +800,7 @@ class GraphExplorerApp(QMainWindow):
         if total == 0:
             return
             
-        radius_circle = max(250, total * 25)
+        radius_circle = max(260, total * 26)
         for i, r in enumerate(node_rows):
             angle = (2 * math.pi * i) / total
             x = math.cos(angle) * radius_circle
@@ -650,9 +816,11 @@ class GraphExplorerApp(QMainWindow):
             self.scene.addItem(node_item)
             self.node_items_map[r["id"]] = node_item
             
+            # Add to anchor and target selectors
             item_widget = QListWidgetItem(f"[{r['type']}] {r['name']} ({r['id']})")
             item_widget.setData(Qt.UserRole, r["id"])
             self.list_anchor_select.addItem(item_widget)
+            self.combo_conn_target.addItem(f"[{r['type']}] {r['name']}", r["id"])
 
         # Load Edges
         edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
@@ -675,13 +843,36 @@ class GraphExplorerApp(QMainWindow):
         modes = ["all", "data", "schema"]
         self.load_graph_data(mode=modes[index])
 
-    def _on_node_selected(self, node_item: NodeItem):
-        self.lbl_node_title.setText(node_item.name)
-        self.lbl_node_meta.setText(f"ID: {node_item.node_id} | Type: {node_item.node_type}")
+    def _on_node_selected(self, node_item: Optional[NodeItem]):
+        self.selected_node_item = node_item
+        self.selected_edge_item = None
         
+        if not node_item:
+            self.group_node_editor.setVisible(False)
+            self.group_connect.setVisible(False)
+            self.group_edge_editor.setVisible(False)
+            self.group_neighbors.setVisible(False)
+            return
+
+        self.group_node_editor.setVisible(True)
+        self.group_connect.setVisible(True)
+        self.group_neighbors.setVisible(True)
+        self.group_edge_editor.setVisible(False)
+        self.right_panel.setCurrentIndex(0)
+        
+        self.edit_node_id.setText(node_item.node_id)
+        self.edit_node_name.setText(node_item.name)
+        
+        idx = self.edit_node_type.findText(node_item.node_type)
+        if idx >= 0:
+            self.edit_node_type.setCurrentIndex(idx)
+        else:
+            self.edit_node_type.setEditText(node_item.node_type)
+            
         formatted_json = json.dumps(node_item.properties, indent=2)
-        self.txt_properties.setText(formatted_json)
+        self.edit_node_props.setText(formatted_json)
         
+        # Populate Neighbors
         self.list_neighbors.clear()
         for edge in node_item.edges:
             if edge.source_node == node_item:
@@ -694,6 +885,211 @@ class GraphExplorerApp(QMainWindow):
             item = QListWidgetItem(text)
             item.setData(Qt.UserRole, target_id)
             self.list_neighbors.addItem(item)
+
+    def _on_edge_selected(self, edge_item: Optional[EdgeItem]):
+        self.selected_edge_item = edge_item
+        self.selected_node_item = None
+        
+        if not edge_item:
+            self.group_edge_editor.setVisible(False)
+            return
+            
+        self.group_edge_editor.setVisible(True)
+        self.group_node_editor.setVisible(False)
+        self.group_connect.setVisible(False)
+        self.group_neighbors.setVisible(False)
+        self.right_panel.setCurrentIndex(0)
+        
+        self.lbl_edge_endpoints.setText(f"[{edge_item.source_node.name}] ──► [{edge_item.target_node.name}]")
+        self.edit_edge_rel.setText(edge_item.relation)
+        self.edit_edge_props.setText(json.dumps(edge_item.properties, indent=2))
+
+    def _save_node_changes(self):
+        if not self.selected_node_item:
+            return
+        node_id = self.edit_node_id.text().strip()
+        name = self.edit_node_name.text().strip()
+        node_type = self.edit_node_type.currentText().strip()
+        props_str = self.edit_node_props.toPlainText().strip() or "{}"
+        
+        try:
+            props = json.loads(props_str)
+        except Exception as e:
+            QMessageBox.warning(self, "JSON Error", f"Invalid JSON properties:\n{e}")
+            return
+            
+        self.engine.upsert_node(node_id, node_type, name, props)
+        self.engine.conn.commit()
+        
+        # Update node in memory and canvas
+        self.selected_node_item.name = name
+        self.selected_node_item.node_type = node_type
+        self.selected_node_item.properties = props
+        self.selected_node_item.update()
+        QMessageBox.information(self, "Saved", f"Node '{name}' updated successfully.")
+
+    def _save_edge_changes(self):
+        if not self.selected_edge_item:
+            return
+        edge = self.selected_edge_item
+        old_rel = edge.relation
+        new_rel = self.edit_edge_rel.text().strip()
+        props_str = self.edit_edge_props.toPlainText().strip() or "{}"
+        
+        try:
+            props = json.loads(props_str)
+        except Exception as e:
+            QMessageBox.warning(self, "JSON Error", f"Invalid JSON properties:\n{e}")
+            return
+            
+        # Delete old edge key if relation name changed
+        if old_rel != new_rel:
+            self.engine.delete_edge(edge.source_node.node_id, edge.target_node.node_id, old_rel)
+            
+        self.engine.upsert_edge(edge.source_node.node_id, edge.target_node.node_id, new_rel, props)
+        self.engine.conn.commit()
+        
+        edge.relation = new_rel
+        edge.properties = props
+        edge.update()
+        QMessageBox.information(self, "Saved", f"Edge ':{new_rel}' updated successfully.")
+
+    def _delete_selected_node(self):
+        if not self.selected_node_item:
+            return
+        node = self.selected_node_item
+        reply = QMessageBox.question(
+            self, "Confirm Delete",
+            f"Are you sure you want to delete node '{node.name}' (ID: {node.node_id}) and all attached edges?",
+            QMessageBox.Yes | QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            self.engine.delete_node(node.node_id)
+            self._on_node_selected(None)
+            self.load_graph_data(mode="all")
+
+    def _delete_selected_edge(self):
+        if not self.selected_edge_item:
+            return
+        edge = self.selected_edge_item
+        reply = QMessageBox.question(
+            self, "Confirm Delete",
+            f"Delete edge '{edge.source_node.name} ──[:{edge.relation}]──► {edge.target_node.name}'?",
+            QMessageBox.Yes | QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            self.engine.delete_edge(edge.source_node.node_id, edge.target_node.node_id, edge.relation)
+            self._on_edge_selected(None)
+            self.load_graph_data(mode="all")
+
+    def _delete_current_selection(self):
+        if self.selected_node_item:
+            self._delete_selected_node()
+        elif self.selected_edge_item:
+            self._delete_selected_edge()
+
+    def _prompt_create_edge(self, source_id: str, target_id: str):
+        src_node = self.node_items_map.get(source_id)
+        tgt_node = self.node_items_map.get(target_id)
+        src_name = src_node.name if src_node else source_id
+        tgt_name = tgt_node.name if tgt_node else target_id
+        
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Connect Nodes")
+        form = QFormLayout(dialog)
+        
+        lbl = QLabel(f"Create edge from <b>{src_name}</b> to <b>{tgt_name}</b>:")
+        lbl.setStyleSheet("color: #60A5FA;")
+        form.addRow(lbl)
+        
+        combo_rel = QComboBox()
+        combo_rel.setEditable(True)
+        combo_rel.addItems(["member_of", "child_of", "located_at", "occurs_at", "manages", "references", "contains", "allowed_relation", "instance_of"])
+        form.addRow("Relation:", combo_rel)
+        
+        btn_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btn_box.accepted.connect(dialog.accept)
+        btn_box.rejected.connect(dialog.reject)
+        form.addRow(btn_box)
+        
+        if dialog.exec() == QDialog.Accepted:
+            relation = combo_rel.currentText().strip()
+            if relation:
+                self.engine.upsert_edge(source_id, target_id, relation)
+                self.engine.conn.commit()
+                self.load_graph_data(mode="all")
+
+    def _prompt_create_node_at_pos(self, canvas_x: float, canvas_y: float):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Create New Node")
+        form = QFormLayout(dialog)
+        
+        in_id = QLineEdit()
+        form.addRow("Node ID:", in_id)
+        
+        in_type = QComboBox()
+        in_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType"])
+        form.addRow("Type:", in_type)
+        
+        in_name = QLineEdit()
+        form.addRow("Name:", in_name)
+        
+        # Auto-suggest ID when typing Name
+        in_name.textChanged.connect(lambda t: in_id.setText(t.lower().replace(" ", "_")) if not in_id.isModified() else None)
+        
+        in_props = QLineEdit('{}')
+        form.addRow("Properties (JSON):", in_props)
+        
+        btn_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btn_box.accepted.connect(dialog.accept)
+        btn_box.rejected.connect(dialog.reject)
+        form.addRow(btn_box)
+        
+        if dialog.exec() == QDialog.Accepted:
+            nid = in_id.text().strip()
+            ntype = in_type.currentText().strip()
+            name = in_name.text().strip()
+            try:
+                props = json.loads(in_props.text().strip() or "{}")
+            except Exception:
+                props = {}
+                
+            if nid and name:
+                self.engine.upsert_node(nid, ntype, name, props)
+                self.engine.conn.commit()
+                self.load_graph_data(mode="all")
+                # Move newly added node to clicked position
+                node_item = self.node_items_map.get(nid)
+                if node_item:
+                    node_item.setPos(canvas_x, canvas_y)
+                    self.scene.clearSelection()
+                    node_item.setSelected(True)
+                    self._on_node_selected(node_item)
+
+    def _quick_connect_from_selected(self):
+        if not self.selected_node_item:
+            return
+        source_id = self.selected_node_item.node_id
+        relation = self.combo_conn_relation.currentText().strip()
+        target_id = self.combo_conn_target.currentData()
+        
+        if not relation or not target_id:
+            QMessageBox.warning(self, "Error", "Please select a valid Relation and Target Node.")
+            return
+        if source_id == target_id:
+            QMessageBox.warning(self, "Error", "Cannot connect a node to itself.")
+            return
+            
+        self.engine.upsert_edge(source_id, target_id, relation)
+        self.engine.conn.commit()
+        self.load_graph_data(mode="all")
+        
+        # Reselect source node
+        node_item = self.node_items_map.get(source_id)
+        if node_item:
+            node_item.setSelected(True)
+            self._on_node_selected(node_item)
+        QMessageBox.information(self, "Connected", f"Edge {source_id} ──[:{relation}]──► {target_id} created.")
 
     def _on_neighbor_double_clicked(self, item: QListWidgetItem):
         target_id = item.data(Qt.UserRole)
@@ -785,20 +1181,6 @@ class GraphExplorerApp(QMainWindow):
         self.engine.conn.commit()
         self.load_graph_data(mode="all")
         QMessageBox.information(self, "Success", f"Node '{name}' inserted.")
-
-    def _on_insert_edge(self):
-        src = self.in_edge_src.text().strip()
-        rel = self.in_edge_rel.currentText()
-        tgt = self.in_edge_tgt.text().strip()
-        
-        if not src or not tgt:
-            QMessageBox.warning(self, "Input Error", "Source ID and Target ID are required.")
-            return
-            
-        self.engine.upsert_edge(src, tgt, rel)
-        self.engine.conn.commit()
-        self.load_graph_data(mode="all")
-        QMessageBox.information(self, "Success", f"Edge {src} -[{rel}]-> {tgt} inserted.")
 
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()
