@@ -40,6 +40,24 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("Event", seed_names)
         self.assertIn("ChatSession", seed_names)
 
+        # Check registered relations
+        registered = self.engine.get_registered_relations()
+        self.assertIn("member_of", registered)
+        self.assertIn("lives_at", registered)
+        self.assertIn("participant", registered)
+        self.assertIn("spouse_of", registered)
+        self.assertIn("sibling_of", registered)
+
+        # Check canonical schema type-to-type edges
+        schema_edges = self.engine.conn.execute(
+            "SELECT source_id, target_id, relation FROM edges WHERE source_id LIKE 'node_%' AND target_id LIKE 'node_%';"
+        ).fetchall()
+        schema_tuples = [(r["source_id"], r["relation"], r["target_id"]) for r in schema_edges]
+        self.assertIn(("node_person", "member_of", "node_organization"), schema_tuples)
+        self.assertIn(("node_person", "lives_at", "node_place"), schema_tuples)
+        self.assertIn(("node_event", "located_at", "node_place"), schema_tuples)
+        self.assertIn(("node_event", "participant", "node_person"), schema_tuples)
+
     def test_02_insert_and_fts_search(self):
         self.engine.upsert_node(
             "person_serena", "Person", "Serena Weiss",

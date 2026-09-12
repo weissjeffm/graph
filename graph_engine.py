@@ -104,6 +104,12 @@ class GraphEngine:
             self.refresh_relation_cache()
         return relation in self._symmetric_cache
 
+    def get_registered_relations(self) -> List[str]:
+        """Returns a sorted list of registered RelationType and DerivedRelation names."""
+        if not self._registered_relations_cache:
+            self.refresh_relation_cache()
+        return sorted(list(self._registered_relations_cache))
+
     def register_relation_type(self, name: str, properties: Optional[Dict[str, Any]] = None) -> str:
         """Dynamically registers an ad-hoc relation as a formal RelationType."""
         clean_name = re.sub(r'[^a-zA-Z0-9_]', '', name.strip())

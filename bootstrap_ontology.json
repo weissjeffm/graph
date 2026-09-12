@@ -277,6 +277,28 @@
         "is_core": true
       }
     },
+    {
+      "id": "rel_lives_at",
+      "type": "RelationType",
+      "name": "lives_at",
+      "properties": {
+        "aliases": ["resides_at", "home_at"],
+        "description": "Indicates residence or domicile of a person.",
+        "inverse": "resident",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_participant",
+      "type": "RelationType",
+      "name": "participant",
+      "properties": {
+        "aliases": ["attends", "involved_in", "speaker_in"],
+        "description": "Associates an event or communication session with an active person participant.",
+        "inverse": "participates_in",
+        "is_core": true
+      }
+    },
 
     {
       "id": "macro_daughter_of",
@@ -466,6 +488,18 @@
       "properties": {}
     },
     {
+      "source_id": "rel_lives_at",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "rel_participant",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
       "source_id": "macro_daughter_of",
       "target_id": "type_derived_relation",
       "relation": "instance_of",
@@ -494,6 +528,61 @@
       "target_id": "type_derived_relation",
       "relation": "instance_of",
       "properties": {}
+    },
+
+    {
+      "source_id": "node_person",
+      "target_id": "node_organization",
+      "relation": "member_of",
+      "properties": {"description": "Schema template: Person belongs to Organization"}
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_place",
+      "relation": "lives_at",
+      "properties": {"description": "Schema template: Person resides at Place"}
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_person",
+      "relation": "spouse_of",
+      "properties": {"description": "Schema template: Person married to Person"}
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_person",
+      "relation": "child_of",
+      "properties": {"description": "Schema template: Person is child of Person"}
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "node_place",
+      "relation": "located_at",
+      "properties": {"description": "Schema template: Event held at Place"}
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "node_person",
+      "relation": "participant",
+      "properties": {"description": "Schema template: Person attends/participates in Event"}
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "node_person",
+      "relation": "references",
+      "properties": {"description": "Schema template: Document mentions Person"}
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "node_organization",
+      "relation": "references",
+      "properties": {"description": "Schema template: Document mentions Organization"}
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_person",
+      "relation": "participant",
+      "properties": {"description": "Schema template: Person participant in ChatSession"}
     }
   ]
 }
