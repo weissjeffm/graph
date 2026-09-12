@@ -7,7 +7,7 @@ PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS nodes (
     id TEXT PRIMARY KEY,
     type TEXT NOT NULL,
-    name TEXT NOT NULL,
+    name TEXT DEFAULT '',
     properties JSON DEFAULT '{}',
     created_at INTEGER DEFAULT (unixepoch()),
     updated_at INTEGER DEFAULT (unixepoch())

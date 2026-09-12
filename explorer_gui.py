@@ -29,7 +29,7 @@ from PySide6.QtGui import (
     QPainterPath, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QFrame, QGestureEvent, QGraphicsItem, QGraphicsLineItem,
     QGraphicsScene, QGraphicsView, QGroupBox, QHBoxLayout, QHeaderView,
     QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -60,6 +60,7 @@ DEFAULT_NODE_COLOR = QColor("#6B7280")  # Neutral Grey
 
 class NodeItem(QGraphicsItem):
     """Interactive Graphical Node with Physics, Energy Glow, and Drag-to-Connect."""
+    show_node_ids = False
     
     def __init__(self, node_id: str, node_type: str, name: str, properties: dict, parent=None):
         super().__init__(parent)
@@ -112,10 +113,14 @@ class NodeItem(QGraphicsItem):
 
         # 3. Label Text
         painter.setPen(QColor("#FFFFFF"))
-        font = QFont("Sans-Serif", 9, QFont.Bold)
+        font_size = 7 if NodeItem.show_node_ids else 9
+        font = QFont("Sans-Serif", font_size, QFont.Bold)
         painter.setFont(font)
         
-        display_text = self.name if len(self.name) <= 16 else self.name[:14] + ".."
+        if NodeItem.show_node_ids:
+            display_text = f"{self.name}\n[{self.node_id}]"
+        else:
+            display_text = self.name if len(self.name) <= 16 else self.name[:14] + ".."
         text_rect = QRectF(-self.radius - 20, -self.radius, 2 * self.radius + 40, 2 * self.radius)
         painter.drawText(text_rect, Qt.AlignCenter | Qt.TextWordWrap, display_text)
 
@@ -513,6 +518,13 @@ class GraphExplorerApp(QMainWindow):
         
         toolbar.addSpacing(15)
         
+        self.chk_show_ids = QCheckBox("Show Node IDs")
+        self.chk_show_ids.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_show_ids.toggled.connect(self._on_toggle_show_ids)
+        toolbar.addWidget(self.chk_show_ids)
+        
+        toolbar.addSpacing(10)
+        
         zoom_in_btn = QPushButton("🔍 +")
         zoom_in_btn.setObjectName("secondaryBtn")
         zoom_in_btn.clicked.connect(lambda: self.view.apply_zoom(1.2))
@@ -575,6 +587,10 @@ class GraphExplorerApp(QMainWindow):
         main_layout.addWidget(splitter)
         self.setCentralWidget(main_widget)
 
+    def _on_toggle_show_ids(self, checked: bool):
+        NodeItem.show_node_ids = checked
+        self.scene.update()
+
     def _build_inspector_tab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
@@ -589,19 +605,35 @@ class GraphExplorerApp(QMainWindow):
         self.group_node_editor = QGroupBox("Node Properties")
         f_node = QFormLayout(self.group_node_editor)
         
+        self.lbl_node_display_title = QLabel("Node Details")
+        self.lbl_node_display_title.setStyleSheet("color: #60A5FA; font-size: 14px; font-weight: bold;")
+        f_node.addRow("Display Title:", self.lbl_node_display_title)
+        
+        id_layout = QHBoxLayout()
         self.edit_node_id = QLineEdit()
         self.edit_node_id.setReadOnly(True)
-        f_node.addRow("ID:", self.edit_node_id)
+        self.edit_node_id.setStyleSheet("color: #9CA3AF; background-color: #111827; font-family: monospace;")
+        id_layout.addWidget(self.edit_node_id)
         
-        self.edit_node_name = QLineEdit()
-        f_node.addRow("Name:", self.edit_node_name)
+        btn_copy_id = QPushButton("📋")
+        btn_copy_id.setObjectName("secondaryBtn")
+        btn_copy_id.setToolTip("Copy Node ID")
+        btn_copy_id.clicked.connect(lambda: QApplication.clipboard().setText(self.edit_node_id.text()))
+        id_layout.addWidget(btn_copy_id)
+        f_node.addRow("Node ID:", id_layout)
         
         self.edit_node_type = QComboBox()
         self.edit_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType", "DerivedRelation"])
+        self.edit_node_type.currentTextChanged.connect(self._update_node_preview)
         f_node.addRow("Type:", self.edit_node_type)
+        
+        self.lbl_node_format_rule = QLabel("")
+        self.lbl_node_format_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
+        f_node.addRow("Format Rule:", self.lbl_node_format_rule)
         
         self.edit_node_props = QTextEdit()
         self.edit_node_props.setMaximumHeight(130)
+        self.edit_node_props.textChanged.connect(self._update_node_preview)
         f_node.addRow("JSON Props:", self.edit_node_props)
         
         btn_box_node = QHBoxLayout()
@@ -678,6 +710,19 @@ class GraphExplorerApp(QMainWindow):
         self.group_neighbors.setVisible(False)
         
         return widget
+
+    def _update_node_preview(self):
+        if not self.selected_node_item:
+            return
+        node_type = self.edit_node_type.currentText().strip()
+        fmt = self.engine.get_type_format_string(node_type)
+        self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+        try:
+            props = json.loads(self.edit_node_props.toPlainText().strip() or "{}")
+            computed = self.engine.format_node_label(node_type, props, node_id=self.edit_node_id.text())
+            self.lbl_node_display_title.setText(computed)
+        except Exception:
+            pass
 
     def _build_activation_tab(self) -> QWidget:
         widget = QWidget()
@@ -756,31 +801,46 @@ class GraphExplorerApp(QMainWindow):
         widget = QWidget()
         layout = QVBoxLayout(widget)
         
-        group_node = QGroupBox("Create New Entity Node")
+        group_node = QGroupBox("Create New Entity Node (Auto-Generated ID)")
         f1 = QFormLayout(group_node)
-        self.in_node_id = QLineEdit()
-        self.in_node_id.setPlaceholderText("e.g. person_alex")
-        f1.addRow("ID:", self.in_node_id)
         
         self.in_node_type = QComboBox()
         self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType"])
+        self.in_node_type.currentTextChanged.connect(self._update_add_tab_preview)
         f1.addRow("Type:", self.in_node_type)
         
-        self.in_node_name = QLineEdit()
-        self.in_node_name.setPlaceholderText("e.g. Alex Smith")
-        f1.addRow("Name:", self.in_node_name)
+        self.lbl_add_format_rule = QLabel("")
+        self.lbl_add_format_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
+        f1.addRow("Format Rule:", self.lbl_add_format_rule)
         
-        self.in_node_props = QLineEdit()
-        self.in_node_props.setPlaceholderText('{"birthday": "2014-06-10"}')
+        self.in_node_props = QTextEdit('{"first_name": "Alex", "last_name": "Smith"}')
+        self.in_node_props.setMaximumHeight(110)
+        self.in_node_props.textChanged.connect(self._update_add_tab_preview)
         f1.addRow("Properties (JSON):", self.in_node_props)
         
-        btn_add_node = QPushButton("➕ Insert Node into Graph")
+        self.lbl_add_preview = QLabel("Preview: ")
+        self.lbl_add_preview.setStyleSheet("color: #60A5FA; font-weight: bold;")
+        f1.addRow("Live Label:", self.lbl_add_preview)
+        
+        btn_add_node = QPushButton("➕ Insert Node into Graph (Auto ID)")
         btn_add_node.clicked.connect(self._on_insert_node)
         f1.addRow(btn_add_node)
         layout.addWidget(group_node)
         
+        self._update_add_tab_preview()
         layout.addStretch()
         return widget
+
+    def _update_add_tab_preview(self):
+        ntype = self.in_node_type.currentText()
+        fmt = self.engine.get_type_format_string(ntype)
+        self.lbl_add_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+        try:
+            props = json.loads(self.in_node_props.toPlainText().strip() or "{}")
+            computed = self.engine.format_node_label(ntype, props)
+            self.lbl_add_preview.setText(f"Preview: {computed}")
+        except Exception:
+            self.lbl_add_preview.setText("Preview: (Invalid JSON)")
 
     def load_graph_data(self, mode="all"):
         self.scene.clear()
@@ -806,21 +866,23 @@ class GraphExplorerApp(QMainWindow):
             x = math.cos(angle) * radius_circle
             y = math.sin(angle) * radius_circle
             
+            props = json.loads(r["properties"] or "{}")
+            computed_name = self.engine.format_node_label(r["type"], props, fallback_name=r["name"], node_id=r["id"])
             node_item = NodeItem(
                 node_id=r["id"],
                 node_type=r["type"],
-                name=r["name"],
-                properties=json.loads(r["properties"] or "{}")
+                name=computed_name,
+                properties=props
             )
             node_item.setPos(x, y)
             self.scene.addItem(node_item)
             self.node_items_map[r["id"]] = node_item
             
             # Add to anchor and target selectors
-            item_widget = QListWidgetItem(f"[{r['type']}] {r['name']} ({r['id']})")
+            item_widget = QListWidgetItem(f"[{r['type']}] {computed_name} ({r['id']})")
             item_widget.setData(Qt.UserRole, r["id"])
             self.list_anchor_select.addItem(item_widget)
-            self.combo_conn_target.addItem(f"[{r['type']}] {r['name']}", r["id"])
+            self.combo_conn_target.addItem(f"[{r['type']}] {computed_name}", r["id"])
 
         # Load Edges
         edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
@@ -860,8 +922,8 @@ class GraphExplorerApp(QMainWindow):
         self.group_edge_editor.setVisible(False)
         self.right_panel.setCurrentIndex(0)
         
+        self.lbl_node_display_title.setText(node_item.name)
         self.edit_node_id.setText(node_item.node_id)
-        self.edit_node_name.setText(node_item.name)
         
         idx = self.edit_node_type.findText(node_item.node_type)
         if idx >= 0:
@@ -869,8 +931,13 @@ class GraphExplorerApp(QMainWindow):
         else:
             self.edit_node_type.setEditText(node_item.node_type)
             
+        fmt = self.engine.get_type_format_string(node_item.node_type)
+        self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+        
         formatted_json = json.dumps(node_item.properties, indent=2)
+        self.edit_node_props.blockSignals(True)
         self.edit_node_props.setText(formatted_json)
+        self.edit_node_props.blockSignals(False)
         
         # Populate Neighbors
         self.list_neighbors.clear()
@@ -908,7 +975,6 @@ class GraphExplorerApp(QMainWindow):
         if not self.selected_node_item:
             return
         node_id = self.edit_node_id.text().strip()
-        name = self.edit_node_name.text().strip()
         node_type = self.edit_node_type.currentText().strip()
         props_str = self.edit_node_props.toPlainText().strip() or "{}"
         
@@ -918,15 +984,18 @@ class GraphExplorerApp(QMainWindow):
             QMessageBox.warning(self, "JSON Error", f"Invalid JSON properties:\n{e}")
             return
             
-        self.engine.upsert_node(node_id, node_type, name, props)
+        computed_name = self.engine.format_node_label(node_type, props, node_id=node_id)
+        self.engine.upsert_node(node_id=node_id, node_type=node_type, name=computed_name, properties=props)
         self.engine.conn.commit()
         
         # Update node in memory and canvas
-        self.selected_node_item.name = name
+        self.selected_node_item.name = computed_name
         self.selected_node_item.node_type = node_type
         self.selected_node_item.properties = props
+        self.selected_node_item.setToolTip(f"[{node_type}] {computed_name}\nID: {node_id}\n(Hold Shift & Drag to connect)")
         self.selected_node_item.update()
-        QMessageBox.information(self, "Saved", f"Node '{name}' updated successfully.")
+        self.lbl_node_display_title.setText(computed_name)
+        QMessageBox.information(self, "Saved", f"Node '{computed_name}' updated successfully.")
 
     def _save_edge_changes(self):
         if not self.selected_edge_item:
@@ -1022,23 +1091,83 @@ class GraphExplorerApp(QMainWindow):
     def _prompt_create_node_at_pos(self, canvas_x: float, canvas_y: float):
         dialog = QDialog(self)
         dialog.setWindowTitle("Create New Node")
+        dialog.setMinimumWidth(380)
         form = QFormLayout(dialog)
-        
-        in_id = QLineEdit()
-        form.addRow("Node ID:", in_id)
         
         in_type = QComboBox()
         in_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType"])
         form.addRow("Type:", in_type)
         
-        in_name = QLineEdit()
-        form.addRow("Name:", in_name)
+        lbl_rule = QLabel("")
+        lbl_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
+        form.addRow("Format Rule:", lbl_rule)
         
-        # Auto-suggest ID when typing Name
-        in_name.textChanged.connect(lambda t: in_id.setText(t.lower().replace(" ", "_")) if not in_id.isModified() else None)
+        props_container = QWidget()
+        props_layout = QFormLayout(props_container)
+        props_layout.setContentsMargins(0, 0, 0, 0)
+        form.addRow(props_container)
         
-        in_props = QLineEdit('{}')
-        form.addRow("Properties (JSON):", in_props)
+        in_field1 = QLineEdit()
+        in_field2 = QLineEdit()
+        lbl_field1 = QLabel("First Name:")
+        lbl_field2 = QLabel("Last Name:")
+        props_layout.addRow(lbl_field1, in_field1)
+        props_layout.addRow(lbl_field2, in_field2)
+        
+        in_extra_props = QTextEdit("{}")
+        in_extra_props.setMaximumHeight(70)
+        form.addRow("Extra JSON Props:", in_extra_props)
+        
+        lbl_preview = QLabel("Preview: ")
+        lbl_preview.setStyleSheet("color: #60A5FA; font-weight: bold;")
+        form.addRow("Live Label:", lbl_preview)
+        
+        def _update_dialog_fields():
+            ntype = in_type.currentText()
+            fmt = self.engine.get_type_format_string(ntype)
+            lbl_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+            if ntype == "Person":
+                lbl_field1.setText("First Name:")
+                lbl_field2.setText("Last Name:")
+                lbl_field2.setVisible(True)
+                in_field2.setVisible(True)
+            elif ntype in ("Event", "Document", "ChatSession"):
+                lbl_field1.setText("Title:")
+                lbl_field2.setVisible(False)
+                in_field2.setVisible(False)
+            else:
+                lbl_field1.setText("Name:")
+                lbl_field2.setVisible(False)
+                in_field2.setVisible(False)
+            _update_dialog_preview()
+            
+        def _update_dialog_preview():
+            ntype = in_type.currentText()
+            try:
+                props = json.loads(in_extra_props.toPlainText().strip() or "{}")
+            except Exception:
+                props = {}
+            if ntype == "Person":
+                if in_field1.text().strip():
+                    props["first_name"] = in_field1.text().strip()
+                if in_field2.text().strip():
+                    props["last_name"] = in_field2.text().strip()
+            elif ntype in ("Event", "Document", "ChatSession"):
+                if in_field1.text().strip():
+                    props["title"] = in_field1.text().strip()
+            else:
+                if in_field1.text().strip():
+                    props["name"] = in_field1.text().strip()
+                    
+            computed = self.engine.format_node_label(ntype, props)
+            lbl_preview.setText(f"Preview: {computed}")
+            
+        in_type.currentTextChanged.connect(_update_dialog_fields)
+        in_field1.textChanged.connect(_update_dialog_preview)
+        in_field2.textChanged.connect(_update_dialog_preview)
+        in_extra_props.textChanged.connect(_update_dialog_preview)
+        
+        _update_dialog_fields()
         
         btn_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         btn_box.accepted.connect(dialog.accept)
@@ -1046,25 +1175,35 @@ class GraphExplorerApp(QMainWindow):
         form.addRow(btn_box)
         
         if dialog.exec() == QDialog.Accepted:
-            nid = in_id.text().strip()
             ntype = in_type.currentText().strip()
-            name = in_name.text().strip()
             try:
-                props = json.loads(in_props.text().strip() or "{}")
+                props = json.loads(in_extra_props.toPlainText().strip() or "{}")
             except Exception:
                 props = {}
                 
-            if nid and name:
-                self.engine.upsert_node(nid, ntype, name, props)
-                self.engine.conn.commit()
-                self.load_graph_data(mode="all")
-                # Move newly added node to clicked position
-                node_item = self.node_items_map.get(nid)
-                if node_item:
-                    node_item.setPos(canvas_x, canvas_y)
-                    self.scene.clearSelection()
-                    node_item.setSelected(True)
-                    self._on_node_selected(node_item)
+            if ntype == "Person":
+                if in_field1.text().strip():
+                    props["first_name"] = in_field1.text().strip()
+                if in_field2.text().strip():
+                    props["last_name"] = in_field2.text().strip()
+            elif ntype in ("Event", "Document", "ChatSession"):
+                if in_field1.text().strip():
+                    props["title"] = in_field1.text().strip()
+            else:
+                if in_field1.text().strip():
+                    props["name"] = in_field1.text().strip()
+                    
+            nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
+            self.engine.conn.commit()
+            self.load_graph_data(mode="all")
+            
+            # Move newly added node to clicked position
+            node_item = self.node_items_map.get(nid)
+            if node_item:
+                node_item.setPos(canvas_x, canvas_y)
+                self.scene.clearSelection()
+                node_item.setSelected(True)
+                self._on_node_selected(node_item)
 
     def _quick_connect_from_selected(self):
         if not self.selected_node_item:
@@ -1163,24 +1302,21 @@ class GraphExplorerApp(QMainWindow):
             self.list_macros.addItem(f":{name}  -->  {m['expansion']}")
 
     def _on_insert_node(self):
-        nid = self.in_node_id.text().strip()
         ntype = self.in_node_type.currentText()
-        name = self.in_node_name.text().strip()
-        props_str = self.in_node_props.text().strip() or "{}"
+        props_str = self.in_node_props.toPlainText().strip() or "{}"
         
-        if not nid or not name:
-            QMessageBox.warning(self, "Input Error", "Node ID and Name are required.")
-            return
         try:
             props = json.loads(props_str)
-        except Exception:
-            QMessageBox.warning(self, "JSON Error", "Properties must be valid JSON.")
+        except Exception as e:
+            QMessageBox.warning(self, "JSON Error", f"Properties must be valid JSON:\n{e}")
             return
             
-        self.engine.upsert_node(nid, ntype, name, props)
+        nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
         self.engine.conn.commit()
         self.load_graph_data(mode="all")
-        QMessageBox.information(self, "Success", f"Node '{name}' inserted.")
+        
+        label = self.engine.format_node_label(ntype, props, node_id=nid)
+        QMessageBox.information(self, "Success", f"Node '{label}' inserted (ID: {nid}).")
 
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()

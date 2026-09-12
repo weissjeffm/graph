@@ -12,6 +12,7 @@ import json
 import os
 import re
 import sqlite3
+import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -22,6 +23,7 @@ class GraphEngine:
         self.conn.row_factory = sqlite3.Row
         self._configure_db()
         self._macro_cache: Dict[str, Dict[str, str]] = {}
+        self._format_cache: Dict[str, str] = {}
 
     def _configure_db(self):
         self.conn.execute("PRAGMA foreign_keys = ON;")
@@ -44,16 +46,113 @@ class GraphEngine:
             data = json.load(f)
 
         for n in data.get("nodes", []):
-            self.upsert_node(n["id"], n["type"], n["name"], n.get("properties", {}))
+            self.upsert_node(n["id"], n["type"], n.get("name"), n.get("properties", {}))
 
         for e in data.get("edges", []):
             self.upsert_edge(e["source_id"], e["target_id"], e["relation"], e.get("properties", {}))
 
         self.conn.commit()
         self.refresh_macro_cache()
+        self.refresh_format_cache()
 
-    def upsert_node(self, node_id: str, node_type: str, name: str, properties: Optional[Dict[str, Any]] = None):
-        props_json = json.dumps(properties or {})
+    def refresh_format_cache(self):
+        """Caches format_string definitions from NodeType nodes."""
+        sql = "SELECT name, properties FROM nodes WHERE type IN ('NodeType', 'Type');"
+        rows = self.conn.execute(sql).fetchall()
+        self._format_cache = {}
+        for r in rows:
+            try:
+                props = json.loads(r["properties"] or "{}")
+                if "format_string" in props and props["format_string"]:
+                    self._format_cache[r["name"]] = props["format_string"]
+            except Exception:
+                pass
+
+    def get_type_format_string(self, node_type: str) -> Optional[str]:
+        """Returns the format string for a given node type."""
+        if not self._format_cache:
+            self.refresh_format_cache()
+        if node_type in self._format_cache:
+            return self._format_cache[node_type]
+        # Query DB directly in case new type was inserted
+        try:
+            row = self.conn.execute(
+                "SELECT properties FROM nodes WHERE name = ? AND type IN ('NodeType', 'Type') LIMIT 1;",
+                (node_type,)
+            ).fetchone()
+            if row:
+                props = json.loads(row["properties"] or "{}")
+                fmt = props.get("format_string")
+                if fmt:
+                    self._format_cache[node_type] = fmt
+                    return fmt
+        except Exception:
+            pass
+        return None
+
+    def format_node_label(
+        self,
+        node_type: str,
+        properties: Optional[Dict[str, Any]] = None,
+        fallback_name: Optional[str] = None,
+        node_id: Optional[str] = None
+    ) -> str:
+        """
+        Computes the human-readable display label for a node based on its Type's format_string
+        (e.g., "$first_name $last_name" for Person).
+        Falls back to 'name', 'title', 'label', 'summary', fallback_name, or node_id if empty.
+        """
+        props = properties or {}
+        fmt = self.get_type_format_string(node_type)
+        if fmt:
+            def _repl(match):
+                key = match.group(1) or match.group(2)
+                val = props.get(key)
+                return str(val) if val is not None else ""
+            formatted = re.sub(r'\$\{([a-zA-Z0-9_]+)\}|\$([a-zA-Z0-9_]+)', _repl, fmt)
+            formatted = re.sub(r'\s+', ' ', formatted).strip()
+            if formatted:
+                return formatted
+
+        # Fallback cascade
+        for k in ("name", "title", "label", "summary"):
+            val = props.get(k)
+            if val is not None and str(val).strip():
+                return str(val).strip()
+
+        if fallback_name and fallback_name.strip():
+            return fallback_name.strip()
+        if node_id and node_id.strip():
+            return node_id.strip()
+        return f"[{node_type}]"
+
+    def generate_node_id(self, node_type: str = "node") -> str:
+        """Generates a collision-resistant clean node ID, e.g. 'person_3f8a9b2c'."""
+        clean_type = re.sub(r'[^a-zA-Z0-9]', '', node_type or "node").lower()
+        uid = uuid.uuid4().hex[:8]
+        return f"{clean_type}_{uid}"
+
+    def upsert_node(
+        self,
+        node_id: Optional[str] = None,
+        node_type: str = "Concept",
+        name: Optional[str] = None,
+        properties: Optional[Dict[str, Any]] = None
+    ) -> str:
+        """
+        Inserts or updates a node.
+        If node_id is omitted, an ID is auto-generated.
+        If name is omitted, it is computed using the Type's format_string and properties.
+        Returns the node_id.
+        """
+        if not node_id:
+            node_id = self.generate_node_id(node_type)
+        if properties is None:
+            properties = {}
+        if not name:
+            name = self.format_node_label(node_type, properties, fallback_name="", node_id=node_id)
+            
+        props_json = json.dumps(properties)
         sql = """
         INSERT INTO nodes (id, type, name, properties, updated_at)
         VALUES (?, ?, ?, ?, unixepoch())
@@ -64,6 +163,7 @@ class GraphEngine:
             updated_at = unixepoch();
         """
         self.conn.execute(sql, (node_id, node_type, name, props_json))
+        return node_id
 
     def upsert_edge(self, source_id: str, target_id: str, relation: str, properties: Optional[Dict[str, Any]] = None):
         props_json = json.dumps(properties or {})

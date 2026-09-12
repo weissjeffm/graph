@@ -10,9 +10,11 @@
           "name": "string",
           "aliases": "list[string]",
           "description": "string?",
+          "format_string": "string?",
           "fields": "map[string, string]?",
           "extends": "type_id?"
         },
+        "format_string": "$name",
         "is_core": true
       }
     },
@@ -23,6 +25,7 @@
       "properties": {
         "description": "Metatype that defines entity schemas and expected node properties.",
         "extends": "type_type",
+        "format_string": "$name",
         "is_core": true
       }
     },
@@ -33,6 +36,7 @@
       "properties": {
         "description": "Metatype that defines valid edge connections, source/target constraints, and inverses.",
         "extends": "type_type",
+        "format_string": "$name",
         "is_core": true
       }
     },
@@ -43,6 +47,7 @@
       "properties": {
         "description": "Metatype for virtual/derived edges defined via Cypher pattern macros.",
         "extends": "type_relation_type",
+        "format_string": "$name",
         "is_core": true
       }
     },
@@ -54,12 +59,16 @@
       "properties": {
         "aliases": ["Individual", "Human", "Contact", "Party"],
         "description": "An individual human being.",
+        "format_string": "$first_name $last_name",
         "fields": {
-          "name": "string (required)",
+          "first_name": "string (optional)",
+          "last_name": "string (optional)",
+          "name": "string (optional)",
           "birthday": "date (optional)",
           "gender": "string (optional)",
           "phone": "string (optional)",
-          "email": "string (optional)"
+          "email": "string (optional)",
+          "role": "string (optional)"
         },
         "is_core": true
       }
@@ -71,6 +80,7 @@
       "properties": {
         "aliases": ["Group", "Company", "Team", "Club", "School", "Institution"],
         "description": "A collective group, institution, company, or team.",
+        "format_string": "$name",
         "fields": {
           "name": "string (required)",
           "category": "string (optional)"
@@ -85,6 +95,7 @@
       "properties": {
         "aliases": ["Location", "Venue", "Facility", "Address"],
         "description": "A physical or virtual location.",
+        "format_string": "$name",
         "fields": {
           "name": "string (required)",
           "address": "string (optional)"
@@ -99,8 +110,10 @@
       "properties": {
         "aliases": ["Session", "Meeting", "Match", "Practice", "Appointment"],
         "description": "A time-bound occurrence or scheduled gathering.",
+        "format_string": "$title",
         "fields": {
-          "name": "string (required)",
+          "title": "string (optional)",
+          "name": "string (optional)",
           "start_time": "datetime (optional)",
           "end_time": "datetime (optional)",
           "recurring_schedule": "string (optional)"
@@ -115,8 +128,10 @@
       "properties": {
         "aliases": ["File", "PDF", "Form", "Note", "Article", "Receipt"],
         "description": "A source artifact, file, or informational record.",
+        "format_string": "$title",
         "fields": {
-          "name": "string (required)",
+          "title": "string (optional)",
+          "name": "string (optional)",
           "mime_type": "string (optional)",
           "summary": "string (optional)"
         },
@@ -130,6 +145,7 @@
       "properties": {
         "aliases": ["Topic", "Category", "Tag", "Subject"],
         "description": "An abstract classification or topic.",
+        "format_string": "$name",
         "is_core": true
       }
     },
@@ -140,7 +156,10 @@
       "properties": {
         "aliases": ["Conversation", "Thread", "MessageHistory"],
         "description": "A communication thread (e.g. WhatsApp, iMessage, email chain) holding ordered messages.",
+        "format_string": "$title",
         "fields": {
+          "title": "string (optional)",
+          "name": "string (optional)",
           "channel": "string (optional)",
           "messages": "list[map] (optional)",
           "summary": "string (optional)"
@@ -155,6 +174,7 @@
       "properties": {
         "aliases": ["Table", "Spreadsheet", "Ledger"],
         "description": "A tabular dataset container holding rows/records.",
+        "format_string": "$name",
         "is_core": true
       }
     },

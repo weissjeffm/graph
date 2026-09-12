@@ -132,6 +132,36 @@ class TestGraphEngine(unittest.TestCase):
         rows = self.engine.conn.execute("SELECT * FROM nodes WHERE id = 'temp_node';").fetchall()
         self.assertEqual(len(rows), 0)
 
+    def test_07_format_string_and_auto_id(self):
+        # 1. Person with first_name and last_name (no ID, no explicit name passed)
+        auto_id = self.engine.upsert_node(
+            node_type="Person",
+            properties={"first_name": "Maya", "last_name": "Lin", "jersey": 7}
+        )
+        self.assertTrue(auto_id.startswith("person_"))
+        
+        row = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (auto_id,)).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["name"], "Maya Lin")
+        
+        # 2. Event with title format string
+        event_id = self.engine.upsert_node(
+            node_type="Event",
+            properties={"title": "Championship Finals"}
+        )
+        self.assertTrue(event_id.startswith("event_"))
+        row_ev = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (event_id,)).fetchone()
+        self.assertEqual(row_ev["name"], "Championship Finals")
+
+        # 3. Fallback when format_string fields missing
+        concept_id = self.engine.upsert_node(
+            node_type="Concept",
+            properties={"name": "Fallback Name"}
+        )
+        self.assertTrue(concept_id.startswith("concept_"))
+        row_c = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (concept_id,)).fetchone()
+        self.assertEqual(row_c["name"], "Fallback Name")
+
 
 if __name__ == "__main__":
     unittest.main()
