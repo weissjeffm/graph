@@ -160,6 +160,26 @@
     },
 
     {
+      "id": "rel_instance_of",
+      "type": "RelationType",
+      "name": "instance_of",
+      "properties": {
+        "aliases": ["is_a", "type_is"],
+        "description": "Connects an entity or schema to its governing metatype.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_allowed_relation",
+      "type": "RelationType",
+      "name": "allowed_relation",
+      "properties": {
+        "aliases": ["can_connect_to", "schema_link"],
+        "description": "Connects two NodeTypes in the schema blueprint to define allowable relationships.",
+        "is_core": true
+      }
+    },
+    {
       "id": "rel_contains",
       "type": "RelationType",
       "name": "contains",
@@ -292,6 +312,12 @@
   ],
   "edges": [
     {
+      "source_id": "type_type",
+      "target_id": "type_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
       "source_id": "type_node_type",
       "target_id": "type_type",
       "relation": "extends",
@@ -308,6 +334,183 @@
       "target_id": "type_relation_type",
       "relation": "extends",
       "properties": {}
+    },
+
+    {
+      "source_id": "node_person",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "node_concept",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "node_dataset",
+      "target_id": "type_node_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+
+    {
+      "source_id": "rel_contains",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "rel_member_of",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "rel_located_at",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "rel_occurs_at",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "rel_manages",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "rel_references",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "rel_child_of",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "macro_daughter_of",
+      "target_id": "type_derived_relation",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "macro_son_of",
+      "target_id": "type_derived_relation",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "macro_teammate_of",
+      "target_id": "type_derived_relation",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "macro_coach_of",
+      "target_id": "type_derived_relation",
+      "relation": "instance_of",
+      "properties": {}
+    },
+
+    {
+      "source_id": "node_person",
+      "target_id": "node_organization",
+      "relation": "allowed_relation",
+      "properties": {"relation": "member_of"}
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_organization",
+      "relation": "allowed_relation",
+      "properties": {"relation": "manages"}
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_person",
+      "relation": "allowed_relation",
+      "properties": {"relation": "child_of"}
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_place",
+      "relation": "allowed_relation",
+      "properties": {"relation": "located_at"}
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_event",
+      "relation": "allowed_relation",
+      "properties": {"relation": "occurs_at"}
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "node_place",
+      "relation": "allowed_relation",
+      "properties": {"relation": "located_at"}
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "node_place",
+      "relation": "allowed_relation",
+      "properties": {"relation": "contains"}
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_person",
+      "relation": "allowed_relation",
+      "properties": {"relation": "references"}
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_event",
+      "relation": "allowed_relation",
+      "properties": {"relation": "references"}
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "node_concept",
+      "relation": "allowed_relation",
+      "properties": {"relation": "references"}
     }
   ]
 }
