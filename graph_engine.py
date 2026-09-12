@@ -116,7 +116,6 @@ class GraphEngine:
         rel_id = f"rel_{clean_name.lower()}"
         props = properties or {}
         self.upsert_node(node_id=rel_id, node_type="RelationType", name=clean_name, properties=props)
-        self.upsert_edge(rel_id, "type_relation_type", "instance_of")
         self.conn.commit()
         self.refresh_relation_cache()
         return rel_id
