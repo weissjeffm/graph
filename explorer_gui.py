@@ -4,6 +4,7 @@ Native Desktop Graph Explorer for SQLite Property Graph.
 Built with PySide6 (Qt 6) for Fedora / Linux.
 Features:
 - Physics Force-Directed Interactive Canvas
+- Touchpad Pinch-to-Zoom & Smooth Navigation
 - Live Node Inspection & Click-to-Traverse
 - Spreading Activation Simulator with Energy Heatmap Glow
 - Cypher Macro Expansion Playground
@@ -18,18 +19,19 @@ import sys
 from typing import Dict, List, Optional, Set, Tuple
 
 from PySide6.QtCore import (
-    QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
+    QEvent, QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
 )
 from PySide6.QtGui import (
     QBrush, QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDoubleSpinBox, QFormLayout, QFrame,
-    QGraphicsItem, QGraphicsLineItem, QGraphicsScene, QGraphicsView,
-    QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QSlider,
-    QSpinBox, QSplitter, QStyleFactory, QTableWidget, QTableWidgetItem,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget
+    QGestureEvent, QGraphicsItem, QGraphicsLineItem, QGraphicsScene,
+    QGraphicsView, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
+    QPinchGesture, QPushButton, QSlider, QSpinBox, QSplitter,
+    QStyleFactory, QTableWidget, QTableWidgetItem, QTabWidget,
+    QTextEdit, QVBoxLayout, QWidget
 )
 
 from graph_engine import GraphEngine
@@ -208,7 +210,7 @@ class EdgeItem(QGraphicsLineItem):
 
 
 class GraphView(QGraphicsView):
-    """Zoomable, Pannable Interactive Graph Canvas with Force Physics."""
+    """Zoomable, Pannable Interactive Graph Canvas with Force Physics & Touchpad Gestures."""
     
     node_selected = Signal(object)
     
@@ -220,10 +222,32 @@ class GraphView(QGraphicsView):
         self.setResizeAnchor(QGraphicsView.AnchorViewCenter)
         self.setBackgroundBrush(QBrush(QColor("#111827"))) # Dark Gray / Slate
         
+        # Enable Touchpad Pinch Gesture on Viewport
+        self.viewport().grabGesture(Qt.PinchGesture)
+        
         # Physics simulation timer
         self.physics_timer = QTimer(self)
         self.physics_timer.timeout.connect(self._step_physics)
         self.physics_steps = 0
+
+    def viewportEvent(self, event: QEvent) -> bool:
+        # 1. Native Trackpad Pinch Gestures (Wayland / libinput)
+        if event.type() == QEvent.NativeGesture:
+            if event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
+                factor = 1.0 + event.value()
+                if 0.5 < factor < 1.5:
+                    self.scale(factor, factor)
+                return True
+        # 2. Qt Gesture Event (Pinch Gesture)
+        elif event.type() == QEvent.Gesture:
+            gesture_event = event
+            pinch = gesture_event.gesture(Qt.PinchGesture)
+            if pinch:
+                scale_factor = pinch.scaleFactor()
+                if 0.5 < scale_factor < 1.5:
+                    self.scale(scale_factor, scale_factor)
+                return True
+        return super().viewportEvent(event)
 
     def wheelEvent(self, event):
         factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
@@ -288,11 +312,8 @@ class GraphView(QGraphicsView):
 
         # 3. Center Gravity & Velocity Update
         for n in nodes:
-            # Pull to center
             n.velocity += QPointF(-n.x() * center_gravity, -n.y() * center_gravity)
             n.velocity *= damping
-            
-            # Apply movement if not actively dragged by mouse
             if not n.isSelected():
                 n.setPos(n.pos() + n.velocity)
 
@@ -412,7 +433,6 @@ class GraphExplorerApp(QMainWindow):
         widget = QWidget()
         layout = QVBoxLayout(widget)
         
-        # Header Info
         self.lbl_node_title = QLabel("Select a node to inspect")
         self.lbl_node_title.setFont(QFont("Sans-Serif", 13, QFont.Bold))
         self.lbl_node_title.setStyleSheet("color: #60A5FA;")
@@ -422,7 +442,6 @@ class GraphExplorerApp(QMainWindow):
         self.lbl_node_meta.setStyleSheet("color: #9CA3AF;")
         layout.addWidget(self.lbl_node_meta)
         
-        # Properties JSON box
         group_props = QGroupBox("Node Properties")
         box_props = QVBoxLayout(group_props)
         self.txt_properties = QTextEdit()
@@ -430,7 +449,6 @@ class GraphExplorerApp(QMainWindow):
         box_props.addWidget(self.txt_properties)
         layout.addWidget(group_props)
         
-        # Connected Connections list
         group_edges = QGroupBox("Connected Neighbors")
         box_edges = QVBoxLayout(group_edges)
         self.list_neighbors = QListWidget()
@@ -449,14 +467,12 @@ class GraphExplorerApp(QMainWindow):
         info.setStyleSheet("color: #9CA3AF; font-size: 11px;")
         layout.addWidget(info)
         
-        # Anchor Selector list
         layout.addWidget(QLabel("Select Starting Anchor Nodes:"))
         self.list_anchor_select = QListWidget()
         self.list_anchor_select.setSelectionMode(QListWidget.MultiSelection)
         self.list_anchor_select.setMaximumHeight(150)
         layout.addWidget(self.list_anchor_select)
         
-        # Parameters Form
         form = QFormLayout()
         self.spin_decay = QDoubleSpinBox()
         self.spin_decay.setRange(0.1, 0.9)
@@ -470,7 +486,6 @@ class GraphExplorerApp(QMainWindow):
         form.addRow("Max Hops:", self.spin_depth)
         layout.addLayout(form)
         
-        # Action Buttons
         btn_run = QPushButton("⚡ Run Spreading Activation")
         btn_run.clicked.connect(self._run_spreading_activation)
         layout.addWidget(btn_run)
@@ -480,7 +495,6 @@ class GraphExplorerApp(QMainWindow):
         btn_reset.clicked.connect(self._clear_activation_glow)
         layout.addWidget(btn_reset)
         
-        # Results Table
         self.table_activation = QTableWidget(0, 3)
         self.table_activation.setHorizontalHeaderLabels(["Node", "Type", "Score"])
         self.table_activation.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
@@ -508,7 +522,6 @@ class GraphExplorerApp(QMainWindow):
         self.txt_cypher_output.setMaximumHeight(110)
         layout.addWidget(self.txt_cypher_output)
         
-        # Registered Macros list
         group_macros = QGroupBox("Active DerivedRelation Macros")
         box_m = QVBoxLayout(group_macros)
         self.list_macros = QListWidget()
@@ -529,7 +542,7 @@ class GraphExplorerApp(QMainWindow):
         f1.addRow("ID:", self.in_node_id)
         
         self.in_node_type = QComboBox()
-        self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession"])
+        self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "NodeType", "RelationType"])
         f1.addRow("Type:", self.in_node_type)
         
         self.in_node_name = QLineEdit()
@@ -552,7 +565,7 @@ class GraphExplorerApp(QMainWindow):
         f2.addRow("Source ID:", self.in_edge_src)
         
         self.in_edge_rel = QComboBox()
-        self.in_edge_rel.addItems(["member_of", "child_of", "located_at", "occurs_at", "manages", "references", "contains"])
+        self.in_edge_rel.addItems(["member_of", "child_of", "located_at", "occurs_at", "manages", "references", "contains", "instance_of", "allowed_relation"])
         f2.addRow("Relation:", self.in_edge_rel)
         
         self.in_edge_tgt = QLineEdit()
@@ -584,7 +597,6 @@ class GraphExplorerApp(QMainWindow):
         if total == 0:
             return
             
-        # Initial circular positioning
         radius_circle = max(250, total * 25)
         for i, r in enumerate(node_rows):
             angle = (2 * math.pi * i) / total
@@ -601,7 +613,6 @@ class GraphExplorerApp(QMainWindow):
             self.scene.addItem(node_item)
             self.node_items_map[r["id"]] = node_item
             
-            # Add to anchor selection list
             item_widget = QListWidgetItem(f"[{r['type']}] {r['name']} ({r['id']})")
             item_widget.setData(Qt.UserRole, r["id"])
             self.list_anchor_select.addItem(item_widget)
@@ -631,11 +642,9 @@ class GraphExplorerApp(QMainWindow):
         self.lbl_node_title.setText(node_item.name)
         self.lbl_node_meta.setText(f"ID: {node_item.node_id} | Type: {node_item.node_type}")
         
-        # Formatted JSON Properties
         formatted_json = json.dumps(node_item.properties, indent=2)
         self.txt_properties.setText(formatted_json)
         
-        # Populate Neighbors
         self.list_neighbors.clear()
         for edge in node_item.edges:
             if edge.source_node == node_item:
@@ -691,11 +700,9 @@ class GraphExplorerApp(QMainWindow):
             energy_cutoff=0.1
         )
         
-        # Reset all energies first
         for node in self.node_items_map.values():
             node.set_energy(0.0)
             
-        # Update Table & Canvas Glow
         self.table_activation.setRowCount(len(hotspots))
         for row_idx, h in enumerate(hotspots):
             self.table_activation.setItem(row_idx, 0, QTableWidgetItem(h["name"]))
