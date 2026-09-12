@@ -488,13 +488,16 @@ class GraphView(QGraphicsView):
                 n.setPos(n.pos() + n.velocity)
 
 
+DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")
+
+
 class GraphExplorerApp(QMainWindow):
     """Main Application Window with Interactive Graph Editing."""
     
-    def __init__(self, db_path: str = "graph.db"):
+    def __init__(self, db_path: Optional[str] = None):
         super().__init__()
-        self.db_path = db_path
-        self.engine = GraphEngine(db_path)
+        self.db_path = db_path or DEFAULT_DB
+        self.engine = GraphEngine(self.db_path)
         
         self.setWindowTitle("Graph Node Explorer & Editor - SQLite Property Graph")
         self.resize(1350, 880)
@@ -1403,7 +1406,7 @@ class GraphExplorerApp(QMainWindow):
 
 
 def main():
-    db_file = sys.argv[1] if len(sys.argv) > 1 else "graph.db"
+    db_file = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DB
     app = QApplication(sys.argv)
     app.setStyle(QStyleFactory.create("Fusion"))
     

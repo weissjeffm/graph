@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 
 class GraphEngine:
-    def __init__(self, db_path: str = "graph.db"):
+    def __init__(self, db_path: str = "graph.db", auto_init: bool = True):
         self.db_path = db_path
         self.conn = sqlite3.connect(db_path)
         self.conn.row_factory = sqlite3.Row
@@ -26,11 +26,29 @@ class GraphEngine:
         self._format_cache: Dict[str, str] = {}
         self._registered_relations_cache: Set[str] = set()
         self._symmetric_cache: Set[str] = set()
+        if auto_init:
+            self.ensure_initialized()
 
     def _configure_db(self):
         self.conn.execute("PRAGMA foreign_keys = ON;")
         self.conn.execute("PRAGMA journal_mode = WAL;")
         self.conn.execute("PRAGMA synchronous = NORMAL;")
+
+    def ensure_initialized(self):
+        """Ensures schema is initialized and caches are loaded."""
+        try:
+            table_check = self.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='nodes';"
+            ).fetchone()
+            if not table_check:
+                self.init_schema()
+                self.load_bootstrap_ontology()
+            else:
+                self.refresh_macro_cache()
+                self.refresh_format_cache()
+                self.refresh_relation_cache()
+        except Exception:
+            pass
 
     def init_schema(self, schema_file: Optional[str] = None):
         """Initializes database schema from schema.sql."""
@@ -60,19 +78,19 @@ class GraphEngine:
 
     def refresh_relation_cache(self):
         """Caches registered RelationType names and symmetric flags."""
-        sql = "SELECT name, properties FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');"
-        rows = self.conn.execute(sql).fetchall()
         self._registered_relations_cache = set()
         self._symmetric_cache = set()
-        for r in rows:
-            name = r["name"]
-            self._registered_relations_cache.add(name)
-            try:
+        try:
+            sql = "SELECT name, properties FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');"
+            rows = self.conn.execute(sql).fetchall()
+            for r in rows:
+                name = r["name"]
+                self._registered_relations_cache.add(name)
                 props = json.loads(r["properties"] or "{}")
                 if props.get("symmetric") is True:
                     self._symmetric_cache.add(name)
-            except Exception:
-                pass
+        except sqlite3.OperationalError:
+            pass
 
     def is_registered_relation(self, relation: str) -> bool:
         """Checks whether a relation name is formally declared in the schema."""
@@ -99,16 +117,16 @@ class GraphEngine:
 
     def refresh_format_cache(self):
         """Caches format_string definitions from NodeType nodes."""
-        sql = "SELECT name, properties FROM nodes WHERE type IN ('NodeType', 'Type');"
-        rows = self.conn.execute(sql).fetchall()
         self._format_cache = {}
-        for r in rows:
-            try:
+        try:
+            sql = "SELECT name, properties FROM nodes WHERE type IN ('NodeType', 'Type');"
+            rows = self.conn.execute(sql).fetchall()
+            for r in rows:
                 props = json.loads(r["properties"] or "{}")
                 if "format_string" in props and props["format_string"]:
                     self._format_cache[r["name"]] = props["format_string"]
-            except Exception:
-                pass
+        except sqlite3.OperationalError:
+            pass
 
     def get_type_format_string(self, node_type: str) -> Optional[str]:
         """Returns the format string for a given node type."""
