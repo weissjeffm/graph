@@ -190,16 +190,6 @@
       }
     },
     {
-      "id": "rel_allowed_relation",
-      "type": "RelationType",
-      "name": "allowed_relation",
-      "properties": {
-        "aliases": ["can_connect_to", "schema_link"],
-        "description": "Connects two NodeTypes in the schema blueprint to define allowable relationships.",
-        "is_core": true
-      }
-    },
-    {
       "id": "rel_contains",
       "type": "RelationType",
       "name": "contains",
@@ -217,8 +207,6 @@
       "properties": {
         "aliases": ["plays_for", "belongs_to", "part_of_team", "attends"],
         "description": "Indicates membership or participation in an organization.",
-        "source_type": "Person",
-        "target_type": "Organization",
         "inverse": "has_member",
         "is_core": true
       }
@@ -230,7 +218,6 @@
       "properties": {
         "aliases": ["at_location", "venue_is"],
         "description": "Spatial connection to a place.",
-        "target_type": "Place",
         "inverse": "location_of",
         "is_core": true
       }
@@ -242,7 +229,6 @@
       "properties": {
         "aliases": ["happens_at", "scheduled_at"],
         "description": "Associates an event with a time, schedule, or place.",
-        "source_type": "Event",
         "inverse": "occurrence_of",
         "is_core": true
       }
@@ -254,8 +240,6 @@
       "properties": {
         "aliases": ["coaches", "directs", "leads", "runs"],
         "description": "Administrative, leadership, or coaching responsibility.",
-        "source_type": "Person",
-        "target_type": "Organization",
         "inverse": "managed_by",
         "is_core": true
       }
@@ -278,9 +262,18 @@
       "properties": {
         "aliases": ["offspring_of"],
         "description": "Biological or legal offspring relationship.",
-        "source_type": "Person",
-        "target_type": "Person",
         "inverse": "parent_of",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_spouse_of",
+      "type": "RelationType",
+      "name": "spouse_of",
+      "properties": {
+        "aliases": ["married_to", "partner_of", "husband_of", "wife_of"],
+        "description": "Marital or romantic partner relationship.",
+        "symmetric": true,
         "is_core": true
       }
     },
@@ -308,6 +301,18 @@
       }
     },
     {
+      "id": "macro_sibling_of",
+      "type": "DerivedRelation",
+      "name": "sibling_of",
+      "properties": {
+        "description": "Virtual edge connecting individuals who share a common parent.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:sibling_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>)-[:child_of]->(_gen_parent:Person)<-[:child_of]-(\\g<b>)",
+        "symmetric": true,
+        "is_core": true
+      }
+    },
+    {
       "id": "macro_teammate_of",
       "type": "DerivedRelation",
       "name": "teammate_of",
@@ -315,6 +320,7 @@
         "description": "Virtual edge connecting two athletes on the same team.",
         "macro_regex": "\\((?P<a>\\w+)\\)-\\[:teammate_of\\]->\\((?P<b>\\w+)\\)",
         "macro_expansion": "(\\g<a>)-[:member_of]->(_gen_team:Organization)<-[:member_of]-(\\g<b>)",
+        "symmetric": true,
         "is_core": true
       }
     },
@@ -340,19 +346,19 @@
     {
       "source_id": "type_node_type",
       "target_id": "type_type",
-      "relation": "extends",
+      "relation": "instance_of",
       "properties": {}
     },
     {
       "source_id": "type_relation_type",
       "target_id": "type_type",
-      "relation": "extends",
+      "relation": "instance_of",
       "properties": {}
     },
     {
       "source_id": "type_derived_relation",
-      "target_id": "type_relation_type",
-      "relation": "extends",
+      "target_id": "type_type",
+      "relation": "instance_of",
       "properties": {}
     },
 
@@ -406,6 +412,12 @@
     },
 
     {
+      "source_id": "rel_instance_of",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
       "source_id": "rel_contains",
       "target_id": "type_relation_type",
       "relation": "instance_of",
@@ -448,6 +460,12 @@
       "properties": {}
     },
     {
+      "source_id": "rel_spouse_of",
+      "target_id": "type_relation_type",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
       "source_id": "macro_daughter_of",
       "target_id": "type_derived_relation",
       "relation": "instance_of",
@@ -455,6 +473,12 @@
     },
     {
       "source_id": "macro_son_of",
+      "target_id": "type_derived_relation",
+      "relation": "instance_of",
+      "properties": {}
+    },
+    {
+      "source_id": "macro_sibling_of",
       "target_id": "type_derived_relation",
       "relation": "instance_of",
       "properties": {}
@@ -470,67 +494,6 @@
       "target_id": "type_derived_relation",
       "relation": "instance_of",
       "properties": {}
-    },
-
-    {
-      "source_id": "node_person",
-      "target_id": "node_organization",
-      "relation": "allowed_relation",
-      "properties": {"relation": "member_of"}
-    },
-    {
-      "source_id": "node_person",
-      "target_id": "node_organization",
-      "relation": "allowed_relation",
-      "properties": {"relation": "manages"}
-    },
-    {
-      "source_id": "node_person",
-      "target_id": "node_person",
-      "relation": "allowed_relation",
-      "properties": {"relation": "child_of"}
-    },
-    {
-      "source_id": "node_organization",
-      "target_id": "node_place",
-      "relation": "allowed_relation",
-      "properties": {"relation": "located_at"}
-    },
-    {
-      "source_id": "node_organization",
-      "target_id": "node_event",
-      "relation": "allowed_relation",
-      "properties": {"relation": "occurs_at"}
-    },
-    {
-      "source_id": "node_event",
-      "target_id": "node_place",
-      "relation": "allowed_relation",
-      "properties": {"relation": "located_at"}
-    },
-    {
-      "source_id": "node_place",
-      "target_id": "node_place",
-      "relation": "allowed_relation",
-      "properties": {"relation": "contains"}
-    },
-    {
-      "source_id": "node_chat_session",
-      "target_id": "node_person",
-      "relation": "allowed_relation",
-      "properties": {"relation": "references"}
-    },
-    {
-      "source_id": "node_chat_session",
-      "target_id": "node_event",
-      "relation": "allowed_relation",
-      "properties": {"relation": "references"}
-    },
-    {
-      "source_id": "node_document",
-      "target_id": "node_concept",
-      "relation": "allowed_relation",
-      "properties": {"relation": "references"}
     }
   ]
 }

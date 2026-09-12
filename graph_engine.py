@@ -13,7 +13,7 @@ import os
 import re
 import sqlite3
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 
 class GraphEngine:
@@ -24,6 +24,8 @@ class GraphEngine:
         self._configure_db()
         self._macro_cache: Dict[str, Dict[str, str]] = {}
         self._format_cache: Dict[str, str] = {}
+        self._registered_relations_cache: Set[str] = set()
+        self._symmetric_cache: Set[str] = set()
 
     def _configure_db(self):
         self.conn.execute("PRAGMA foreign_keys = ON;")
@@ -54,6 +56,46 @@ class GraphEngine:
         self.conn.commit()
         self.refresh_macro_cache()
         self.refresh_format_cache()
+        self.refresh_relation_cache()
+
+    def refresh_relation_cache(self):
+        """Caches registered RelationType names and symmetric flags."""
+        sql = "SELECT name, properties FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');"
+        rows = self.conn.execute(sql).fetchall()
+        self._registered_relations_cache = set()
+        self._symmetric_cache = set()
+        for r in rows:
+            name = r["name"]
+            self._registered_relations_cache.add(name)
+            try:
+                props = json.loads(r["properties"] or "{}")
+                if props.get("symmetric") is True:
+                    self._symmetric_cache.add(name)
+            except Exception:
+                pass
+
+    def is_registered_relation(self, relation: str) -> bool:
+        """Checks whether a relation name is formally declared in the schema."""
+        if not self._registered_relations_cache:
+            self.refresh_relation_cache()
+        return relation in self._registered_relations_cache
+
+    def is_symmetric_relation(self, relation: str) -> bool:
+        """Checks whether a relation is symmetric (undirected, e.g. spouse_of)."""
+        if not self._registered_relations_cache:
+            self.refresh_relation_cache()
+        return relation in self._symmetric_cache
+
+    def register_relation_type(self, name: str, properties: Optional[Dict[str, Any]] = None) -> str:
+        """Dynamically registers an ad-hoc relation as a formal RelationType."""
+        clean_name = re.sub(r'[^a-zA-Z0-9_]', '', name.strip())
+        rel_id = f"rel_{clean_name.lower()}"
+        props = properties or {}
+        self.upsert_node(node_id=rel_id, node_type="RelationType", name=clean_name, properties=props)
+        self.upsert_edge(rel_id, "type_relation_type", "instance_of")
+        self.conn.commit()
+        self.refresh_relation_cache()
+        return rel_id
 
     def refresh_format_cache(self):
         """Caches format_string definitions from NodeType nodes."""

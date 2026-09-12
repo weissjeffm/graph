@@ -162,6 +162,24 @@ class TestGraphEngine(unittest.TestCase):
         row_c = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (concept_id,)).fetchone()
         self.assertEqual(row_c["name"], "Fallback Name")
 
+    def test_08_symmetric_and_sibling_macro(self):
+        # Sibling macro expansion
+        q = "MATCH (s)-[:sibling_of]->(t) WHERE s.name = 'Serena' RETURN t.name"
+        expanded = self.engine.expand_cypher_macros(q)
+        self.assertIn("[:child_of]", expanded)
+        self.assertIn("_gen_parent", expanded)
+
+        # Symmetry check
+        self.assertTrue(self.engine.is_symmetric_relation("spouse_of"))
+        self.assertTrue(self.engine.is_symmetric_relation("sibling_of"))
+        self.assertFalse(self.engine.is_symmetric_relation("child_of"))
+
+    def test_09_relation_registration(self):
+        self.assertFalse(self.engine.is_registered_relation("carpools_with"))
+        rel_id = self.engine.register_relation_type("carpools_with", {"description": "Rideshare partner"})
+        self.assertTrue(self.engine.is_registered_relation("carpools_with"))
+        self.assertTrue(rel_id.startswith("rel_"))
+
 
 if __name__ == "__main__":
     unittest.main()
