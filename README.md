@@ -28,8 +28,11 @@ A lightweight, zero-dependency embedded Property Graph database built on **SQLit
 5. **Integrated FTS5 Full-Text Search**:
    - Instant fuzzy search over node names, aliases, and JSON properties.
 
-6. **Composite Document/Chat Nodes**:
-   - Store linear streams (WhatsApp conversations, email threads, tabular datasets) as structured array payloads in a single node without linked-list traversal penalties.
+6. **Native Desktop UI Graph Explorer (PySide6 / Qt 6)**:
+   - Physics force-directed interactive canvas.
+   - Node Inspector with formatted JSON properties & neighbor double-click traversal.
+   - Spreading Activation Lab with visual energy heatmap glow.
+   - Cypher Macro playground & live graph entity editor.
 
 ---
 
@@ -43,17 +46,22 @@ A lightweight, zero-dependency embedded Property Graph database built on **SQLit
 
 ## Quick Start
 
-### 1. Initialize Database & Load Bootstrap Schemas
+### 1. Launch the Native Linux Desktop Graph Explorer
 ```bash
-python3 init_db.py
+python3 explorer_gui.py
 ```
 
-### 2. Run Test Suite
+### 2. Initialize Database & Load Sample Data
+```bash
+python3 sample_data.py
+```
+
+### 3. Run Test Suite
 ```bash
 python3 test_graph.py
 ```
 
-### 3. Python API Example
+### 4. Python API Example
 ```python
 from graph_engine import GraphEngine
 
