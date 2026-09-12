@@ -1,0 +1,313 @@
+{
+  "nodes": [
+    {
+      "id": "type_type",
+      "type": "Type",
+      "name": "Type",
+      "properties": {
+        "description": "The self-describing root metatype of all types and relations.",
+        "expected_properties": {
+          "name": "string",
+          "aliases": "list[string]",
+          "description": "string?",
+          "fields": "map[string, string]?",
+          "extends": "type_id?"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "type_node_type",
+      "type": "Type",
+      "name": "NodeType",
+      "properties": {
+        "description": "Metatype that defines entity schemas and expected node properties.",
+        "extends": "type_type",
+        "is_core": true
+      }
+    },
+    {
+      "id": "type_relation_type",
+      "type": "Type",
+      "name": "RelationType",
+      "properties": {
+        "description": "Metatype that defines valid edge connections, source/target constraints, and inverses.",
+        "extends": "type_type",
+        "is_core": true
+      }
+    },
+    {
+      "id": "type_derived_relation",
+      "type": "Type",
+      "name": "DerivedRelation",
+      "properties": {
+        "description": "Metatype for virtual/derived edges defined via Cypher pattern macros.",
+        "extends": "type_relation_type",
+        "is_core": true
+      }
+    },
+
+    {
+      "id": "node_person",
+      "type": "NodeType",
+      "name": "Person",
+      "properties": {
+        "aliases": ["Individual", "Human", "Contact", "Party"],
+        "description": "An individual human being.",
+        "fields": {
+          "name": "string (required)",
+          "birthday": "date (optional)",
+          "gender": "string (optional)",
+          "phone": "string (optional)",
+          "email": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_organization",
+      "type": "NodeType",
+      "name": "Organization",
+      "properties": {
+        "aliases": ["Group", "Company", "Team", "Club", "School", "Institution"],
+        "description": "A collective group, institution, company, or team.",
+        "fields": {
+          "name": "string (required)",
+          "category": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_place",
+      "type": "NodeType",
+      "name": "Place",
+      "properties": {
+        "aliases": ["Location", "Venue", "Facility", "Address"],
+        "description": "A physical or virtual location.",
+        "fields": {
+          "name": "string (required)",
+          "address": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_event",
+      "type": "NodeType",
+      "name": "Event",
+      "properties": {
+        "aliases": ["Session", "Meeting", "Match", "Practice", "Appointment"],
+        "description": "A time-bound occurrence or scheduled gathering.",
+        "fields": {
+          "name": "string (required)",
+          "start_time": "datetime (optional)",
+          "end_time": "datetime (optional)",
+          "recurring_schedule": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_document",
+      "type": "NodeType",
+      "name": "Document",
+      "properties": {
+        "aliases": ["File", "PDF", "Form", "Note", "Article", "Receipt"],
+        "description": "A source artifact, file, or informational record.",
+        "fields": {
+          "name": "string (required)",
+          "mime_type": "string (optional)",
+          "summary": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_concept",
+      "type": "NodeType",
+      "name": "Concept",
+      "properties": {
+        "aliases": ["Topic", "Category", "Tag", "Subject"],
+        "description": "An abstract classification or topic.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_chat_session",
+      "type": "NodeType",
+      "name": "ChatSession",
+      "properties": {
+        "aliases": ["Conversation", "Thread", "MessageHistory"],
+        "description": "A communication thread (e.g. WhatsApp, iMessage, email chain) holding ordered messages.",
+        "fields": {
+          "channel": "string (optional)",
+          "messages": "list[map] (optional)",
+          "summary": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_dataset",
+      "type": "NodeType",
+      "name": "Dataset",
+      "properties": {
+        "aliases": ["Table", "Spreadsheet", "Ledger"],
+        "description": "A tabular dataset container holding rows/records.",
+        "is_core": true
+      }
+    },
+
+    {
+      "id": "rel_contains",
+      "type": "RelationType",
+      "name": "contains",
+      "properties": {
+        "aliases": ["includes", "has_part"],
+        "description": "Spatial or structural containment.",
+        "inverse": "part_of",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_member_of",
+      "type": "RelationType",
+      "name": "member_of",
+      "properties": {
+        "aliases": ["plays_for", "belongs_to", "part_of_team", "attends"],
+        "description": "Indicates membership or participation in an organization.",
+        "source_type": "Person",
+        "target_type": "Organization",
+        "inverse": "has_member",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_located_at",
+      "type": "RelationType",
+      "name": "located_at",
+      "properties": {
+        "aliases": ["at_location", "venue_is"],
+        "description": "Spatial connection to a place.",
+        "target_type": "Place",
+        "inverse": "location_of",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_occurs_at",
+      "type": "RelationType",
+      "name": "occurs_at",
+      "properties": {
+        "aliases": ["happens_at", "scheduled_at"],
+        "description": "Associates an event with a time, schedule, or place.",
+        "source_type": "Event",
+        "inverse": "occurrence_of",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_manages",
+      "type": "RelationType",
+      "name": "manages",
+      "properties": {
+        "aliases": ["coaches", "directs", "leads", "runs"],
+        "description": "Administrative, leadership, or coaching responsibility.",
+        "source_type": "Person",
+        "target_type": "Organization",
+        "inverse": "managed_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_references",
+      "type": "RelationType",
+      "name": "references",
+      "properties": {
+        "aliases": ["mentions", "relates_to", "about"],
+        "description": "Generic topical or informational association.",
+        "inverse": "referenced_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_child_of",
+      "type": "RelationType",
+      "name": "child_of",
+      "properties": {
+        "aliases": ["offspring_of"],
+        "description": "Biological or legal offspring relationship.",
+        "source_type": "Person",
+        "target_type": "Person",
+        "inverse": "parent_of",
+        "is_core": true
+      }
+    },
+
+    {
+      "id": "macro_daughter_of",
+      "type": "DerivedRelation",
+      "name": "daughter_of",
+      "properties": {
+        "description": "Virtual edge for female offspring.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:daughter_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>:Person {gender: 'female'})-[:child_of]->(\\g<b>:Person)",
+        "is_core": true
+      }
+    },
+    {
+      "id": "macro_son_of",
+      "type": "DerivedRelation",
+      "name": "son_of",
+      "properties": {
+        "description": "Virtual edge for male offspring.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:son_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>:Person {gender: 'male'})-[:child_of]->(\\g<b>:Person)",
+        "is_core": true
+      }
+    },
+    {
+      "id": "macro_teammate_of",
+      "type": "DerivedRelation",
+      "name": "teammate_of",
+      "properties": {
+        "description": "Virtual edge connecting two athletes on the same team.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:teammate_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>)-[:member_of]->(_gen_team:Organization)<-[:member_of]-(\\g<b>)",
+        "is_core": true
+      }
+    },
+    {
+      "id": "macro_coach_of",
+      "type": "DerivedRelation",
+      "name": "coach_of",
+      "properties": {
+        "description": "Virtual edge connecting a coach directly to an athlete.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:coach_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>)-[:manages]->(_gen_team:Organization)<-[:member_of]-(\\g<b>)",
+        "is_core": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "type_node_type",
+      "target_id": "type_type",
+      "relation": "extends",
+      "properties": {}
+    },
+    {
+      "source_id": "type_relation_type",
+      "target_id": "type_type",
+      "relation": "extends",
+      "properties": {}
+    },
+    {
+      "source_id": "type_derived_relation",
+      "target_id": "type_relation_type",
+      "relation": "extends",
+      "properties": {}
+    }
+  ]
+}

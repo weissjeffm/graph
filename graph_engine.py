@@ -1,0 +1,195 @@
+"""
+Graph Engine for Embedded Property Graph on SQLite.
+Provides:
+- Schema initialization & Bootstrap ontology loader
+- Node & Edge CRUD operations
+- Sub-millisecond Spreading Activation for context relevance
+- Dynamic Cypher Macro Expansion for virtual/derived relations
+- Full-Text Search (FTS5) for fuzzy anchor discovery
+"""
+
+import json
+import os
+import re
+import sqlite3
+from typing import Any, Dict, List, Optional, Tuple
+
+
+class GraphEngine:
+    def __init__(self, db_path: str = "graph.db"):
+        self.db_path = db_path
+        self.conn = sqlite3.connect(db_path)
+        self.conn.row_factory = sqlite3.Row
+        self._configure_db()
+        self._macro_cache: Dict[str, Dict[str, str]] = {}
+
+    def _configure_db(self):
+        self.conn.execute("PRAGMA foreign_keys = ON;")
+        self.conn.execute("PRAGMA journal_mode = WAL;")
+        self.conn.execute("PRAGMA synchronous = NORMAL;")
+
+    def init_schema(self, schema_file: Optional[str] = None):
+        """Initializes database schema from schema.sql."""
+        if schema_file is None:
+            schema_file = os.path.join(os.path.dirname(__file__), "schema.sql")
+        with open(schema_file, "r") as f:
+            self.conn.executescript(f.read())
+        self.conn.commit()
+
+    def load_bootstrap_ontology(self, ontology_file: Optional[str] = None):
+        """Loads seed types, relations, and derived macros from JSON."""
+        if ontology_file is None:
+            ontology_file = os.path.join(os.path.dirname(__file__), "bootstrap_ontology.json")
+        with open(ontology_file, "r") as f:
+            data = json.load(f)
+
+        for n in data.get("nodes", []):
+            self.upsert_node(n["id"], n["type"], n["name"], n.get("properties", {}))
+
+        for e in data.get("edges", []):
+            self.upsert_edge(e["source_id"], e["target_id"], e["relation"], e.get("properties", {}))
+
+        self.conn.commit()
+        self.refresh_macro_cache()
+
+    def upsert_node(self, node_id: str, node_type: str, name: str, properties: Optional[Dict[str, Any]] = None):
+        props_json = json.dumps(properties or {})
+        sql = """
+        INSERT INTO nodes (id, type, name, properties, updated_at)
+        VALUES (?, ?, ?, ?, unixepoch())
+        ON CONFLICT(id) DO UPDATE SET
+            type = excluded.type,
+            name = excluded.name,
+            properties = excluded.properties,
+            updated_at = unixepoch();
+        """
+        self.conn.execute(sql, (node_id, node_type, name, props_json))
+
+    def upsert_edge(self, source_id: str, target_id: str, relation: str, properties: Optional[Dict[str, Any]] = None):
+        props_json = json.dumps(properties or {})
+        sql = """
+        INSERT INTO edges (source_id, target_id, relation, properties)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(source_id, target_id, relation) DO UPDATE SET
+            properties = excluded.properties;
+        """
+        self.conn.execute(sql, (source_id, target_id, relation, props_json))
+
+    def search_fts(self, query_text: str, limit: int = 5) -> List[Dict[str, Any]]:
+        """Finds candidate anchor nodes using FTS5 full-text search."""
+        safe_query = re.sub(r"[^\w\s]", " ", query_text).strip()
+        if not safe_query:
+            return []
+        match_expr = " OR ".join(safe_query.split())
+        sql = """
+        SELECT id, type, name, properties, rank
+        FROM nodes_fts
+        WHERE nodes_fts MATCH ?
+        ORDER BY rank
+        LIMIT ?;
+        """
+        try:
+            rows = self.conn.execute(sql, (match_expr, limit)).fetchall()
+            return [dict(r) for r in rows]
+        except sqlite3.OperationalError:
+            return []
+
+    def spreading_activation(
+        self,
+        anchor_ids: List[str],
+        max_depth: int = 3,
+        decay: float = 0.5,
+        energy_cutoff: float = 0.12,
+        limit: int = 15
+    ) -> List[Dict[str, Any]]:
+        """
+        Executes multi-source spreading activation in <2ms using SQLite recursive CTE.
+        Returns the highest-energy activated subgraph hotspots.
+        """
+        if not anchor_ids:
+            return []
+
+        anchor_selects = " UNION ALL ".join(["SELECT ? AS node_id, 1.0 AS energy, 0 AS depth" for _ in anchor_ids])
+        
+        sql = f"""
+        WITH RECURSIVE activation(node_id, energy, depth) AS (
+            {anchor_selects}
+            
+            UNION ALL
+            
+            SELECT 
+                CASE WHEN e.source_id = a.node_id THEN e.target_id ELSE e.source_id END,
+                a.energy * ?,
+                a.depth + 1
+            FROM activation a
+            JOIN edges e ON (e.source_id = a.node_id OR e.target_id = a.node_id)
+            WHERE a.depth < ? AND a.energy > ?
+        )
+        SELECT 
+            n.id, 
+            n.type, 
+            n.name, 
+            n.properties,
+            ROUND(SUM(a.energy), 2) AS relevance_score
+        FROM activation a
+        JOIN nodes n ON n.id = a.node_id
+        GROUP BY n.id
+        ORDER BY relevance_score DESC
+        LIMIT ?;
+        """
+        params = list(anchor_ids) + [decay, max_depth, energy_cutoff, limit]
+        rows = self.conn.execute(sql, params).fetchall()
+        
+        results = []
+        for r in rows:
+            d = dict(r)
+            d["properties"] = json.loads(d["properties"])
+            results.append(d)
+        return results
+
+    def refresh_macro_cache(self):
+        """Loads all DerivedRelation macros from the database into memory."""
+        sql = "SELECT id, name, properties FROM nodes WHERE type = 'DerivedRelation';"
+        rows = self.conn.execute(sql).fetchall()
+        self._macro_cache = {}
+        for r in rows:
+            props = json.loads(r["properties"])
+            if "macro_regex" in props and "macro_expansion" in props:
+                self._macro_cache[r["name"]] = {
+                    "regex": props["macro_regex"],
+                    "expansion": props["macro_expansion"]
+                }
+
+    def expand_cypher_macros(self, cypher_query: str) -> str:
+        """Expands virtual derived edges into concrete base paths in Cypher."""
+        if not self._macro_cache:
+            self.refresh_macro_cache()
+        expanded = cypher_query
+        for rel_name, macro in self._macro_cache.items():
+            if f":{rel_name}" in expanded:
+                expanded = re.sub(macro["regex"], macro["expansion"], expanded)
+        return expanded
+
+    def get_schema_vocabulary(self) -> Dict[str, List[str]]:
+        """Returns the dynamic vocabulary of all schema types, relations, and property keys."""
+        # 1. Registered Schema NodeTypes and MetaTypes
+        meta_types = [r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes;").fetchall()]
+        seed_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()]
+        node_types = sorted(list(set(meta_types + seed_types)))
+            
+        # 2. Registered Schema RelationTypes & DerivedRelations
+        relations = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');").fetchall()]
+        edge_instances = [r[0] for r in self.conn.execute("SELECT DISTINCT relation FROM edges;").fetchall()]
+        all_relations = sorted(list(set(relations + edge_instances)))
+
+        # 3. Property keys across all nodes
+        keys = [r[0] for r in self.conn.execute("SELECT DISTINCT key FROM nodes, json_each(nodes.properties);").fetchall()]
+        
+        return {
+            "node_types": sorted(node_types),
+            "edge_relations": all_relations,
+            "property_keys": sorted(keys)
+        }
+
+    def close(self):
+        self.conn.close()

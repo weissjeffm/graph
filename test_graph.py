@@ -1,0 +1,130 @@
+"""
+Test suite for GraphEngine and SQLite Property Graph.
+"""
+
+import os
+import unittest
+from graph_engine import GraphEngine
+
+TEST_DB = "test_graph.db"
+
+
+class TestGraphEngine(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.path.exists(TEST_DB):
+            os.remove(TEST_DB)
+        cls.engine = GraphEngine(TEST_DB)
+        cls.engine.init_schema()
+        cls.engine.load_bootstrap_ontology()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.engine.close()
+        if os.path.exists(TEST_DB):
+            os.remove(TEST_DB)
+
+    def test_01_bootstrap_loaded(self):
+        vocab = self.engine.get_schema_vocabulary()
+        self.assertIn("Type", vocab["node_types"])
+        self.assertIn("NodeType", vocab["node_types"])
+        self.assertIn("RelationType", vocab["node_types"])
+        self.assertIn("DerivedRelation", vocab["node_types"])
+        self.assertIn("member_of", vocab["edge_relations"])
+        self.assertIn("child_of", vocab["edge_relations"])
+        self.assertIn("manages", vocab["edge_relations"])
+
+        # Check that seed NodeTypes are present
+        rows = self.engine.conn.execute("SELECT name FROM nodes WHERE type = 'NodeType';").fetchall()
+        seed_names = [r["name"] for r in rows]
+        self.assertIn("Person", seed_names)
+        self.assertIn("Organization", seed_names)
+        self.assertIn("Place", seed_names)
+        self.assertIn("Event", seed_names)
+        self.assertIn("ChatSession", seed_names)
+
+    def test_02_insert_and_fts_search(self):
+        self.engine.upsert_node(
+            "person_serena", "Person", "Serena Weiss",
+            {"gender": "female", "birthday": "2012-05-14", "role": "student"}
+        )
+        self.engine.upsert_node(
+            "org_spikers", "Organization", "Spikers U14 Volleyball Club",
+            {"sport": "volleyball", "season": "Fall 2026"}
+        )
+        self.engine.upsert_node(
+            "person_coach_dave", "Person", "Coach Dave",
+            {"phone": "555-0199", "role": "Head Coach"}
+        )
+        self.engine.upsert_node(
+            "event_volleyball_practice", "Event", "Volleyball Practice",
+            {"recurring_schedule": "Tuesdays 17:00 - 18:30, Saturdays 10:00 - 11:30"}
+        )
+        self.engine.upsert_node(
+            "place_gym", "Place", "High School Gym",
+            {"address": "100 Main St"}
+        )
+
+        # Edges
+        self.engine.upsert_edge("person_serena", "org_spikers", "member_of", {"jersey": 12})
+        self.engine.upsert_edge("person_coach_dave", "org_spikers", "manages", {"title": "Head Coach"})
+        self.engine.upsert_edge("org_spikers", "event_volleyball_practice", "occurs_at", {})
+        self.engine.upsert_edge("event_volleyball_practice", "place_gym", "located_at", {})
+
+        # Test FTS5 Search
+        hits = self.engine.search_fts("Serena volleyball")
+        self.assertTrue(len(hits) >= 1)
+        found_names = [h["name"] for h in hits]
+        self.assertIn("Serena Weiss", found_names)
+
+    def test_03_spreading_activation(self):
+        # Spreading activation from Serena
+        results = self.engine.spreading_activation(
+            anchor_ids=["person_serena"],
+            max_depth=3,
+            decay=0.5,
+            energy_cutoff=0.1
+        )
+        self.assertTrue(len(results) > 0)
+        found_ids = [r["id"] for r in results]
+        self.assertIn("person_serena", found_ids)
+        self.assertIn("org_spikers", found_ids)
+        self.assertIn("person_coach_dave", found_ids)
+        self.assertIn("event_volleyball_practice", found_ids)
+
+    def test_04_cypher_macro_expansion(self):
+        # Test daughter_of macro
+        q1 = "MATCH (s)-[:daughter_of]->(p) WHERE p.name = 'Jeff' RETURN s.name"
+        exp1 = self.engine.expand_cypher_macros(q1)
+        self.assertIn("[:child_of]", exp1)
+        self.assertIn("gender: 'female'", exp1)
+
+        # Test coach_of multi-hop macro
+        q2 = "MATCH (c)-[:coach_of]->(s) WHERE s.name = 'Serena' RETURN c.name"
+        exp2 = self.engine.expand_cypher_macros(q2)
+        self.assertIn("[:manages]", exp2)
+        self.assertIn("[:member_of]", exp2)
+
+    def test_05_chat_session_composite_node(self):
+        # Test WhatsApp ChatSession ingestion
+        self.engine.upsert_node(
+            "chat_session_001", "ChatSession", "Carpool Coordination",
+            {
+                "channel": "WhatsApp",
+                "messages": [
+                    {"time": "14:02", "sender": "Coach Dave", "text": "Practice is at 16:30 today"},
+                    {"time": "14:04", "sender": "Jeff", "text": "I will drop Serena off"}
+                ],
+                "summary": "Practice moved to 16:30 today."
+            }
+        )
+        self.engine.upsert_edge("chat_session_001", "person_coach_dave", "references")
+        self.engine.upsert_edge("chat_session_001", "person_serena", "references")
+
+        hits = self.engine.search_fts("Carpool 16:30")
+        self.assertTrue(len(hits) >= 1)
+        self.assertEqual(hits[0]["id"], "chat_session_001")
+
+
+if __name__ == "__main__":
+    unittest.main()
