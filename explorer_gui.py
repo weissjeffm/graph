@@ -115,7 +115,7 @@ class NodeItem(QGraphicsItem):
                 base_color = QColor("#8B5CF6") # Purple for parameterized generic instances (List<Message>, List<String>)
                 is_dash_border = True
                 border_color = QColor("#C4B5FD")
-            elif self.properties.get("primitive") is True:
+            elif bool(self.properties.get("primitive")):
                 base_color = QColor("#4B5563") # Slate for primitives
             else:
                 base_color = QColor("#D97706") # Rich Amber for composite Value Objects
@@ -671,6 +671,7 @@ class GraphExplorerApp(QMainWindow):
 
         self.chk_show_primitives = QCheckBox("Show Primitives")
         self.chk_show_primitives.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_show_primitives.setChecked(True)
         self.chk_show_primitives.setToolTip("In Schema View, toggle visibility of primitive types (String, Integer, Float, DateTime)")
         self.chk_show_primitives.toggled.connect(self._on_toggle_show_primitives)
         self.chk_show_primitives.setVisible(False)
@@ -1026,7 +1027,7 @@ class GraphExplorerApp(QMainWindow):
         self.combo_conn_target.clear()
         
         if mode == "schema":
-            show_prim = getattr(self, "chk_show_primitives", None) is not None and self.chk_show_primitives.isChecked()
+            show_prim = getattr(self, "chk_show_primitives", None) is None or self.chk_show_primitives.isChecked()
             if show_prim:
                 sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'ValueType');"
             else:
