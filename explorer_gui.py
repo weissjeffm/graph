@@ -87,8 +87,9 @@ class NodeItem(QGraphicsItem):
 
     def boundingRect(self) -> QRectF:
         glow_margin = 15.0 if self.energy > 0 else 8.0
-        r = self.radius + glow_margin
-        return QRectF(-r, -r, 2 * r, 2 * r)
+        extra_x = self.radius + 25.0
+        extra_y = self.radius + glow_margin + 20.0
+        return QRectF(-extra_x, -extra_y, 2 * extra_x, 2 * extra_y)
 
     def paint(self, painter: QPainter, option, widget=None):
         painter.setRenderHint(QPainter.Antialiasing)
@@ -221,7 +222,7 @@ class EdgeItem(QGraphicsLineItem):
         self.setLine(QLineF(p1, p2))
 
     def boundingRect(self) -> QRectF:
-        extra = 15.0
+        extra = 65.0
         return QRectF(self.line().p1(), self.line().p2()).normalized().adjusted(-extra, -extra, extra, extra)
 
     def paint(self, painter: QPainter, option, widget=None):
@@ -356,6 +357,7 @@ class GraphView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.AnchorViewCenter)
         self.setBackgroundBrush(QBrush(QColor("#111827"))) # Dark Slate
+        self.setViewportUpdateMode(QGraphicsView.FullViewportUpdate)
         
         # Touchpad Pinch Gesture
         self.viewport().grabGesture(Qt.PinchGesture)
@@ -560,6 +562,7 @@ class GraphView(QGraphicsView):
         nodes = [i for i in self.scene().items() if isinstance(i, NodeItem)]
         if not nodes or self.physics_steps <= 0:
             self.physics_timer.stop()
+            self.viewport().update()
             return
 
         self.physics_steps -= 1
@@ -602,6 +605,8 @@ class GraphView(QGraphicsView):
             n.velocity *= damping
             if not n.isSelected():
                 n.setPos(n.pos() + n.velocity)
+
+        self.viewport().update()
 
 
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")

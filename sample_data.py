@@ -8,7 +8,15 @@ from graph_engine import GraphEngine
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")
 
 
-def populate_sample_data(db_path: str = DEFAULT_DB):
+def populate_sample_data(db_path: str = DEFAULT_DB, reset: bool = True):
+    if reset:
+        for suffix in ["", "-wal", "-shm"]:
+            f = db_path + suffix
+            if os.path.exists(f):
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
     engine = GraphEngine(db_path, auto_init=False)
     engine.init_schema()
     
