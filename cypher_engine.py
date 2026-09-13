@@ -297,7 +297,7 @@ class CypherCompiler:
                 # Check for inverse relation alias
                 edge_rel = edge.relation
                 edge_dir = edge.direction
-                if edge_rel and edge_rel in self.inverses_map:
+                if edge_rel and "|" not in edge_rel and edge_rel in self.inverses_map:
                     edge_rel = self.inverses_map[edge_rel]
                     if edge_dir == "->":
                         edge_dir = "<-"
@@ -324,7 +324,13 @@ class CypherCompiler:
                         )
                 
                 if edge_rel:
-                    edge_conds.append(f"e_{edge.var}.relation = '{edge_rel}'")
+                    if "|" in edge_rel:
+                        rels = [r.strip() for r in edge_rel.split("|") if r.strip()]
+                        resolved_rels = [self.inverses_map.get(r, r) for r in rels]
+                        in_list = ", ".join(f"'{r}'" for r in resolved_rels)
+                        edge_conds.append(f"e_{edge.var}.relation IN ({in_list})")
+                    else:
+                        edge_conds.append(f"e_{edge.var}.relation = '{edge_rel}'")
                 
                 # Join edge table
                 join_clauses.append(f"JOIN edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")

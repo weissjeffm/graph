@@ -1307,6 +1307,8 @@ class GraphExplorerApp(QMainWindow):
         self.combo_cypher_templates.addItem("8. Threaded Message Replies & Reactions", "MATCH (m1:Message)<-[:replies_to]-(m2:Message)<-[:sent]-(p:Person)\nRETURN p.name AS replier, m2.text AS reply, m1.text AS parent_message")
         self.combo_cypher_templates.addItem("9. Telecom: Person Reachable by Area Code", "MATCH (a:AreaCode {code: '212'})-[:part_of]->(pn:PhoneNumber)<-[:reachable_by]-(p:Person)\nRETURN p.name AS person, a.code AS area_code, pn.name AS phone")
         self.combo_cypher_templates.addItem("10. Service Hosting: Chats on WhatsApp", "MATCH (c:ChatSession)-[:hosted_by]->(s:Service)\nRETURN c.name AS chat, s.name AS platform")
+        self.combo_cypher_templates.addItem("11. Family Tree (Immediate Kinship)", "MATCH (p:Person)-[r:child_of|spouse_of]-(rel:Person)\nWHERE p.first_name = 'Jeff'\nRETURN p.first_name AS me, r.relation AS relation, rel.first_name AS relative")
+        self.combo_cypher_templates.addItem("12. Siblings (Shared Parents)", "MATCH (p:Person)-[:child_of]->(parent:Person)<-[:child_of]-(sib:Person)\nWHERE p.first_name = 'Serena' AND sib.id <> p.id\nRETURN DISTINCT p.first_name AS person, sib.first_name AS sibling, parent.first_name AS parent")
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
         f_top.addWidget(self.combo_cypher_templates)
         layout.addLayout(f_top)
