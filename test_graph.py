@@ -466,6 +466,63 @@ class TestGraphEngine(unittest.TestCase):
         res_svc = self.engine.execute_cypher(q_service)
         self.assertEqual(len(res_svc.rows), 2)
 
+    def test_14_validate_dataset(self):
+        # 1. Valid dataset check
+        valid_data = {
+            "nodes": [
+                {
+                    "id": "msg_val_test_01",
+                    "type": "Message",
+                    "name": "Hello test",
+                    "properties": {
+                        "text": "Hello test",
+                        "timestamp": "2026-09-13T10:00:00"
+                    }
+                }
+            ],
+            "edges": [
+                {
+                    "source_id": "person_me",
+                    "target_id": "msg_val_test_01",
+                    "relation": "sent",
+                    "properties": {}
+                }
+            ]
+        }
+        is_valid, errors, warnings = self.engine.validate_dataset(valid_data)
+        self.assertTrue(is_valid)
+        self.assertEqual(len(errors), 0)
+
+        # 2. Invalid dataset checks
+        invalid_data = {
+            "nodes": [
+                {"id": "bad_msg", "type": "Message", "properties": {}},
+                {"id": "mystery_node", "type": "Spaceship", "properties": {}}
+            ],
+            "edges": [
+                {"source_id": "bad_msg", "target_id": "nonexistent_target", "relation": "teleported_to"}
+            ]
+        }
+        is_valid, errors, warnings = self.engine.validate_dataset(invalid_data)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("missing required property 'text'" in e for e in errors))
+        self.assertTrue(any("Unknown/unregistered type 'Spaceship'" in e for e in errors))
+        self.assertTrue(any("target_id 'nonexistent_target' does not exist" in e for e in errors))
+        self.assertTrue(any("Relation 'teleported_to' is not registered" in w for w in warnings))
+
+    def test_15_chat_export_json_validity(self):
+        # Verify the generated chat_obra.json passes full schema validation
+        import json
+        chat_json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets", "chats", "chat_obra.json")
+        if os.path.exists(chat_json_path):
+            with open(chat_json_path, "r", encoding="utf-8") as f:
+                dataset = json.load(f)
+            is_valid, errors, warnings = self.engine.validate_dataset(dataset)
+            self.assertTrue(is_valid, f"Validation errors: {errors}")
+            self.assertEqual(len(errors), 0)
+            self.assertGreater(len(dataset["nodes"]), 300)
+            self.assertGreater(len(dataset["edges"]), 600)
+
 
 if __name__ == "__main__":
     unittest.main()

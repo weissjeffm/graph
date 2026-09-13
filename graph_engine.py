@@ -620,6 +620,93 @@ class GraphEngine:
             "property_keys": sorted(keys)
         }
 
+    def validate_dataset(self, data: Dict[str, Any]) -> Tuple[bool, List[str], List[str]]:
+        """
+        Validates an incoming dataset dictionary (containing 'nodes' and 'edges')
+        against the registered schema in the database.
+
+        Checks:
+        1. Node Type validity: Every node type must be registered as a NodeType/Type/ValueType in the DB.
+        2. Required properties: Every node must satisfy required fields declared on its NodeType.
+        3. Edge Relation validity: Every edge relation must be a registered RelationType or valid inverse relation.
+        4. Edge endpoint integrity: Every source_id and target_id must exist in either the dataset or the DB.
+
+        Returns:
+            (is_valid: bool, errors: List[str], warnings: List[str])
+        """
+        errors = []
+        warnings = []
+
+        vocab = self.get_schema_vocabulary()
+        registered_node_types = set(vocab["node_types"])
+        registered_relations = set(vocab["edge_relations"])
+
+        # Fetch required fields for all node types
+        type_rows = self.conn.execute(
+            "SELECT name, properties FROM nodes WHERE type IN ('NodeType', 'Type');"
+        ).fetchall()
+        required_fields_map: Dict[str, List[str]] = {}
+        for row in type_rows:
+            type_name = row[0]
+            props = json.loads(row[1] or "{}")
+            fields = props.get("fields", {})
+            req = [k for k, v in fields.items() if "required" in str(v).lower()]
+            required_fields_map[type_name] = req
+
+        # Collect existing node IDs in the DB
+        db_node_ids = {r[0] for r in self.conn.execute("SELECT id FROM nodes;").fetchall()}
+        
+        # Nodes in dataset
+        dataset_nodes = data.get("nodes", [])
+        dataset_node_ids = set()
+
+        for idx, n in enumerate(dataset_nodes):
+            nid = n.get("id")
+            if not nid:
+                errors.append(f"Node at index {idx} has no 'id'.")
+                continue
+            dataset_node_ids.add(nid)
+
+            ntype = n.get("type")
+            if not ntype:
+                errors.append(f"Node '{nid}' has no 'type'.")
+            elif ntype not in registered_node_types:
+                errors.append(f"Node '{nid}': Unknown/unregistered type '{ntype}'.")
+            else:
+                # Check required fields
+                props = n.get("properties", {})
+                req_fields = required_fields_map.get(ntype, [])
+                for req_f in req_fields:
+                    if req_f not in props or props[req_f] is None or props[req_f] == "":
+                        errors.append(f"Node '{nid}' of type '{ntype}' missing required property '{req_f}'.")
+
+        all_node_ids = db_node_ids | dataset_node_ids
+
+        # Edges in dataset
+        dataset_edges = data.get("edges", [])
+        for idx, e in enumerate(dataset_edges):
+            src = e.get("source_id")
+            tgt = e.get("target_id")
+            rel = e.get("relation")
+
+            if not src:
+                errors.append(f"Edge at index {idx} missing 'source_id'.")
+            elif src not in all_node_ids:
+                errors.append(f"Edge at index {idx}: source_id '{src}' does not exist in dataset or database.")
+
+            if not tgt:
+                errors.append(f"Edge at index {idx} missing 'target_id'.")
+            elif tgt not in all_node_ids:
+                errors.append(f"Edge at index {idx}: target_id '{tgt}' does not exist in dataset or database.")
+
+            if not rel:
+                errors.append(f"Edge at index {idx} missing 'relation'.")
+            elif rel not in registered_relations:
+                warnings.append(f"Edge '{src} -[:{rel}]-> {tgt}': Relation '{rel}' is not registered in schema.")
+
+        is_valid = len(errors) == 0
+        return is_valid, errors, warnings
+
 
     def delete_node(self, node_id: str):
         """Deletes a node and its attached edges."""
