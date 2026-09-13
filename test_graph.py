@@ -385,6 +385,16 @@ class TestGraphEngine(unittest.TestCase):
         self.assertEqual(len(res_sorted.rows), 2)
         self.assertGreater(res_sorted.rows[0]["p.name"], res_sorted.rows[1]["p.name"])
 
+        # 12. Test UNWIND clause compilation and execution
+        q_unwind = "MATCH (c:ChatSession) UNWIND c.messages AS msg WHERE msg.sender = 'Coach Dave' RETURN c.name, msg.time, msg.text"
+        sql_unwind = self.engine.compile_cypher_to_sql(q_unwind)
+        self.assertIn("JOIN json_each(n_c.properties, '$.messages') AS json_msg", sql_unwind)
+        self.assertIn("json_extract(json_msg.value, '$.sender') = 'Coach Dave'", sql_unwind)
+
+        res_unwind = self.engine.execute_cypher(q_unwind)
+        self.assertGreater(len(res_unwind.rows), 0)
+        self.assertEqual(res_unwind.rows[0]["msg.time"], "14:02")
+
 
 if __name__ == "__main__":
     unittest.main()

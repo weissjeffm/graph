@@ -166,6 +166,7 @@ def split_top_level_commas(text: str) -> List[str]:
 class CypherQuery:
     def __init__(self):
         self.paths: List[List[Any]] = []
+        self.unwinds: List[Tuple[str, str]] = []
         self.where_clause: Optional[str] = None
         self.return_items: List[str] = []
         self.distinct: bool = False
@@ -177,7 +178,7 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
     query = CypherQuery()
     q = cypher_query.strip()
     
-    clause_regex = r"\b(MATCH|WHERE|RETURN|ORDER\s+BY|LIMIT|SKIP|OFFSET)\b"
+    clause_regex = r"\b(MATCH|UNWIND|WHERE|RETURN|ORDER\s+BY|LIMIT|SKIP|OFFSET)\b"
     matches = list(re.finditer(clause_regex, q, re.IGNORECASE))
     if not matches:
         raise CypherParseError("No valid Cypher clauses found (must contain at least MATCH and RETURN)")
@@ -197,6 +198,10 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
                 elems = parse_path_pattern(p_raw)
                 if elems:
                     query.paths.append(elems)
+        elif kw == "UNWIND":
+            as_parts = re.split(r"\s+AS\s+", content, flags=re.IGNORECASE)
+            if len(as_parts) == 2:
+                query.unwinds.append((as_parts[0].strip(), as_parts[1].strip()))
         elif kw == "WHERE":
             query.where_clause = content
         elif kw == "RETURN":
@@ -323,6 +328,16 @@ class CypherCompiler:
                         join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = (CASE WHEN e_{edge.var}.source_id = n_{curr_node.var}.id THEN e_{edge.var}.target_id ELSE e_{edge.var}.source_id END)")
                     joined_nodes.add(next_node.var)
 
+        # UNWIND processing (e.g. UNWIND c.messages AS msg)
+        unwind_map: Dict[str, str] = {}
+        for expr, alias in query.unwinds:
+            if "." in expr:
+                src_var, prop = expr.split(".", 1)
+                if src_var in node_map:
+                    tbl_alias = f"json_{alias}"
+                    join_clauses.append(f"JOIN json_each(n_{src_var}.properties, '$.{prop}') AS {tbl_alias}")
+                    unwind_map[alias] = tbl_alias
+
         # 3. Build WHERE conditions
         where_conds = []
         
@@ -340,7 +355,7 @@ class CypherCompiler:
                 
         # Explicit WHERE clause
         if query.where_clause:
-            translated_where = self._translate_where(query.where_clause, node_map, edge_map)
+            translated_where = self._translate_where(query.where_clause, node_map, edge_map, unwind_map)
             if translated_where:
                 where_conds.append(f"({translated_where})")
                 
@@ -374,9 +389,13 @@ class CypherCompiler:
                 select_exprs.append(f"e_{var}.relation AS \"{alias}.__relation\"")
                 select_exprs.append(f"e_{var}.properties AS \"{alias}.__properties\"")
                 return_meta.append({"type": "edge_entity", "var": var, "alias": alias})
+            # Check if expr is an unwound item
+            elif expr in unwind_map:
+                select_exprs.append(f"{unwind_map[expr]}.value AS \"{alias}\"")
+                return_meta.append({"type": "unwind_item", "alias": alias})
             else:
                 # Property or aggregate expression
-                sql_expr = self._translate_expr(expr, node_map, edge_map)
+                sql_expr = self._translate_expr(expr, node_map, edge_map, unwind_map)
                 select_exprs.append(f"{sql_expr} AS \"{alias}\"")
                 return_meta.append({"type": "scalar", "alias": alias})
 
@@ -392,7 +411,7 @@ class CypherCompiler:
         # 5. Order By, Limit, Skip
         order_clause = ""
         if query.order_by:
-            translated_order = self._translate_order_by(query.order_by, node_map, edge_map)
+            translated_order = self._translate_order_by(query.order_by, node_map, edge_map, unwind_map)
             order_clause = f"ORDER BY {translated_order}"
             
         limit_clause = ""
@@ -455,11 +474,13 @@ class CypherCompiler:
             escaped = str(val).replace("'", "''")
             return f"'{escaped}'"
 
-    def _translate_expr(self, expr: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern]) -> str:
+    def _translate_expr(self, expr: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
         def repl(match):
             v = match.group(1)
             p = match.group(2)
-            if v in node_map:
+            if unwind_map and v in unwind_map:
+                return f"json_extract({unwind_map[v]}.value, '$.{p}')"
+            elif v in node_map:
                 return self._format_node_prop(v, p)
             elif v in edge_map:
                 return self._format_edge_prop(v, p)
@@ -469,7 +490,7 @@ class CypherCompiler:
         expr = re.sub(r"\bcount\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"COUNT(n_{m.group(1)}.id)" if m.group(1) in node_map else m.group(0), expr, flags=re.IGNORECASE)
         return re.sub(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", repl, expr)
 
-    def _translate_where(self, where_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern]) -> str:
+    def _translate_where(self, where_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
         s = where_str
         
         # Replace CONTAINS: a.b CONTAINS 'foo' -> a.b LIKE ('%' || 'foo' || '%')
@@ -498,10 +519,10 @@ class CypherCompiler:
         s = re.sub(r"\bfalse\b", "0", s, flags=re.IGNORECASE)
         
         # Replace variable property lookups
-        return self._translate_expr(s, node_map, edge_map)
+        return self._translate_expr(s, node_map, edge_map, unwind_map)
 
-    def _translate_order_by(self, order_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern]) -> str:
-        return self._translate_expr(order_str, node_map, edge_map)
+    def _translate_order_by(self, order_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
+        return self._translate_expr(order_str, node_map, edge_map, unwind_map)
 
 def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional[dict] = None, macro_expander=None) -> CypherResult:
     start_time = time.perf_counter()
@@ -549,6 +570,15 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                     "relation": r[f"{alias}.__relation"],
                     "properties": json.loads(r[f"{alias}.__properties"] or "{}")
                 }
+            elif rm["type"] == "unwind_item":
+                val = r[alias]
+                if isinstance(val, str) and (val.startswith("{") or val.startswith("[")):
+                    try:
+                        row_dict[alias] = json.loads(val)
+                    except Exception:
+                        row_dict[alias] = val
+                else:
+                    row_dict[alias] = val
             else:
                 row_dict[alias] = r[alias]
         

@@ -954,6 +954,7 @@ class GraphExplorerApp(QMainWindow):
         self.combo_cypher_templates.addItem("3. Spouses (Undirected)", "MATCH (p:Person)-[:spouse_of]-(s:Person)\nRETURN p.first_name, s.first_name")
         self.combo_cypher_templates.addItem("4. Events & Facilities", "MATCH (o:Organization)-[:occurs_at]->(e:Event)-[:located_at]->(l:Place)\nRETURN o.name, e.name, l.name")
         self.combo_cypher_templates.addItem("5. Return Full Entities", "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p, o")
+        self.combo_cypher_templates.addItem("6. Unwind Nested Messages", "MATCH (c:ChatSession)\nUNWIND c.messages AS msg\nWHERE msg.text CONTAINS 'practice'\nRETURN c.title, msg.time, msg.sender, msg.text")
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
         f_top.addWidget(self.combo_cypher_templates)
         layout.addLayout(f_top)
