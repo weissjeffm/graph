@@ -786,7 +786,146 @@ class TestGraphEngine(unittest.TestCase):
         # Clean up
         self.engine.delete_node("test_entity")
 
+    def test_23_inplace_node_creation_preserves_layout_and_clusters(self):
+        """Verifies that adding a node in-place does not wipe the canvas, does not move existing nodes, and preserves expanded clusters."""
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtCore import QPointF
+        from explorer_gui import GraphExplorerApp
+
+        qapp = QApplication.instance() or QApplication([])
+        app = GraphExplorerApp("graph.db")
+
+        # Record initial position of an existing node
+        self.assertIn("person_me", app.node_items_map)
+        pos_before = QPointF(app.node_items_map["person_me"].pos())
+
+        # Expand a collapsed cluster
+        self.assertIn("chat_obra_casa", app.node_items_map)
+        app.expand_node("chat_obra_casa")
+        self.assertFalse(app.node_items_map["chat_obra_casa"].is_collapsed)
+        nodes_count_before = len(app.node_items_map)
+
+        # Add node in-place
+        new_nid = "test_inplace_node"
+        node_item = app._add_node_in_place(
+            nid=new_nid,
+            ntype="Person",
+            computed_name="Inplace Node",
+            props={"first_name": "Inplace", "last_name": "Node"},
+            pos_x=777.0,
+            pos_y=888.0
+        )
+
+        # 1. New node exists at the exact given coordinates
+        self.assertIn(new_nid, app.node_items_map)
+        self.assertEqual(node_item.pos().x(), 777.0)
+        self.assertEqual(node_item.pos().y(), 888.0)
+        self.assertTrue(node_item.is_pinned)
+
+        # 2. Existing node did NOT change position
+        pos_after = app.node_items_map["person_me"].pos()
+        self.assertEqual(pos_before.x(), pos_after.x())
+        self.assertEqual(pos_before.y(), pos_after.y())
+
+        # 3. Expanded cluster stayed expanded
+        self.assertFalse(app.node_items_map["chat_obra_casa"].is_collapsed)
+
+        # 4. Total count incremented by 1
+        self.assertEqual(len(app.node_items_map), nodes_count_before + 1)
+
+        # Clean up
+        app.engine.delete_node(new_nid)
+
+    def test_24_subgraph_view_persistence_on_edit_and_create(self):
+        """Verifies that creating and editing nodes in a query result subgraph maintains subgraph mode and membership."""
+        from PySide6.QtWidgets import QApplication
+        from unittest.mock import patch
+        from explorer_gui import GraphExplorerApp
+
+        qapp = QApplication.instance() or QApplication([])
+        app = GraphExplorerApp("graph.db")
+
+        # Enter subgraph view mode with 2 nodes
+        app.load_graph_data(mode="subgraph", node_ids={"person_me", "person_serena"}, edge_ids=set())
+        self.assertEqual(app.current_view_mode, "subgraph")
+        self.assertEqual(app._current_mode(), "subgraph")
+        self.assertEqual(len(app.node_items_map), 2)
+
+        # Create a new node in subgraph view
+        new_nid = "test_subgraph_child"
+        app._add_node_in_place(
+            nid=new_nid,
+            ntype="Person",
+            computed_name="Child Node",
+            props={"first_name": "Child"},
+            pos_x=120.0,
+            pos_y=240.0
+        )
+
+        # Verify still in subgraph mode and child is in current_subgraph_node_ids
+        self.assertEqual(app.current_view_mode, "subgraph")
+        self.assertEqual(app._current_mode(), "subgraph")
+        self.assertEqual(len(app.node_items_map), 3)
+        self.assertIn(new_nid, app.current_subgraph_node_ids)
+
+        # Edit the node in the inspector
+        app.selected_node_item = app.node_items_map[new_nid]
+        app.edit_node_id.setText(new_nid)
+        app.edit_node_type.setCurrentText("Person")
+        app.form_node_props.set_type_and_values("Person", properties={"first_name": "UpdatedChild", "last_name": "Weiss"})
+
+        with patch("PySide6.QtWidgets.QMessageBox.information"):
+            app._save_node_changes()
+
+        # Verify edited node reflected in-place and view mode remains subgraph
+        self.assertEqual(app.current_view_mode, "subgraph")
+        self.assertEqual(app._current_mode(), "subgraph")
+        self.assertEqual(len(app.node_items_map), 3)
+        self.assertIn("UpdatedChild", app.node_items_map[new_nid].name)
+
+        # Clean up
+        app.engine.delete_node(new_nid)
+
+    def test_25_inplace_edge_creation_and_deletion(self):
+        """Verifies that creating and deleting an edge in-place preserves subgraph mode and does not redraw."""
+        from PySide6.QtWidgets import QApplication, QMessageBox
+        from unittest.mock import patch
+        from explorer_gui import GraphExplorerApp, EdgeItem
+
+        qapp = QApplication.instance() or QApplication([])
+        app = GraphExplorerApp("graph.db")
+
+        # Enter subgraph view mode with 2 nodes
+        app.load_graph_data(mode="subgraph", node_ids={"person_me", "person_serena"}, edge_ids=set())
+        self.assertEqual(app.current_view_mode, "subgraph")
+        edges_count_before = len([item for item in app.scene.items() if isinstance(item, EdgeItem)])
+        self.assertEqual(edges_count_before, 0)
+
+        # Connect the two nodes with an edge
+        with patch("PySide6.QtWidgets.QDialog.exec", return_value=1):
+            with patch("PySide6.QtWidgets.QComboBox.currentText", return_value="parent_of"):
+                app._prompt_create_edge("person_me", "person_serena")
+
+        # Verify edge exists in scene, in all_edge_rows, and in current_subgraph_edge_ids
+        edges_now = [item for item in app.scene.items() if isinstance(item, EdgeItem)]
+        self.assertEqual(len(edges_now), 1)
+        created_edge = edges_now[0]
+        self.assertEqual(created_edge.relation, "parent_of")
+        self.assertIn(created_edge.edge_id, app.current_subgraph_edge_ids)
+        self.assertEqual(app.current_view_mode, "subgraph")
+
+        # Delete the edge in-place
+        app.selected_edge_item = created_edge
+        with patch("PySide6.QtWidgets.QMessageBox.question", return_value=QMessageBox.Yes):
+            app._delete_selected_edge()
+
+        # Verify edge removed in-place and still in subgraph mode
+        edges_after = [item for item in app.scene.items() if isinstance(item, EdgeItem)]
+        self.assertEqual(len(edges_after), 0)
+        self.assertEqual(app.current_view_mode, "subgraph")
+
 
 if __name__ == "__main__":
     unittest.main()
+
 

@@ -1249,6 +1249,11 @@ class GraphExplorerApp(QMainWindow):
         self.all_edge_rows: List[dict] = []
         self.collapsed_clusters: Dict[str, Set[str]] = {}
         
+        # Track active view mode and query result subgraph filters
+        self.current_view_mode: str = "data"
+        self.current_subgraph_node_ids: Optional[Set[str]] = None
+        self.current_subgraph_edge_ids: Optional[Set[int]] = None
+        
         self._init_ui()
         self.load_graph_data(mode="data")
 
@@ -1864,11 +1869,62 @@ class GraphExplorerApp(QMainWindow):
             self.lbl_add_preview.setText("Preview: (Invalid values)")
 
     def _current_mode(self) -> str:
+        if getattr(self, "current_view_mode", None) == "subgraph":
+            return "subgraph"
         modes = ["data", "schema", "all"]
         idx = self.mode_combo.currentIndex()
         if 0 <= idx < len(modes):
             return modes[idx]
         return "data"
+
+    def _update_status_banner(self):
+        if not hasattr(self, "lbl_canvas_status"):
+            return
+        if self.current_view_mode == "subgraph":
+            self.lbl_canvas_status.setText(f"🌐 Subgraph: {len(self.node_items_map)} nodes")
+            self.lbl_canvas_status.setStyleSheet("color: #34D399; font-size: 11px; font-weight: bold;")
+        elif self.collapsed_clusters:
+            total_in_mem = len(self.all_node_rows)
+            num_collapsed = len(self.collapsed_clusters)
+            self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes ({total_in_mem} in memory, {num_collapsed} hub cluster(s) collapsed). Right-click to Expand.")
+            self.lbl_canvas_status.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
+        elif getattr(self, "_display_capped", False):
+            self.lbl_canvas_status.setText(f"⚠️ Display capped at {self.MAX_CANVAS_NODES} of {len(self.all_node_rows)} nodes to prevent UI lag. Use Cypher Studio for targeted subgraphs.")
+            self.lbl_canvas_status.setStyleSheet("color: #F59E0B; font-size: 11px; font-weight: bold;")
+        else:
+            self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes")
+            self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+
+    def _add_node_in_place(self, nid: str, ntype: str, computed_name: str, props: dict, pos_x: float, pos_y: float) -> NodeItem:
+        """Adds a newly created node to the scene in-place without wiping or re-laying out the graph."""
+        self.all_node_rows[nid] = {
+            "id": nid,
+            "type": ntype,
+            "name": computed_name,
+            "properties": json.dumps(props)
+        }
+        node_item = NodeItem(
+            node_id=nid,
+            node_type=ntype,
+            name=computed_name,
+            properties=props
+        )
+        node_item.setPos(pos_x, pos_y)
+        node_item.is_pinned = True
+        node_item._update_tooltip()
+        
+        self.scene.addItem(node_item)
+        self.node_items_map[nid] = node_item
+        
+        if self.current_view_mode == "subgraph" and self.current_subgraph_node_ids is not None:
+            self.current_subgraph_node_ids.add(nid)
+            
+        item_widget = QListWidgetItem(f"[{ntype}] {computed_name} ({nid})")
+        item_widget.setData(Qt.UserRole, nid)
+        self.list_anchor_select.addItem(item_widget)
+        
+        self._update_status_banner()
+        return node_item
 
     MAX_CANVAS_NODES = 500
 
@@ -1878,11 +1934,24 @@ class GraphExplorerApp(QMainWindow):
         self.list_anchor_select.clear()
         self.collapsed_clusters.clear()
         
+        self.current_view_mode = mode
+        if mode == "subgraph":
+            if node_ids is not None:
+                self.current_subgraph_node_ids = set(node_ids)
+            else:
+                node_ids = self.current_subgraph_node_ids or set()
+            if edge_ids is not None:
+                self.current_subgraph_edge_ids = set(edge_ids)
+            else:
+                edge_ids = self.current_subgraph_edge_ids or set()
+        else:
+            self.current_subgraph_node_ids = None
+            self.current_subgraph_edge_ids = None
+
         # 1. Fetch raw node rows
-        if mode == "subgraph" and node_ids is not None:
+        if mode == "subgraph":
             if not node_ids:
-                if hasattr(self, "lbl_canvas_status"):
-                    self.lbl_canvas_status.setText("Query returned 0 nodes.")
+                self._update_status_banner()
                 return
             placeholders = ",".join(["?"] * len(node_ids))
             sql_nodes = f"SELECT id, type, name, properties FROM nodes WHERE id IN ({placeholders});"
@@ -1917,7 +1986,7 @@ class GraphExplorerApp(QMainWindow):
             return
 
         # 2. Fetch edges
-        if mode == "subgraph" and edge_ids is not None:
+        if mode == "subgraph":
             if edge_ids:
                 placeholders = ",".join(["?"] * len(edge_ids))
                 sql_edges = f"SELECT id, source_id, target_id, relation, properties FROM edges WHERE id IN ({placeholders});"
@@ -2058,21 +2127,8 @@ class GraphExplorerApp(QMainWindow):
         for item in self.scene.items():
             if isinstance(item, EdgeItem):
                 item.adjust()
-        if hasattr(self, "lbl_canvas_status"):
-            if mode == "subgraph":
-                self.lbl_canvas_status.setText(f"🌐 Subgraph: {len(self.node_items_map)} nodes")
-                self.lbl_canvas_status.setStyleSheet("color: #34D399; font-size: 11px; font-weight: bold;")
-            elif self.collapsed_clusters:
-                total_in_mem = len(self.all_node_rows)
-                num_collapsed = len(self.collapsed_clusters)
-                self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes ({total_in_mem} in memory, {num_collapsed} hub cluster(s) collapsed). Right-click to Expand.")
-                self.lbl_canvas_status.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
-            elif capped:
-                self.lbl_canvas_status.setText(f"⚠️ Display capped at {self.MAX_CANVAS_NODES} of {total_matching} nodes to prevent UI lag. Use Cypher Studio for targeted subgraphs.")
-                self.lbl_canvas_status.setStyleSheet("color: #F59E0B; font-size: 11px; font-weight: bold;")
-            else:
-                self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes")
-                self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        self._display_capped = capped
+        self._update_status_banner()
 
         physics_steps = 140 if visible_total < 80 else (80 if visible_total < 200 else 45)
         self.view.start_physics(physics_steps)
@@ -2289,6 +2345,9 @@ class GraphExplorerApp(QMainWindow):
         modes = ["data", "schema", "all"]
         if 0 <= index < len(modes):
             current_m = modes[index]
+            self.current_view_mode = current_m
+            self.current_subgraph_node_ids = None
+            self.current_subgraph_edge_ids = None
             if hasattr(self, "chk_show_primitives"):
                 self.chk_show_primitives.setVisible(current_m == "schema")
             if hasattr(self, "chk_show_messages"):
@@ -2467,9 +2526,22 @@ class GraphExplorerApp(QMainWindow):
         self.selected_node_item.name = computed_name
         self.selected_node_item.node_type = node_type
         self.selected_node_item.properties = props
-        self.selected_node_item.setToolTip(f"[{node_type}] {computed_name}\nID: {node_id}\n(Hold Shift & Drag to connect)")
+        self.selected_node_item._update_tooltip()
         self.selected_node_item.update()
         self.lbl_node_display_title.setText(computed_name)
+        
+        if node_id in self.all_node_rows:
+            self.all_node_rows[node_id]["type"] = node_type
+            self.all_node_rows[node_id]["name"] = computed_name
+            self.all_node_rows[node_id]["properties"] = json.dumps(props)
+            
+        for i in range(self.list_anchor_select.count()):
+            item = self.list_anchor_select.item(i)
+            if item and item.data(Qt.UserRole) == node_id:
+                disp_badge = f" [📦 {self.selected_node_item.total_cluster_count}]" if self.selected_node_item.is_collapsed else ""
+                item.setText(f"[{node_type}] {computed_name}{disp_badge} ({node_id})")
+                break
+                
         QMessageBox.information(self, "Saved", f"Node '{computed_name}' updated successfully.")
 
     def _save_edge_changes(self):
@@ -2524,9 +2596,41 @@ class GraphExplorerApp(QMainWindow):
             QMessageBox.Yes | QMessageBox.No
         )
         if reply == QMessageBox.Yes:
-            self.engine.delete_node(node.node_id)
+            nid = node.node_id
+            self.engine.delete_node(nid)
             self._on_node_selected(None)
-            self.load_graph_data(mode=self._current_mode())
+            
+            # Remove all edges connected to this node
+            edges_to_remove = list(node.edges)
+            for edge in edges_to_remove:
+                edge.detach()
+                if edge.scene() == self.scene:
+                    self.scene.removeItem(edge)
+                if self.current_subgraph_edge_ids is not None and getattr(edge, "edge_id", None) in self.current_subgraph_edge_ids:
+                    self.current_subgraph_edge_ids.discard(edge.edge_id)
+                    
+            self.all_edge_rows = [r for r in self.all_edge_rows if r["source_id"] != nid and r["target_id"] != nid]
+            
+            # Remove node from scene, map, and rows
+            if node.scene() == self.scene:
+                self.scene.removeItem(node)
+            self.node_items_map.pop(nid, None)
+            self.all_node_rows.pop(nid, None)
+            self.collapsed_clusters.pop(nid, None)
+            for c_hub, c_set in list(self.collapsed_clusters.items()):
+                c_set.discard(nid)
+            
+            if self.current_subgraph_node_ids is not None:
+                self.current_subgraph_node_ids.discard(nid)
+                
+            for i in range(self.list_anchor_select.count()):
+                item = self.list_anchor_select.item(i)
+                if item and item.data(Qt.UserRole) == nid:
+                    self.list_anchor_select.takeItem(i)
+                    break
+                    
+            self._update_status_banner()
+            self.scene.update()
 
     def _delete_selected_edge(self):
         if not self.selected_edge_item:
@@ -2544,15 +2648,37 @@ class GraphExplorerApp(QMainWindow):
             QMessageBox.Yes | QMessageBox.No
         )
         if reply == QMessageBox.Yes:
+            eid = getattr(edge, "edge_id", None)
+            src_node = edge.source_node
+            tgt_node = edge.target_node
             self.engine.delete_edge(
-                source_id=edge.source_node.node_id,
-                target_id=edge.target_node.node_id,
+                source_id=src_node.node_id,
+                target_id=tgt_node.node_id,
                 relation=edge.relation,
                 properties=edge.properties,
-                edge_id=getattr(edge, "edge_id", None)
+                edge_id=eid
             )
             self._on_edge_selected(None)
-            self.load_graph_data(mode=self._current_mode())
+            
+            edge.detach()
+            if edge.scene() == self.scene:
+                self.scene.removeItem(edge)
+                
+            if eid is not None:
+                self.all_edge_rows = [r for r in self.all_edge_rows if r.get("id") != eid]
+                if self.current_subgraph_edge_ids is not None:
+                    self.current_subgraph_edge_ids.discard(eid)
+            else:
+                self.all_edge_rows = [r for r in self.all_edge_rows if not (r["source_id"] == src_node.node_id and r["target_id"] == tgt_node.node_id and r["relation"] == edge.relation)]
+                
+            for item in self.scene.items():
+                if isinstance(item, EdgeItem):
+                    if (item.source_node == src_node and item.target_node == tgt_node) or \
+                       (item.source_node == tgt_node and item.target_node == src_node):
+                        item.adjust()
+                        
+            self._update_status_banner()
+            self.scene.update()
 
     def _delete_current_selection(self):
         if self.selected_node_item:
@@ -2626,16 +2752,46 @@ class GraphExplorerApp(QMainWindow):
                 self.engine.upsert_edge(source_id, target_id, relation)
                 self.engine.conn.commit()
                 
-                self.load_graph_data(mode=self._current_mode())
+                # Fetch created edge ID and properties from database
+                row = self.engine.conn.execute(
+                    "SELECT id, properties FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? ORDER BY id DESC LIMIT 1;",
+                    (source_id, target_id, relation)
+                ).fetchone()
+                edge_id = row["id"] if row else None
+                props = json.loads(row["properties"] or "{}") if row else {}
                 
-                # Auto-select the newly created edge and open inspector
-                for item in self.scene.items():
-                    if isinstance(item, EdgeItem):
-                        if item.source_node.node_id == source_id and item.target_node.node_id == target_id and item.relation == relation:
-                            self.scene.clearSelection()
-                            item.setSelected(True)
-                            self._on_edge_selected(item)
-                            break
+                src_node = self.node_items_map.get(source_id)
+                tgt_node = self.node_items_map.get(target_id)
+                if src_node and tgt_node:
+                    is_reg = self.engine.is_registered_relation(relation)
+                    is_sym = self.engine.is_symmetric_relation(relation)
+                    edge_item = EdgeItem(
+                        source_node=src_node,
+                        target_node=tgt_node,
+                        relation=relation,
+                        properties=props,
+                        is_registered=is_reg,
+                        is_symmetric=is_sym,
+                        edge_id=edge_id
+                    )
+                    self.scene.addItem(edge_item)
+                    edge_item.adjust()
+                    
+                    self.all_edge_rows.append({
+                        "id": edge_id,
+                        "source_id": source_id,
+                        "target_id": target_id,
+                        "relation": relation,
+                        "properties": json.dumps(props)
+                    })
+                    
+                    if self.current_view_mode == "subgraph" and self.current_subgraph_edge_ids is not None and edge_id is not None:
+                        self.current_subgraph_edge_ids.add(edge_id)
+                        
+                    self.scene.clearSelection()
+                    edge_item.setSelected(True)
+                    self._on_edge_selected(edge_item)
+                    self.scene.update()
 
     def _prompt_create_node_at_pos(self, canvas_x: float, canvas_y: float):
         dialog = QDialog(self)
@@ -2684,17 +2840,15 @@ class GraphExplorerApp(QMainWindow):
         if dialog.exec() == QDialog.Accepted:
             ntype = in_type.currentText().strip()
             props = form_props.get_properties()
-            nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
+            fallback = props.get("name") or ntype
+            computed_name = self.engine.format_node_label(ntype, props, fallback_name=fallback)
+            nid = self.engine.upsert_node(node_id=None, node_type=ntype, name=computed_name, properties=props)
             self.engine.conn.commit()
-            self.load_graph_data(mode=self._current_mode())
             
-            # Move newly added node to clicked position
-            node_item = self.node_items_map.get(nid)
-            if node_item:
-                node_item.setPos(canvas_x, canvas_y)
-                self.scene.clearSelection()
-                node_item.setSelected(True)
-                self._on_node_selected(node_item)
+            node_item = self._add_node_in_place(nid, ntype, computed_name, props, canvas_x, canvas_y)
+            self.scene.clearSelection()
+            node_item.setSelected(True)
+            self._on_node_selected(node_item)
 
     def _on_neighbor_double_clicked(self, item: QListWidgetItem):
         target_id = item.data(Qt.UserRole)
@@ -2820,7 +2974,7 @@ class GraphExplorerApp(QMainWindow):
             if self.chk_cypher_highlight.isChecked() and (res.matched_node_ids or res.matched_edge_ids):
                 self._apply_cypher_highlight(res.matched_node_ids, res.matched_edge_ids)
             else:
-                self._clear_cypher_highlight()
+                self._reset_canvas_opacity()
                 
         except Exception as e:
             self.lbl_cypher_status.setText(f"✕ Query Error: {e}")
@@ -2848,8 +3002,7 @@ class GraphExplorerApp(QMainWindow):
                     item.setOpacity(0.12)
         self.scene.update()
 
-    def _clear_cypher_highlight(self):
-        self.load_graph_data(mode=self._current_mode())
+    def _reset_canvas_opacity(self):
         for node_item in self.node_items_map.values():
             node_item.set_energy(0.0)
             node_item.setOpacity(1.0)
@@ -2857,6 +3010,16 @@ class GraphExplorerApp(QMainWindow):
             if isinstance(item, EdgeItem):
                 item.setOpacity(1.0)
         self.scene.update()
+
+    def _clear_cypher_highlight(self):
+        modes = ["data", "schema", "all"]
+        idx = self.mode_combo.currentIndex()
+        reset_mode = modes[idx] if 0 <= idx < len(modes) else "data"
+        self.current_view_mode = reset_mode
+        self.current_subgraph_node_ids = None
+        self.current_subgraph_edge_ids = None
+        self.load_graph_data(mode=reset_mode)
+        self._reset_canvas_opacity()
         self.lbl_cypher_status.setText("View reset. All nodes and edges visible.")
         self.lbl_cypher_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
 
@@ -2918,13 +3081,20 @@ class GraphExplorerApp(QMainWindow):
     def _on_insert_node(self):
         ntype = self.in_node_type.currentText().strip()
         props = self.form_add_props.get_properties()
-            
-        nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
+        fallback = props.get("name") or ntype
+        computed_name = self.engine.format_node_label(ntype, props, fallback_name=fallback)
+        nid = self.engine.upsert_node(node_id=None, node_type=ntype, name=computed_name, properties=props)
         self.engine.conn.commit()
-        self.load_graph_data(mode=self._current_mode())
         
-        label = self.engine.format_node_label(ntype, props, node_id=nid)
-        QMessageBox.information(self, "Success", f"Node '{label}' inserted (ID: {nid}).")
+        # Position near center of viewport
+        center_pt = self.view.mapToScene(self.view.viewport().rect().center())
+        node_item = self._add_node_in_place(nid, ntype, computed_name, props, center_pt.x(), center_pt.y())
+        self.scene.clearSelection()
+        node_item.setSelected(True)
+        self._on_node_selected(node_item)
+        self.view.centerOn(node_item)
+        
+        QMessageBox.information(self, "Success", f"Node '{computed_name}' inserted (ID: {nid}).")
 
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()
