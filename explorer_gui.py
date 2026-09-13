@@ -272,10 +272,17 @@ class EdgeItem(QGraphicsLineItem):
 
     def detach(self):
         """Safely detaches this edge from connected nodes' edge lists."""
-        if self.source_node and self in self.source_node.edges:
-            self.source_node.edges.remove(self)
-        if self.target_node and self in self.target_node.edges:
-            self.target_node.edges.remove(self)
+        s = self.source_node
+        t = self.target_node
+        if s and self in s.edges:
+            s.edges.remove(self)
+        if t and self in t.edges:
+            t.edges.remove(self)
+        if s and t:
+            canon = tuple(sorted([s.node_id, t.node_id]))
+            for e in list(s.edges):
+                if e.source_node and e.target_node and tuple(sorted([e.source_node.node_id, e.target_node.node_id])) == canon:
+                    e.adjust()
 
     def hoverEnterEvent(self, event):
         self.is_hovered = True
@@ -310,19 +317,23 @@ class EdgeItem(QGraphicsLineItem):
 
     def shape(self) -> QPainterPath:
         """Provides a generous 16px wide hitbox for effortless, non-pixel-perfect edge selection."""
-        line = self.line()
-        if line.length() == 0.0:
-            return QPainterPath()
-        path = QPainterPath()
-        path.moveTo(line.p1())
-        path.lineTo(line.p2())
+        if not hasattr(self, 'path') or self.path.isEmpty():
+            line = self.line()
+            if line.length() == 0.0:
+                return QPainterPath()
+            path = QPainterPath()
+            path.moveTo(line.p1())
+            path.lineTo(line.p2())
+        else:
+            path = self.path
+
         stroker = QPainterPathStroker()
         stroker.setWidth(16.0)
         stroker.setCapStyle(Qt.RoundCap)
         stroker.setJoinStyle(Qt.RoundJoin)
         hit_path = stroker.createStroke(path)
         if self._should_show_label():
-            mid_point = (line.p1() + line.p2()) / 2
+            mid_point = path.pointAtPercent(0.5)
             hit_path.addRect(QRectF(mid_point.x() - 45, mid_point.y() - 10, 90, 20))
         return hit_path
 
@@ -340,9 +351,67 @@ class EdgeItem(QGraphicsLineItem):
         p1 = QPointF(self.source_node.pos().x() + src_offset[0], self.source_node.pos().y() + src_offset[1])
         p2 = QPointF(self.target_node.pos().x() - tgt_offset[0], self.target_node.pos().y() - tgt_offset[1])
         self.setLine(QLineF(p1, p2))
+        self.p1 = p1
+        self.p2 = p2
+
+        # Multi-edge / Parallel edge offset calculation
+        s_id = self.source_node.node_id
+        t_id = self.target_node.node_id
+        canon_pair = tuple(sorted([s_id, t_id]))
+        shared = [
+            e for e in getattr(self.source_node, 'edges', [])
+            if e.source_node and e.target_node and tuple(sorted([e.source_node.node_id, e.target_node.node_id])) == canon_pair
+        ]
+        shared.sort(key=lambda e: (
+            e.relation,
+            e.properties.get("name", "") if isinstance(e.properties, dict) else "",
+            e.source_node.node_id,
+            id(e)
+        ))
+
+        num_shared = len(shared)
+        if num_shared > 1:
+            try:
+                k = shared.index(self)
+            except ValueError:
+                k = 0
+            idx = k - (num_shared - 1) / 2.0
+            curve_offset = idx * 24.0
+        else:
+            curve_offset = 0.0
+
+        self.curve_offset = curve_offset
+
+        # Normal vector based on canonical direction (min_id -> max_id)
+        if s_id < t_id:
+            canon_dx = line.dx()
+            canon_dy = line.dy()
+        else:
+            canon_dx = -line.dx()
+            canon_dy = -line.dy()
+
+        canon_len = math.hypot(canon_dx, canon_dy)
+        if canon_len > 0:
+            canon_normal = QPointF(-canon_dy / canon_len, canon_dx / canon_len)
+        else:
+            canon_normal = QPointF(0, 1)
+
+        mid = (p1 + p2) / 2.0
+        ctrl = mid + canon_normal * curve_offset
+        self.ctrl_point = ctrl
+
+        path = QPainterPath()
+        path.moveTo(p1)
+        if abs(curve_offset) < 0.1:
+            path.lineTo(p2)
+        else:
+            path.quadTo(ctrl, p2)
+        self.path = path
 
     def boundingRect(self) -> QRectF:
         extra = 45.0
+        if hasattr(self, 'path') and not self.path.isEmpty():
+            return self.path.boundingRect().adjusted(-extra, -extra, extra, extra)
         return QRectF(self.line().p1(), self.line().p2()).normalized().adjusted(-extra, -extra, extra, extra)
 
     def paint(self, painter: QPainter, option, widget=None):
@@ -383,12 +452,16 @@ class EdgeItem(QGraphicsLineItem):
             pen = QPen(line_color, 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
 
         painter.setPen(pen)
-        painter.drawLine(line)
+        if hasattr(self, 'path') and not self.path.isEmpty():
+            painter.drawPath(self.path)
+        else:
+            painter.drawLine(line)
 
         # 2. Draw Arrow Head at Target (and at Source if symmetric)
         arrow_size = 10.0 if (is_field or is_type_param or is_generic_inst) else 11.0
-        angle = math.atan2(-line.dy(), line.dx())
-        dest_p = line.p2()
+        dest_p = getattr(self, 'p2', line.p2())
+        ctrl = getattr(self, 'ctrl_point', (getattr(self, 'p1', line.p1()) + dest_p) / 2.0)
+        angle = math.atan2(-(dest_p.y() - ctrl.y()), dest_p.x() - ctrl.x())
         
         arrow_p1 = dest_p - QPointF(math.sin(angle + math.pi / 3) * arrow_size, math.cos(angle + math.pi / 3) * arrow_size)
         arrow_p2 = dest_p - QPointF(math.sin(angle + math.pi - math.pi / 3) * arrow_size, math.cos(angle + math.pi - math.pi / 3) * arrow_size)
@@ -400,9 +473,10 @@ class EdgeItem(QGraphicsLineItem):
 
         if self.is_symmetric and not (is_field or is_type_param or is_generic_inst):
             # Draw reverse arrow head at source for symmetric relationships
-            src_p = line.p1()
-            src_arrow_p1 = src_p + QPointF(math.sin(angle + math.pi / 3) * arrow_size, math.cos(angle + math.pi / 3) * arrow_size)
-            src_arrow_p2 = src_p + QPointF(math.sin(angle + math.pi - math.pi / 3) * arrow_size, math.cos(angle + math.pi - math.pi / 3) * arrow_size)
+            src_p = getattr(self, 'p1', line.p1())
+            src_angle = math.atan2(-(src_p.y() - ctrl.y()), src_p.x() - ctrl.x())
+            src_arrow_p1 = src_p + QPointF(math.sin(src_angle + math.pi / 3) * arrow_size, math.cos(src_angle + math.pi / 3) * arrow_size)
+            src_arrow_p2 = src_p + QPointF(math.sin(src_angle + math.pi - math.pi / 3) * arrow_size, math.cos(src_angle + math.pi - math.pi / 3) * arrow_size)
             src_arrow_head = QPolygonF([src_p, src_arrow_p1, src_arrow_p2])
             painter.drawPolygon(src_arrow_head)
 
@@ -410,7 +484,10 @@ class EdgeItem(QGraphicsLineItem):
         if not self._should_show_label():
             return
 
-        mid_point = (line.p1() + line.p2()) / 2
+        if hasattr(self, 'path') and not self.path.isEmpty():
+            mid_point = self.path.pointAtPercent(0.5)
+        else:
+            mid_point = (line.p1() + line.p2()) / 2
         font = QFont("Sans-Serif", 7, QFont.Bold)
         painter.setFont(font)
         fm = painter.fontMetrics()
@@ -2237,9 +2314,24 @@ class GraphExplorerApp(QMainWindow):
                 other_name = self.engine.format_node_label(other_type, other_props, fallback_name=e["src_name"], node_id=other_id)
                 arrow = "◄──►" if is_sym else "◄──"
                 
+            eprops = json.loads(e["edge_props"] or "{}")
+            prop_desc = ""
+            if eprops:
+                if rel == "has_field" and "name" in eprops:
+                    req_star = " *" if eprops.get("required") else ""
+                    prop_desc = f" .{eprops['name']}{req_star}"
+                elif rel == "type_param" and "param" in eprops:
+                    prop_desc = f" <{eprops['param']}>"
+                elif "role" in eprops:
+                    prop_desc = f" ({eprops['role']})"
+                elif "relationship" in eprops:
+                    prop_desc = f" ({eprops['relationship']})"
+                elif "name" in eprops:
+                    prop_desc = f" ({eprops['name']})"
+
             is_on_canvas = other_id in self.node_items_map
             status_tag = "" if is_on_canvas else "  [📦 collapsed]"
-            text = f"{arrow} [:{rel}] [{other_type}] {other_name}{status_tag}"
+            text = f"{arrow} [:{rel}{prop_desc}] [{other_type}] {other_name}{status_tag}"
             
             item = QListWidgetItem(text)
             item.setData(Qt.UserRole, other_id)

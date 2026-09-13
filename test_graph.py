@@ -684,6 +684,51 @@ class TestGraphEngine(unittest.TestCase):
         self.assertEqual(doc_extracted["title"], "Design Spec")
         self.assertEqual(doc_extracted["mime_type"], "text/markdown")
 
+    def test_20_parallel_edge_curved_geometry(self):
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import NodeItem, EdgeItem
+
+        app = QApplication.instance() or QApplication([])
+
+        n1 = NodeItem("node_person", "Person", "Person", {})
+        n1.setPos(100, 100)
+        n2 = NodeItem("val_string", "ValueType", "String", {})
+        n2.setPos(400, 100)
+
+        # Add 3 edges between Person and String
+        e1 = EdgeItem(n1, n2, "has_field", {"name": "first_name", "required": True})
+        e2 = EdgeItem(n1, n2, "has_field", {"name": "last_name", "required": False})
+        e3 = EdgeItem(n1, n2, "has_field", {"name": "gender", "required": False})
+
+        # All 3 edges should be attached to n1 and n2
+        self.assertEqual(len(n1.edges), 3)
+        self.assertEqual(len(n2.edges), 3)
+
+        # Trigger adjust
+        e1.adjust()
+        e2.adjust()
+        e3.adjust()
+
+        # Check distinct offsets
+        offsets = {e1.curve_offset, e2.curve_offset, e3.curve_offset}
+        self.assertEqual(len(offsets), 3, "Parallel edges between Person and String must receive distinct curve offsets")
+        self.assertIn(0.0, offsets)
+        self.assertIn(-24.0, offsets)
+        self.assertIn(24.0, offsets)
+
+        # Verify paths are non-empty
+        self.assertFalse(e1.path.isEmpty())
+        self.assertFalse(e2.path.isEmpty())
+        self.assertFalse(e3.path.isEmpty())
+
+        # Detach one edge and verify remaining two readjust to -12.0 and +12.0
+        e3.detach()
+        self.assertEqual(len(n1.edges), 2)
+        e1.adjust()
+        e2.adjust()
+        rem_offsets = {e1.curve_offset, e2.curve_offset}
+        self.assertEqual(rem_offsets, {-12.0, 12.0})
+
 
 if __name__ == "__main__":
     unittest.main()
