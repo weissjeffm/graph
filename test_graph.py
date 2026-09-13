@@ -198,6 +198,39 @@ class TestGraphEngine(unittest.TestCase):
         self.assertTrue(self.engine.is_registered_relation("carpools_with"))
         self.assertTrue(rel_id.startswith("rel_"))
 
+    def test_10_modular_json_datasets_and_loaders(self):
+        # Test loading sample datasets into a fresh in-memory / temp database
+        temp_db = "temp_modular_test.db"
+        if os.path.exists(temp_db):
+            os.remove(temp_db)
+        
+        temp_engine = GraphEngine(temp_db, auto_init=True)
+        # Verify schema was auto-loaded from schemas/
+        self.assertTrue(temp_engine.is_registered_relation("member_of"))
+        self.assertTrue(temp_engine.is_registered_relation("spouse_of"))
+        
+        # Load sample datasets from datasets/
+        res = temp_engine.load_sample_data()
+        self.assertTrue(res["nodes"] >= 15)
+        self.assertTrue(res["edges"] >= 15)
+
+        # Check nodes from family.json, athletics.json, daily_log.json
+        p_row = temp_engine.conn.execute("SELECT name FROM nodes WHERE id = 'person_serena';").fetchone()
+        self.assertIsNotNone(p_row)
+        self.assertEqual(p_row["name"], "Serena Weiss")
+
+        org_row = temp_engine.conn.execute("SELECT name FROM nodes WHERE id = 'org_spikers';").fetchone()
+        self.assertIsNotNone(org_row)
+        self.assertEqual(org_row["name"], "Spikers U14 Volleyball")
+
+        doc_row = temp_engine.conn.execute("SELECT name FROM nodes WHERE id = 'doc_forecast';").fetchone()
+        self.assertIsNotNone(doc_row)
+        self.assertEqual(doc_row["name"], "Today Weather Forecast")
+
+        temp_engine.close()
+        if os.path.exists(temp_db):
+            os.remove(temp_db)
+
 
 if __name__ == "__main__":
     unittest.main()

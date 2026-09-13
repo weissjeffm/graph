@@ -1,0 +1,157 @@
+{
+  "name": "Athletics & Teams Dataset",
+  "description": "Sports teams, middle school, coaches, teammates, practice sessions, and sports facilities.",
+  "nodes": [
+    {
+      "id": "person_coach_dave",
+      "type": "Person",
+      "name": "Coach Dave",
+      "properties": {
+        "first_name": "Coach",
+        "last_name": "Dave",
+        "phone": "555-0199",
+        "role": "Head Coach"
+      }
+    },
+    {
+      "id": "person_maya",
+      "type": "Person",
+      "name": "Maya Lin",
+      "properties": {
+        "first_name": "Maya",
+        "last_name": "Lin",
+        "gender": "female",
+        "role": "Teammate"
+      }
+    },
+    {
+      "id": "org_spikers",
+      "type": "Organization",
+      "name": "Spikers U14 Volleyball",
+      "properties": {
+        "name": "Spikers U14 Volleyball",
+        "sport": "volleyball",
+        "season": "Fall 2026"
+      }
+    },
+    {
+      "id": "org_lincoln_school",
+      "type": "Organization",
+      "name": "Lincoln Middle School",
+      "properties": {
+        "name": "Lincoln Middle School",
+        "category": "School",
+        "grade": 8
+      }
+    },
+    {
+      "id": "org_soccer_club",
+      "type": "Organization",
+      "name": "Metro Soccer League",
+      "properties": {
+        "name": "Metro Soccer League",
+        "sport": "soccer"
+      }
+    },
+    {
+      "id": "place_gym",
+      "type": "Place",
+      "name": "High School Gym",
+      "properties": {
+        "name": "High School Gym",
+        "address": "100 Main St",
+        "type": "Indoor"
+      }
+    },
+    {
+      "id": "place_south_field",
+      "type": "Place",
+      "name": "South Field",
+      "properties": {
+        "name": "South Field",
+        "address": "400 Park Ave",
+        "type": "Outdoor"
+      }
+    },
+    {
+      "id": "event_volleyball_practice",
+      "type": "Event",
+      "name": "Volleyball Practice",
+      "properties": {
+        "title": "Volleyball Practice",
+        "recurring_schedule": "Tuesdays 17:00 - 18:30, Saturdays 10:00 - 11:30"
+      }
+    },
+    {
+      "id": "event_soccer_match",
+      "type": "Event",
+      "name": "Outdoor Soccer Match",
+      "properties": {
+        "title": "Outdoor Soccer Match",
+        "date": "2026-09-12",
+        "time": "15:00"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "person_serena",
+      "target_id": "org_spikers",
+      "relation": "member_of",
+      "properties": {
+        "jersey": 12,
+        "position": "Setter"
+      }
+    },
+    {
+      "source_id": "person_maya",
+      "target_id": "org_spikers",
+      "relation": "member_of",
+      "properties": {
+        "jersey": 7
+      }
+    },
+    {
+      "source_id": "person_coach_dave",
+      "target_id": "org_spikers",
+      "relation": "manages",
+      "properties": {
+        "title": "Head Coach"
+      }
+    },
+    {
+      "source_id": "person_serena",
+      "target_id": "org_lincoln_school",
+      "relation": "member_of",
+      "properties": {
+        "role": "Student"
+      }
+    },
+    {
+      "source_id": "org_spikers",
+      "target_id": "event_volleyball_practice",
+      "relation": "occurs_at",
+      "properties": {}
+    },
+    {
+      "source_id": "event_volleyball_practice",
+      "target_id": "place_gym",
+      "relation": "located_at",
+      "properties": {}
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "event_soccer_match",
+      "relation": "member_of",
+      "properties": {
+        "role": "Spectator"
+      }
+    },
+    {
+      "source_id": "event_soccer_match",
+      "target_id": "place_south_field",
+      "relation": "located_at",
+      "properties": {}
+    }
+  ]
+}

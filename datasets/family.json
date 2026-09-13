@@ -1,0 +1,100 @@
+{
+  "name": "Weiss Family Dataset",
+  "description": "Family members, children, kinship edges, and personal references.",
+  "nodes": [
+    {
+      "id": "person_me",
+      "type": "Person",
+      "name": "Jeff Weiss",
+      "properties": {
+        "first_name": "Jeff",
+        "last_name": "Weiss",
+        "role": "Parent"
+      }
+    },
+    {
+      "id": "person_sarah",
+      "type": "Person",
+      "name": "Sarah Weiss",
+      "properties": {
+        "first_name": "Sarah",
+        "last_name": "Weiss",
+        "role": "Parent"
+      }
+    },
+    {
+      "id": "person_serena",
+      "type": "Person",
+      "name": "Serena Weiss",
+      "properties": {
+        "first_name": "Serena",
+        "last_name": "Weiss",
+        "gender": "female",
+        "birthday": "2012-05-14",
+        "allergy": "peanuts"
+      }
+    },
+    {
+      "id": "person_leo",
+      "type": "Person",
+      "name": "Leo Weiss",
+      "properties": {
+        "first_name": "Leo",
+        "last_name": "Weiss",
+        "gender": "male",
+        "birthday": "2015-09-20"
+      }
+    },
+    {
+      "id": "person_dr_smith",
+      "type": "Person",
+      "name": "Dr. Smith",
+      "properties": {
+        "first_name": "Dr.",
+        "last_name": "Smith",
+        "role": "Pediatrician",
+        "clinic": "Metro Health"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "person_me",
+      "target_id": "person_sarah",
+      "relation": "spouse_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_serena",
+      "target_id": "person_me",
+      "relation": "child_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_serena",
+      "target_id": "person_sarah",
+      "relation": "child_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_leo",
+      "target_id": "person_me",
+      "relation": "child_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_leo",
+      "target_id": "person_sarah",
+      "relation": "child_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_serena",
+      "target_id": "person_dr_smith",
+      "relation": "references",
+      "properties": {
+        "relationship": "Patient"
+      }
+    }
+  ]
+}

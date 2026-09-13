@@ -1,0 +1,95 @@
+{
+  "name": "Daily Logs, Weather & Messaging Dataset",
+  "description": "Daily weather reports, temporal concepts, and coordination chat sessions.",
+  "nodes": [
+    {
+      "id": "doc_forecast",
+      "type": "Document",
+      "name": "Today Weather Forecast",
+      "properties": {
+        "title": "Today Weather Forecast",
+        "summary": "90% chance of heavy rain at 15:00",
+        "precipitation": "90%"
+      }
+    },
+    {
+      "id": "concept_today",
+      "type": "Concept",
+      "name": "Today (2026-09-12)",
+      "properties": {
+        "name": "Today (2026-09-12)",
+        "date": "2026-09-12"
+      }
+    },
+    {
+      "id": "concept_rain",
+      "type": "Concept",
+      "name": "Rain & Weather",
+      "properties": {
+        "name": "Rain & Weather",
+        "severity": "High"
+      }
+    },
+    {
+      "id": "chat_volleyball_carpool",
+      "type": "ChatSession",
+      "name": "WhatsApp Carpool Chat",
+      "properties": {
+        "title": "WhatsApp Carpool Chat",
+        "channel": "WhatsApp",
+        "date": "2026-09-08",
+        "messages": [
+          {
+            "time": "14:02",
+            "sender": "Coach Dave",
+            "text": "Practice is moved to 16:30 today at High School Gym"
+          },
+          {
+            "time": "14:04",
+            "sender": "Jeff",
+            "text": "Got it, I will drive Serena and Maya"
+          }
+        ],
+        "summary": "Practice moved to 16:30. Coordinated ride for Serena and Maya."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "event_soccer_match",
+      "target_id": "concept_today",
+      "relation": "occurs_at",
+      "properties": {}
+    },
+    {
+      "source_id": "place_south_field",
+      "target_id": "doc_forecast",
+      "relation": "references",
+      "properties": {}
+    },
+    {
+      "source_id": "doc_forecast",
+      "target_id": "concept_rain",
+      "relation": "references",
+      "properties": {}
+    },
+    {
+      "source_id": "chat_volleyball_carpool",
+      "target_id": "person_coach_dave",
+      "relation": "references",
+      "properties": {}
+    },
+    {
+      "source_id": "chat_volleyball_carpool",
+      "target_id": "person_serena",
+      "relation": "references",
+      "properties": {}
+    },
+    {
+      "source_id": "chat_volleyball_carpool",
+      "target_id": "event_volleyball_practice",
+      "relation": "references",
+      "properties": {}
+    }
+  ]
+}
