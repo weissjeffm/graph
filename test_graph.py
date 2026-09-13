@@ -134,7 +134,8 @@ class TestGraphEngine(unittest.TestCase):
 
         hits = self.engine.search_fts("Carpool 16:30")
         self.assertTrue(len(hits) >= 1)
-        self.assertEqual(hits[0]["id"], "chat_session_001")
+        hit_ids = [h["id"] for h in hits]
+        self.assertIn("chat_session_001", hit_ids)
 
     def test_06_delete_node_and_edge(self):
         self.engine.upsert_node("temp_node", "Concept", "Temporary", {})
@@ -282,35 +283,30 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("Set", vocab["value_types"])
         self.assertIn("Map", vocab["value_types"])
 
-        # Parameterized types
-        self.assertIn("List<Message>", vocab["value_types"])
+        # Parameterized types & NodeType
         self.assertIn("List<String>", vocab["value_types"])
-        self.assertIn("Message", vocab["value_types"])
+        self.assertIn("Message", vocab["node_types"])
 
-        # Generic relations
+        # Generic relations & new communication relations
         self.assertIn("type_param", vocab["edge_relations"])
         self.assertIn("instance_of_generic", vocab["edge_relations"])
+        self.assertIn("sent", vocab["edge_relations"])
+        self.assertIn("in_chat", vocab["edge_relations"])
+        self.assertIn("replies_to", vocab["edge_relations"])
 
-        # Introspect List<Message>
-        info = self.engine.get_generic_type_info("List<Message>")
+        # Introspect List<String>
+        info = self.engine.get_generic_type_info("List<String>")
         self.assertIsNotNone(info)
         self.assertEqual(info["generic_base"], "List")
         self.assertEqual(len(info["params"]), 1)
         self.assertEqual(info["params"][0]["param"], "Item")
-        self.assertEqual(info["params"][0]["target_name"], "Message")
+        self.assertEqual(info["params"][0]["target_name"], "String")
 
-        # Check ChatSession declared fields
-        cs_fields = self.engine.get_type_fields("ChatSession")
-        cs_field_types = {f["name"]: f["type"] for f in cs_fields}
-        self.assertIn("messages", cs_field_types)
-        self.assertEqual(cs_field_types["messages"], "List<Message>")
-
-        # Check subfields on Message ValueType
+        # Check declared fields on Message NodeType
         msg_fields = self.engine.get_type_fields("Message")
         msg_field_names = [f["name"] for f in msg_fields]
-        self.assertIn("sender", msg_field_names)
         self.assertIn("text", msg_field_names)
-        self.assertIn("time", msg_field_names)
+        self.assertIn("timestamp", msg_field_names)
 
     def test_13_cypher_sql_expansion_and_execution(self):
         # 1. Test Cypher query compilation to expected SQL
@@ -406,6 +402,17 @@ class TestGraphEngine(unittest.TestCase):
         self.assertGreater(len(res_bridge.rows), 0)
         self.assertEqual(res_bridge.rows[0]["husband"], "Jeff Weiss")
         self.assertEqual(res_bridge.rows[0]["wife"], "Sarah Weiss")
+
+        # 14. Test first-class Message node graph traversal (steak -> husband -> wife)
+        q_msg_traversal = """
+        MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)
+        WHERE m.text CONTAINS 'steak'
+        RETURN p.name AS speaker, w.name AS wife, m.text AS msg_text
+        """
+        res_msg = self.engine.execute_cypher(q_msg_traversal)
+        self.assertEqual(len(res_msg.rows), 1)
+        self.assertEqual(res_msg.rows[0]["speaker"], "Jeff Weiss")
+        self.assertEqual(res_msg.rows[0]["wife"], "Sarah Weiss")
 
 
 if __name__ == "__main__":

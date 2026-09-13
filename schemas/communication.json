@@ -15,7 +15,6 @@
           "name": "string (optional)",
           "channel": "string (optional)",
           "date": "date (optional)",
-          "messages": "list[map] (optional)",
           "summary": "string (optional)"
         },
         "is_core": true
@@ -44,24 +43,51 @@
       }
     },
     {
-      "id": "val_message",
-      "type": "ValueType",
-      "name": "Message",
+      "id": "rel_sent",
+      "type": "RelationType",
+      "name": "sent",
       "properties": {
-        "primitive": false,
-        "description": "An individual chat message or communication entry.",
-        "format_string": "[$time] $sender: $text",
+        "aliases": ["authored", "posted", "wrote"],
+        "description": "Indicates that an author/person produced and dispatched a message.",
+        "inverse": "sent_by",
         "is_core": true
       }
     },
     {
-      "id": "val_list_message",
-      "type": "ValueType",
-      "name": "List<Message>",
+      "id": "rel_in_chat",
+      "type": "RelationType",
+      "name": "in_chat",
       "properties": {
-        "generic_base": "List",
-        "primitive": false,
-        "description": "Ordered sequence of Message objects.",
+        "aliases": ["in_conversation", "in_thread"],
+        "description": "Indicates containment of a message within a chat session or conversation.",
+        "inverse": "has_message",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_replies_to",
+      "type": "RelationType",
+      "name": "replies_to",
+      "properties": {
+        "aliases": ["reply_to", "parent_message", "in_response_to"],
+        "description": "Indicates that a message is a reply or quote of another message in a thread.",
+        "inverse": "replied_to_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_message",
+      "type": "NodeType",
+      "name": "Message",
+      "properties": {
+        "aliases": ["ChatMessage", "CommunicationEntry"],
+        "description": "An individual chat message or communication entry.",
+        "format_string": "[$timestamp] $text",
+        "fields": {
+          "text": "string (required)",
+          "timestamp": "datetime (required)",
+          "channel": "string (optional)"
+        },
         "is_core": true
       }
     }
@@ -119,40 +145,31 @@
       }
     },
     {
-      "source_id": "node_chat_session",
-      "target_id": "val_list_message",
-      "relation": "has_field",
+      "source_id": "node_person",
+      "target_id": "node_message",
+      "relation": "sent",
       "properties": {
-        "name": "messages",
-        "required": false,
-        "description": "Ordered message stream"
+        "description": "Schema template: Person sent Message"
       }
     },
     {
-      "source_id": "val_list_message",
-      "target_id": "val_list",
-      "relation": "instance_of_generic",
-      "properties": {}
-    },
-    {
-      "source_id": "val_list_message",
-      "target_id": "val_message",
-      "relation": "type_param",
+      "source_id": "node_message",
+      "target_id": "node_chat_session",
+      "relation": "in_chat",
       "properties": {
-        "param": "Item"
+        "description": "Schema template: Message is in ChatSession"
       }
     },
     {
-      "source_id": "val_message",
-      "target_id": "val_string",
-      "relation": "has_field",
+      "source_id": "node_message",
+      "target_id": "node_message",
+      "relation": "replies_to",
       "properties": {
-        "name": "sender",
-        "required": true
+        "description": "Schema template: Message replies to earlier Message"
       }
     },
     {
-      "source_id": "val_message",
+      "source_id": "node_message",
       "target_id": "val_string",
       "relation": "has_field",
       "properties": {
@@ -161,12 +178,12 @@
       }
     },
     {
-      "source_id": "val_message",
+      "source_id": "node_message",
       "target_id": "val_datetime",
       "relation": "has_field",
       "properties": {
-        "name": "time",
-        "required": false
+        "name": "timestamp",
+        "required": true
       }
     }
   ]

@@ -49,6 +49,7 @@ TYPE_COLORS = {
     "Document": QColor("#6366F1"),      # Indigo
     "Concept": QColor("#8B5CF6"),       # Purple
     "ChatSession": QColor("#06B6D4"),   # Cyan
+    "Message": QColor("#F472B6"),       # Pink / Rose
     "Dataset": QColor("#14B8A6"),       # Teal
     "Type": QColor("#EC4899"),          # Pink
     "NodeType": QColor("#D946EF"),      # Fuchsia
@@ -543,8 +544,16 @@ class GraphView(QGraphicsView):
             super().keyPressEvent(event)
 
     def start_physics(self, steps=100):
-        self.physics_steps = steps
-        if not self.physics_timer.isActive():
+        nodes_count = len([i for i in self.scene().items() if isinstance(i, NodeItem)])
+        if nodes_count > 300:
+            self.physics_steps = 0
+            return
+        elif nodes_count > 150:
+            self.physics_steps = min(steps, 35)
+        else:
+            self.physics_steps = steps
+
+        if self.physics_steps > 0 and not self.physics_timer.isActive():
             self.physics_timer.start(16)
 
     def _step_physics(self):
@@ -678,6 +687,16 @@ class GraphExplorerApp(QMainWindow):
         toolbar.addWidget(self.chk_show_primitives)
         
         toolbar.addSpacing(10)
+
+        self.chk_show_messages = QCheckBox("Show Messages")
+        self.chk_show_messages.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_show_messages.setChecked(False)
+        self.chk_show_messages.setToolTip("In Data View, toggle display of individual Message nodes (disabled by default to prevent UI lag)")
+        self.chk_show_messages.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        self.chk_show_messages.setVisible(True)
+        toolbar.addWidget(self.chk_show_messages)
+        
+        toolbar.addSpacing(10)
         
         zoom_in_btn = QPushButton("🔍 +")
         zoom_in_btn.setObjectName("secondaryBtn")
@@ -698,6 +717,11 @@ class GraphExplorerApp(QMainWindow):
         relayout_btn.setObjectName("secondaryBtn")
         relayout_btn.clicked.connect(lambda: self.view.start_physics(120))
         toolbar.addWidget(relayout_btn)
+        
+        toolbar.addStretch()
+        self.lbl_canvas_status = QLabel("")
+        self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        toolbar.addWidget(self.lbl_canvas_status)
         
         main_layout.addLayout(toolbar)
         
@@ -781,7 +805,7 @@ class GraphExplorerApp(QMainWindow):
         f_node.addRow("Node ID:", id_layout)
         
         self.edit_node_type = QComboBox()
-        self.edit_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType", "DerivedRelation", "ValueType"])
+        self.edit_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Message", "Dataset", "NodeType", "RelationType", "DerivedRelation", "ValueType"])
         self.edit_node_type.currentTextChanged.connect(self._update_node_preview)
         f_node.addRow("Type:", self.edit_node_type)
         
@@ -954,8 +978,9 @@ class GraphExplorerApp(QMainWindow):
         self.combo_cypher_templates.addItem("3. Spouses (Undirected)", "MATCH (p:Person)-[:spouse_of]-(s:Person)\nRETURN p.first_name, s.first_name")
         self.combo_cypher_templates.addItem("4. Events & Facilities", "MATCH (o:Organization)-[:occurs_at]->(e:Event)-[:located_at]->(l:Place)\nRETURN o.name, e.name, l.name")
         self.combo_cypher_templates.addItem("5. Return Full Entities", "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p, o")
-        self.combo_cypher_templates.addItem("6. Unwind Nested Messages", "MATCH (c:ChatSession)\nUNWIND c.messages AS msg\nWHERE msg.text CONTAINS 'practice'\nRETURN c.title, msg.time, msg.sender, msg.text")
-        self.combo_cypher_templates.addItem("7. Bridge Value to Graph (Message -> Person -> Wife)", "MATCH (c:ChatSession), (p:Person)-[:spouse_of]-(w:Person)\nUNWIND c.messages AS msg\nWHERE c.title CONTAINS 'Neighborhood'\n  AND msg.text CONTAINS 'steak'\n  AND (p.first_name = msg.sender OR p.name CONTAINS msg.sender)\nRETURN msg.sender, msg.text, p.name AS person, w.name AS wife")
+        self.combo_cypher_templates.addItem("6. Messages in Chat (Ordered)", "MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)\nRETURN c.name, m.timestamp, p.name, m.text\nORDER BY m.timestamp ASC")
+        self.combo_cypher_templates.addItem("7. Who mentioned 'steak' & wife's name", "MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at")
+        self.combo_cypher_templates.addItem("8. Threaded Message Replies", "MATCH (m1:Message)<-[:replies_to]-(m2:Message)<-[:sent]-(p:Person)\nRETURN p.name AS replier, m2.text AS reply, m1.text AS parent_message")
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
         f_top.addWidget(self.combo_cypher_templates)
         layout.addLayout(f_top)
@@ -965,7 +990,7 @@ class GraphExplorerApp(QMainWindow):
         self.txt_cypher_input = QTextEdit()
         self.txt_cypher_input.setMaximumHeight(90)
         self.txt_cypher_input.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;")
-        self.txt_cypher_input.setText("MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p.first_name, p.last_name, o.name")
+        self.txt_cypher_input.setText("MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at")
         layout.addWidget(self.txt_cypher_input)
         
         # 3. Action Buttons
@@ -974,6 +999,12 @@ class GraphExplorerApp(QMainWindow):
         self.btn_run_cypher.setStyleSheet("background-color: #059669; color: white; font-weight: bold; padding: 5px 12px;")
         self.btn_run_cypher.clicked.connect(self._on_run_cypher)
         btn_bar.addWidget(self.btn_run_cypher)
+        
+        self.btn_render_subgraph = QPushButton("🌐 Render Subgraph")
+        self.btn_render_subgraph.setObjectName("secondaryBtn")
+        self.btn_render_subgraph.setToolTip("Render only the matched nodes and edges on the canvas (fast, isolated, and responsive)")
+        self.btn_render_subgraph.clicked.connect(self._on_render_cypher_subgraph)
+        btn_bar.addWidget(self.btn_render_subgraph)
         
         self.btn_expand_cypher = QPushButton("Expand Macros")
         self.btn_expand_cypher.setObjectName("secondaryBtn")
@@ -1034,7 +1065,7 @@ class GraphExplorerApp(QMainWindow):
         f1 = QFormLayout(group_node)
         
         self.in_node_type = QComboBox()
-        self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType"])
+        self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Message", "Dataset", "NodeType", "RelationType"])
         self.in_node_type.currentTextChanged.connect(self._update_add_tab_preview)
         f1.addRow("Type:", self.in_node_type)
         
@@ -1078,24 +1109,56 @@ class GraphExplorerApp(QMainWindow):
             return modes[idx]
         return "data"
 
-    def load_graph_data(self, mode="data"):
+    MAX_CANVAS_NODES = 250
+
+    def load_graph_data(self, mode="data", node_ids=None, edge_ids=None):
         self.scene.clear()
         self.node_items_map.clear()
         self.list_anchor_select.clear()
         self.combo_conn_target.clear()
         
-        if mode == "schema":
+        if mode == "subgraph" and node_ids is not None:
+            if not node_ids:
+                if hasattr(self, "lbl_canvas_status"):
+                    self.lbl_canvas_status.setText("Query returned 0 nodes.")
+                return
+            placeholders = ",".join(["?"] * len(node_ids))
+            sql_nodes = f"SELECT id, type, name, properties FROM nodes WHERE id IN ({placeholders});"
+            node_rows = self.engine.conn.execute(sql_nodes, list(node_ids)).fetchall()
+        elif mode == "schema":
             show_prim = getattr(self, "chk_show_primitives", None) is None or self.chk_show_primitives.isChecked()
             if show_prim:
                 sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'ValueType');"
             else:
                 sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type = 'NodeType' OR (type = 'ValueType' AND (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0));"
+            node_rows = self.engine.conn.execute(sql_nodes).fetchall()
         elif mode == "data":
-            sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType');"
-        else:
-            sql_nodes = "SELECT id, type, name, properties FROM nodes;"
+            show_msgs = getattr(self, "chk_show_messages", None) is not None and self.chk_show_messages.isChecked()
+            if show_msgs:
+                sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType');"
+            else:
+                sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Message');"
+            node_rows = self.engine.conn.execute(sql_nodes).fetchall()
+        else: # "all"
+            node_rows = self.engine.conn.execute("SELECT id, type, name, properties FROM nodes;").fetchall()
             
-        node_rows = self.engine.conn.execute(sql_nodes).fetchall()
+        total_matching = len(node_rows)
+        capped = False
+        if total_matching > self.MAX_CANVAS_NODES and mode != "subgraph":
+            node_rows = node_rows[:self.MAX_CANVAS_NODES]
+            capped = True
+
+        if hasattr(self, "lbl_canvas_status"):
+            if mode == "subgraph":
+                self.lbl_canvas_status.setText(f"🌐 Subgraph: {len(node_rows)} nodes")
+                self.lbl_canvas_status.setStyleSheet("color: #34D399; font-size: 11px; font-weight: bold;")
+            elif capped:
+                self.lbl_canvas_status.setText(f"⚠️ Display capped at {self.MAX_CANVAS_NODES} of {total_matching} nodes to prevent UI lag. Use Cypher Studio for targeted subgraphs.")
+                self.lbl_canvas_status.setStyleSheet("color: #F59E0B; font-size: 11px; font-weight: bold;")
+            else:
+                self.lbl_canvas_status.setText(f"Showing {len(node_rows)} nodes")
+                self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+
         total = len(node_rows)
         if total == 0:
             return
@@ -1125,7 +1188,16 @@ class GraphExplorerApp(QMainWindow):
             self.combo_conn_target.addItem(f"[{r['type']}] {computed_name}", r["id"])
 
         # Load Edges
-        edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
+        if mode == "subgraph" and edge_ids is not None:
+            if edge_ids:
+                placeholders = ",".join(["?"] * len(edge_ids))
+                sql_edges = f"SELECT source_id, target_id, relation, properties FROM edges WHERE id IN ({placeholders});"
+                edge_rows = self.engine.conn.execute(sql_edges, list(edge_ids)).fetchall()
+            else:
+                edge_rows = []
+        else:
+            edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
+
         for r in edge_rows:
             src = self.node_items_map.get(r["source_id"])
             tgt = self.node_items_map.get(r["target_id"])
@@ -1143,7 +1215,8 @@ class GraphExplorerApp(QMainWindow):
                 )
                 self.scene.addItem(edge_item)
 
-        self.view.start_physics(140)
+        physics_steps = 120 if total < 80 else (50 if total < 150 else 0)
+        self.view.start_physics(physics_steps)
         QTimer.singleShot(200, self._fit_in_view)
 
     def _on_mode_changed(self, index):
@@ -1152,6 +1225,8 @@ class GraphExplorerApp(QMainWindow):
             current_m = modes[index]
             if hasattr(self, "chk_show_primitives"):
                 self.chk_show_primitives.setVisible(current_m == "schema")
+            if hasattr(self, "chk_show_messages"):
+                self.chk_show_messages.setVisible(current_m in ("data", "all"))
             self.load_graph_data(mode=current_m)
 
     def _on_node_selected(self, node_item: Optional[NodeItem]):
@@ -1437,7 +1512,7 @@ class GraphExplorerApp(QMainWindow):
         form = QFormLayout(dialog)
         
         in_type = QComboBox()
-        in_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType"])
+        in_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Message", "Dataset", "NodeType", "RelationType"])
         form.addRow("Type:", in_type)
         
         lbl_rule = QLabel("")
@@ -1710,6 +1785,7 @@ class GraphExplorerApp(QMainWindow):
         self.scene.update()
 
     def _clear_cypher_highlight(self):
+        self.load_graph_data(mode=self._current_mode())
         for node_item in self.node_items_map.values():
             node_item.set_energy(0.0)
             node_item.setOpacity(1.0)
@@ -1719,6 +1795,20 @@ class GraphExplorerApp(QMainWindow):
         self.scene.update()
         self.lbl_cypher_status.setText("View reset. All nodes and edges visible.")
         self.lbl_cypher_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+
+    def _on_render_cypher_subgraph(self):
+        if not hasattr(self, "_last_cypher_result") or not self._last_cypher_result:
+            self.lbl_cypher_status.setText("Run a query first before rendering subgraph.")
+            self.lbl_cypher_status.setStyleSheet("color: #F59E0B; font-size: 11px;")
+            return
+        res = self._last_cypher_result
+        if not res.matched_node_ids:
+            self.lbl_cypher_status.setText("No nodes returned by the last query to render.")
+            self.lbl_cypher_status.setStyleSheet("color: #F59E0B; font-size: 11px;")
+            return
+        self.load_graph_data(mode="subgraph", node_ids=res.matched_node_ids, edge_ids=res.matched_edge_ids)
+        self.lbl_cypher_status.setText(f"✓ Rendered subgraph: {len(res.matched_node_ids)} nodes, {len(res.matched_edge_ids)} edges")
+        self.lbl_cypher_status.setStyleSheet("color: #34D399; font-weight: bold; font-size: 11px;")
 
     def _on_cypher_row_selected(self):
         selected_rows = self.table_cypher_results.selectionModel().selectedRows()

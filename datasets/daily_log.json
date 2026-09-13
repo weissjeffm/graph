@@ -38,19 +38,45 @@
         "title": "WhatsApp Carpool Chat",
         "channel": "WhatsApp",
         "date": "2026-09-08",
-        "messages": [
-          {
-            "time": "14:02",
-            "sender": "Coach Dave",
-            "text": "Practice is moved to 16:30 today at High School Gym"
-          },
-          {
-            "time": "14:04",
-            "sender": "Jeff",
-            "text": "Got it, I will drive Serena and Maya"
-          }
-        ],
         "summary": "Practice moved to 16:30. Coordinated ride for Serena and Maya."
+      }
+    },
+    {
+      "id": "chat_neighborhood",
+      "type": "ChatSession",
+      "name": "Neighborhood WhatsApp",
+      "properties": {
+        "title": "Neighborhood WhatsApp",
+        "channel": "WhatsApp",
+        "date": "2026-09-12",
+        "summary": "Neighborhood community discussions and weekend barbecue"
+      }
+    },
+    {
+      "id": "msg_carpool_01",
+      "type": "Message",
+      "name": "Practice is moved to 16:30 today at High School Gym",
+      "properties": {
+        "text": "Practice is moved to 16:30 today at High School Gym",
+        "timestamp": "2026-09-08T14:02:00"
+      }
+    },
+    {
+      "id": "msg_carpool_02",
+      "type": "Message",
+      "name": "Got it, I will drive Serena and Maya",
+      "properties": {
+        "text": "Got it, I will drive Serena and Maya",
+        "timestamp": "2026-09-08T14:04:00"
+      }
+    },
+    {
+      "id": "msg_steak_01",
+      "type": "Message",
+      "name": "Anyone interested in ribeye steak?",
+      "properties": {
+        "text": "Anyone interested in ribeye steak? Got extra from the butcher!",
+        "timestamp": "2026-09-12T17:30:00"
       }
     }
   ],
@@ -88,6 +114,54 @@
     {
       "source_id": "chat_volleyball_carpool",
       "target_id": "event_volleyball_practice",
+      "relation": "references",
+      "properties": {}
+    },
+    {
+      "source_id": "person_coach_dave",
+      "target_id": "msg_carpool_01",
+      "relation": "sent",
+      "properties": {}
+    },
+    {
+      "source_id": "msg_carpool_01",
+      "target_id": "chat_volleyball_carpool",
+      "relation": "in_chat",
+      "properties": {}
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "msg_carpool_02",
+      "relation": "sent",
+      "properties": {}
+    },
+    {
+      "source_id": "msg_carpool_02",
+      "target_id": "chat_volleyball_carpool",
+      "relation": "in_chat",
+      "properties": {}
+    },
+    {
+      "source_id": "msg_carpool_02",
+      "target_id": "msg_carpool_01",
+      "relation": "replies_to",
+      "properties": {}
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "msg_steak_01",
+      "relation": "sent",
+      "properties": {}
+    },
+    {
+      "source_id": "msg_steak_01",
+      "target_id": "chat_neighborhood",
+      "relation": "in_chat",
+      "properties": {}
+    },
+    {
+      "source_id": "chat_neighborhood",
+      "target_id": "person_me",
       "relation": "references",
       "properties": {}
     }
