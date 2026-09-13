@@ -569,7 +569,13 @@ class GraphEngine:
         expanded = cypher_query
         for rel_name, macro in self._macro_cache.items():
             if f":{rel_name}" in expanded:
-                expanded = re.sub(macro["regex"], macro["expansion"], expanded)
+                rgx = macro["regex"]
+                rgx_flex = rgx.replace(r"(?P<a>\w+)", r"(?P<a>[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?)")
+                rgx_flex = rgx_flex.replace(r"(?P<b>\w+)", r"(?P<b>[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?)")
+                try:
+                    expanded = re.sub(rgx_flex, macro["expansion"], expanded)
+                except Exception:
+                    expanded = re.sub(rgx, macro["expansion"], expanded)
         return expanded
 
     def compile_cypher_to_sql(self, cypher_query: str, expand_macros: bool = True) -> str:
