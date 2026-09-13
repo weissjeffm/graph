@@ -15,9 +15,13 @@ def main():
     engine.init_schema()
     print("✓ Schema initialized (tables: nodes, edges, nodes_fts).")
     
-    print("Loading bootstrap ontology & seed types...")
+    print("Loading bootstrap ontology & seed types from schemas/...")
     engine.load_bootstrap_ontology()
     print("✓ Bootstrap ontology loaded.")
+
+    print("Loading sample datasets from datasets/...")
+    res = engine.load_sample_data()
+    print(f"✓ Sample datasets loaded ({res['nodes']} data nodes, {res['edges']} edges).")
 
     vocab = engine.get_schema_vocabulary()
     print("\n=== Registered Schema Summary ===")

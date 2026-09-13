@@ -305,6 +305,17 @@ class GraphView(QGraphicsView):
         if abs(factor - 1.0) > 0.001:
             self.scale(factor, factor)
 
+    def fit_in_view_clamped(self, rect: QRectF, min_zoom: float = 0.5, max_zoom: float = 1.3):
+        """Fits rectangle into viewport while clamping zoom levels so nodes don't shrink into tiny dots."""
+        self.fitInView(rect, Qt.KeepAspectRatio)
+        current_zoom = self.transform().m11()
+        if current_zoom < min_zoom:
+            factor = min_zoom / current_zoom
+            self.scale(factor, factor)
+        elif current_zoom > max_zoom:
+            factor = max_zoom / current_zoom
+            self.scale(factor, factor)
+
     def viewportEvent(self, event: QEvent) -> bool:
         if event.type() == QEvent.NativeGesture:
             if event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
@@ -471,10 +482,10 @@ class GraphView(QGraphicsView):
 
         self.physics_steps -= 1
         damping = 0.85
-        repulsion = 4500.0
-        spring_k = 0.005
-        spring_len = 160.0
-        center_gravity = 0.002
+        repulsion = 3800.0
+        spring_k = 0.006
+        spring_len = 150.0
+        center_gravity = 0.004
 
         # 1. Repulsion
         for i, n1 in enumerate(nodes):
@@ -549,7 +560,7 @@ class GraphExplorerApp(QMainWindow):
         self.selected_edge_item: Optional[EdgeItem] = None
         
         self._init_ui()
-        self.load_graph_data(mode="all")
+        self.load_graph_data(mode="data")
 
     def _init_ui(self):
         main_widget = QWidget()
@@ -561,7 +572,7 @@ class GraphExplorerApp(QMainWindow):
         
         toolbar.addWidget(QLabel("View Mode:"))
         self.mode_combo = QComboBox()
-        self.mode_combo.addItems(["All Nodes", "Data Entities Only", "Schema / Metamodel Only"])
+        self.mode_combo.addItems(["Data Entities Only", "Schema / Metamodel Only", "All Nodes (Data + Schema)"])
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         toolbar.addWidget(self.mode_combo)
         
@@ -910,14 +921,21 @@ class GraphExplorerApp(QMainWindow):
         except Exception:
             self.lbl_add_preview.setText("Preview: (Invalid JSON)")
 
-    def load_graph_data(self, mode="all"):
+    def _current_mode(self) -> str:
+        modes = ["data", "schema", "all"]
+        idx = self.mode_combo.currentIndex()
+        if 0 <= idx < len(modes):
+            return modes[idx]
+        return "data"
+
+    def load_graph_data(self, mode="data"):
         self.scene.clear()
         self.node_items_map.clear()
         self.list_anchor_select.clear()
         self.combo_conn_target.clear()
         
         if mode == "schema":
-            sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation');"
+            sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type = 'NodeType';"
         elif mode == "data":
             sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation');"
         else:
@@ -928,7 +946,7 @@ class GraphExplorerApp(QMainWindow):
         if total == 0:
             return
             
-        radius_circle = max(260, total * 26)
+        radius_circle = max(200, total * 22)
         for i, r in enumerate(node_rows):
             angle = (2 * math.pi * i) / total
             x = math.cos(angle) * radius_circle
@@ -971,12 +989,13 @@ class GraphExplorerApp(QMainWindow):
                 )
                 self.scene.addItem(edge_item)
 
-        self.view.start_physics(150)
-        QTimer.singleShot(250, self._fit_in_view)
+        self.view.start_physics(140)
+        QTimer.singleShot(200, self._fit_in_view)
 
     def _on_mode_changed(self, index):
-        modes = ["all", "data", "schema"]
-        self.load_graph_data(mode=modes[index])
+        modes = ["data", "schema", "all"]
+        if 0 <= index < len(modes):
+            self.load_graph_data(mode=modes[index])
 
     def _on_node_selected(self, node_item: Optional[NodeItem]):
         self.selected_node_item = node_item
@@ -1146,7 +1165,7 @@ class GraphExplorerApp(QMainWindow):
         if reply == QMessageBox.Yes:
             self.engine.delete_node(node.node_id)
             self._on_node_selected(None)
-            self.load_graph_data(mode="all")
+            self.load_graph_data(mode=self._current_mode())
 
     def _delete_selected_edge(self):
         if not self.selected_edge_item:
@@ -1160,7 +1179,7 @@ class GraphExplorerApp(QMainWindow):
         if reply == QMessageBox.Yes:
             self.engine.delete_edge(edge.source_node.node_id, edge.target_node.node_id, edge.relation)
             self._on_edge_selected(None)
-            self.load_graph_data(mode="all")
+            self.load_graph_data(mode=self._current_mode())
 
     def _delete_current_selection(self):
         if self.selected_node_item:
@@ -1234,9 +1253,7 @@ class GraphExplorerApp(QMainWindow):
                 self.engine.upsert_edge(source_id, target_id, relation)
                 self.engine.conn.commit()
                 
-                modes = ["all", "data", "schema"]
-                current_mode = modes[self.mode_combo.currentIndex()]
-                self.load_graph_data(mode=current_mode)
+                self.load_graph_data(mode=self._current_mode())
                 
                 # Auto-select the newly created edge and open inspector
                 for item in self.scene.items():
@@ -1354,7 +1371,7 @@ class GraphExplorerApp(QMainWindow):
                     
             nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
             self.engine.conn.commit()
-            self.load_graph_data(mode="all")
+            self.load_graph_data(mode=self._current_mode())
             
             # Move newly added node to clicked position
             node_item = self.node_items_map.get(nid)
@@ -1381,9 +1398,7 @@ class GraphExplorerApp(QMainWindow):
         self.engine.upsert_edge(source_id, target_id, relation)
         self.engine.conn.commit()
         
-        modes = ["all", "data", "schema"]
-        current_mode = modes[self.mode_combo.currentIndex()]
-        self.load_graph_data(mode=current_mode)
+        self.load_graph_data(mode=self._current_mode())
         
         # Select the newly created edge in inspector
         for item in self.scene.items():
@@ -1478,7 +1493,7 @@ class GraphExplorerApp(QMainWindow):
             
         nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
         self.engine.conn.commit()
-        self.load_graph_data(mode="all")
+        self.load_graph_data(mode=self._current_mode())
         
         label = self.engine.format_node_label(ntype, props, node_id=nid)
         QMessageBox.information(self, "Success", f"Node '{label}' inserted (ID: {nid}).")
@@ -1486,7 +1501,7 @@ class GraphExplorerApp(QMainWindow):
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()
         if not items_rect.isEmpty():
-            self.view.fitInView(items_rect.adjusted(-50, -50, 50, 50), Qt.KeepAspectRatio)
+            self.view.fit_in_view_clamped(items_rect.adjusted(-60, -60, 60, 60), min_zoom=0.5, max_zoom=1.2)
 
 
 def main():

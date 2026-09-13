@@ -43,6 +43,7 @@ class GraphEngine:
             if not table_check:
                 self.init_schema()
                 self.load_bootstrap_ontology()
+                self.load_sample_data()
             else:
                 self.refresh_macro_cache()
                 self.refresh_format_cache()
