@@ -132,6 +132,88 @@
       "properties": {
         "description": "Schema template: Person resides at Place"
       }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "first_name",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "last_name",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "birthday",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "gender",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "phone",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "email",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "address",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "val_geo_point",
+      "relation": "has_field",
+      "properties": {
+        "name": "coordinates",
+        "required": false,
+        "description": "Geographic coordinates"
+      }
     }
   ]
 }

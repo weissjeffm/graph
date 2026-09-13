@@ -143,6 +143,62 @@
       "properties": {
         "description": "Schema template: Person attends/participates in Event"
       }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "sport",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "season",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "val_time_range",
+      "relation": "has_field",
+      "properties": {
+        "name": "time_range",
+        "required": false,
+        "description": "Event start and end interval"
+      }
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "val_money",
+      "relation": "has_field",
+      "properties": {
+        "name": "ticket_price",
+        "required": false,
+        "description": "Admission ticket price"
+      }
     }
   ]
 }

@@ -70,7 +70,11 @@
       "properties": {
         "name": "South Field",
         "address": "400 Park Ave",
-        "type": "Outdoor"
+        "type": "Outdoor",
+        "coordinates": {
+          "lat": 40.7128,
+          "lng": -74.006
+        }
       }
     },
     {
@@ -79,6 +83,10 @@
       "name": "Volleyball Practice",
       "properties": {
         "title": "Volleyball Practice",
+        "time_range": {
+          "start": "2026-09-15 17:00",
+          "end": "2026-09-15 18:30"
+        },
         "recurring_schedule": "Tuesdays 17:00 - 18:30, Saturdays 10:00 - 11:30"
       }
     },
@@ -88,8 +96,10 @@
       "name": "Outdoor Soccer Match",
       "properties": {
         "title": "Outdoor Soccer Match",
-        "date": "2026-09-12",
-        "time": "15:00"
+        "time_range": {
+          "start": "2026-09-12 15:00",
+          "end": "2026-09-12 16:30"
+        }
       }
     }
   ],

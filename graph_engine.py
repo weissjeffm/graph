@@ -220,10 +220,10 @@ class GraphEngine:
         return rel_id
 
     def refresh_format_cache(self):
-        """Caches format_string definitions from NodeType nodes."""
+        """Caches format_string definitions from NodeType and ValueType nodes."""
         self._format_cache = {}
         try:
-            sql = "SELECT name, properties FROM nodes WHERE type IN ('NodeType', 'Type');"
+            sql = "SELECT name, properties FROM nodes WHERE type IN ('NodeType', 'Type', 'ValueType');"
             rows = self.conn.execute(sql).fetchall()
             for r in rows:
                 props = json.loads(r["properties"] or "{}")
@@ -233,7 +233,7 @@ class GraphEngine:
             pass
 
     def get_type_format_string(self, node_type: str) -> Optional[str]:
-        """Returns the format string for a given node type."""
+        """Returns the format string for a given node or value type."""
         if not self._format_cache:
             self.refresh_format_cache()
         if node_type in self._format_cache:
@@ -241,7 +241,7 @@ class GraphEngine:
         # Query DB directly in case new type was inserted
         try:
             row = self.conn.execute(
-                "SELECT properties FROM nodes WHERE name = ? AND type IN ('NodeType', 'Type') LIMIT 1;",
+                "SELECT properties FROM nodes WHERE name = ? AND type IN ('NodeType', 'Type', 'ValueType') LIMIT 1;",
                 (node_type,)
             ).fetchone()
             if row:
@@ -263,7 +263,8 @@ class GraphEngine:
     ) -> str:
         """
         Computes the human-readable display label for a node based on its Type's format_string
-        (e.g., "$first_name $last_name" for Person).
+        (e.g., "$first_name $last_name" for Person, "$title ($time_range)" for Event).
+        Recursively formats nested composite ValueType dictionaries.
         Falls back to 'name', 'title', 'label', 'summary', fallback_name, or node_id if empty.
         """
         props = properties or {}
@@ -272,7 +273,19 @@ class GraphEngine:
             def _repl(match):
                 key = match.group(1) or match.group(2)
                 val = props.get(key)
-                return str(val) if val is not None else ""
+                if val is None:
+                    return ""
+                if isinstance(val, dict):
+                    # Check for standard composite value conventions
+                    if "start" in val and "end" in val:
+                        return f"{val['start']} → {val['end']}"
+                    if "lat" in val and "lng" in val:
+                        return f"({val['lat']}, {val['lng']})"
+                    if "amount" in val:
+                        curr = val.get("currency", "USD")
+                        return f"{val['amount']} {curr}"
+                    return json.dumps(val)
+                return str(val)
             formatted = re.sub(r'\$\{([a-zA-Z0-9_]+)\}|\$([a-zA-Z0-9_]+)', _repl, fmt)
             formatted = re.sub(r'\s+', ' ', formatted).strip()
             if formatted:
@@ -289,6 +302,55 @@ class GraphEngine:
         if node_id and node_id.strip():
             return node_id.strip()
         return f"[{node_type}]"
+
+    def get_type_fields(self, type_name_or_id: str) -> List[Dict[str, Any]]:
+        """
+        Returns declared fields for a NodeType or ValueType from schema :has_field edges.
+        """
+        sql = """
+        SELECT e.properties as edge_props, v.name as target_type, v.properties as target_props
+        FROM edges e
+        JOIN nodes n ON e.source_id = n.id
+        JOIN nodes v ON e.target_id = v.id
+        WHERE (n.name = ? OR n.id = ?) AND e.relation = 'has_field';
+        """
+        try:
+            rows = self.conn.execute(sql, (type_name_or_id, type_name_or_id)).fetchall()
+            fields = []
+            for r in rows:
+                eprops = json.loads(r["edge_props"] or "{}")
+                vprops = json.loads(r["target_props"] or "{}")
+                fields.append({
+                    "name": eprops.get("name", "unnamed"),
+                    "type": r["target_type"],
+                    "required": eprops.get("required", False),
+                    "primitive": vprops.get("primitive", False),
+                    "description": eprops.get("description") or vprops.get("description", "")
+                })
+            return fields
+        except Exception:
+            return []
+
+    def get_value_types(self, include_primitives: bool = True) -> List[Dict[str, Any]]:
+        """Returns all registered ValueTypes in the schema."""
+        try:
+            rows = self.conn.execute("SELECT id, name, properties FROM nodes WHERE type = 'ValueType';").fetchall()
+            results = []
+            for r in rows:
+                props = json.loads(r["properties"] or "{}")
+                is_prim = props.get("primitive", False)
+                if not include_primitives and is_prim:
+                    continue
+                results.append({
+                    "id": r["id"],
+                    "name": r["name"],
+                    "primitive": is_prim,
+                    "description": props.get("description", ""),
+                    "format_string": props.get("format_string")
+                })
+            return results
+        except Exception:
+            return []
 
     def generate_node_id(self, node_type: str = "node") -> str:
         """Generates a collision-resistant clean node ID, e.g. 'person_3f8a9b2c'."""
@@ -330,14 +392,43 @@ class GraphEngine:
         return node_id
 
     def upsert_edge(self, source_id: str, target_id: str, relation: str, properties: Optional[Dict[str, Any]] = None):
-        props_json = json.dumps(properties or {})
-        sql = """
-        INSERT INTO edges (source_id, target_id, relation, properties)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(source_id, target_id, relation) DO UPDATE SET
-            properties = excluded.properties;
-        """
-        self.conn.execute(sql, (source_id, target_id, relation, props_json))
+        props = properties or {}
+        props_json = json.dumps(props)
+        field_name = props.get("name")
+        
+        if relation == "has_field" and field_name:
+            existing = self.conn.execute(
+                "SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.name') = ? LIMIT 1;",
+                (source_id, target_id, relation, field_name)
+            ).fetchone()
+            if existing:
+                self.conn.execute(
+                    "UPDATE edges SET properties = ? WHERE id = ?;",
+                    (props_json, existing["id"])
+                )
+                return
+            else:
+                self.conn.execute(
+                    "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
+                    (source_id, target_id, relation, props_json)
+                )
+                return
+
+        # For regular domain edges, match on (source_id, target_id, relation)
+        existing = self.conn.execute(
+            "SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? LIMIT 1;",
+            (source_id, target_id, relation)
+        ).fetchone()
+        if existing:
+            self.conn.execute(
+                "UPDATE edges SET properties = ? WHERE id = ?;",
+                (props_json, existing["id"])
+            )
+        else:
+            self.conn.execute(
+                "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
+                (source_id, target_id, relation, props_json)
+            )
 
     def search_fts(self, query_text: str, limit: int = 5) -> List[Dict[str, Any]]:
         """Finds candidate anchor nodes using FTS5 full-text search."""
@@ -435,10 +526,10 @@ class GraphEngine:
         return expanded
 
     def get_schema_vocabulary(self) -> Dict[str, List[str]]:
-        """Returns the dynamic vocabulary of all schema types, relations, and property keys."""
+        """Returns the dynamic vocabulary of all schema types, relations, value types, and property keys."""
         # 1. Registered Schema NodeTypes and MetaTypes
         meta_types = [r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes;").fetchall()]
-        seed_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()]
+        seed_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type', 'ValueType');").fetchall()]
         node_types = sorted(list(set(meta_types + seed_types)))
             
         # 2. Registered Schema RelationTypes & DerivedRelations
@@ -446,12 +537,16 @@ class GraphEngine:
         edge_instances = [r[0] for r in self.conn.execute("SELECT DISTINCT relation FROM edges;").fetchall()]
         all_relations = sorted(list(set(relations + edge_instances)))
 
-        # 3. Property keys across all nodes
+        # 3. Value Types
+        value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]
+
+        # 4. Property keys across all nodes
         keys = [r[0] for r in self.conn.execute("SELECT DISTINCT key FROM nodes, json_each(nodes.properties);").fetchall()]
         
         return {
             "node_types": sorted(node_types),
             "edge_relations": all_relations,
+            "value_types": sorted(value_types),
             "property_keys": sorted(keys)
         }
 

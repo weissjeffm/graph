@@ -53,7 +53,8 @@ TYPE_COLORS = {
     "Type": QColor("#EC4899"),          # Pink
     "NodeType": QColor("#D946EF"),      # Fuchsia
     "RelationType": QColor("#F43F5E"),  # Rose
-    "DerivedRelation": QColor("#A855F7")# Purple-Pink
+    "DerivedRelation": QColor("#A855F7"),# Purple-Pink
+    "ValueType": QColor("#F59E0B")      # Amber
 }
 DEFAULT_NODE_COLOR = QColor("#6B7280")  # Neutral Grey
 
@@ -102,8 +103,16 @@ class NodeItem(QGraphicsItem):
 
         # 2. Main Node Body
         base_color = TYPE_COLORS.get(self.node_type, DEFAULT_NODE_COLOR)
+        if self.node_type == "ValueType":
+            if self.properties.get("primitive") is True:
+                base_color = QColor("#4B5563") # Slate for primitives
+            else:
+                base_color = QColor("#D97706") # Rich Amber for composite Value Objects
+
         if self.isSelected() or self.is_highlighted:
             pen = QPen(QColor("#FFFFFF"), 3.5, Qt.SolidLine)
+        elif self.node_type == "ValueType" and not self.properties.get("primitive"):
+            pen = QPen(QColor("#FDE68A"), 2.2, Qt.DashLine)
         else:
             pen = QPen(QColor("#1F2937"), 1.8, Qt.SolidLine)
 
@@ -165,9 +174,14 @@ class EdgeItem(QGraphicsLineItem):
         
         self.setZValue(1)
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
-        symbol = f"◄──[:{self.relation}]──►" if self.is_symmetric else f"──[:{self.relation}]──►"
-        status_suffix = "" if self.is_registered else " [⚠️ Ad-hoc Unregistered]"
-        self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}{status_suffix}")
+        if self.relation == "has_field":
+            field_name = self.properties.get("name", "field")
+            symbol = f"──[.{field_name}]──►"
+            self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}")
+        else:
+            symbol = f"◄──[:{self.relation}]──►" if self.is_symmetric else f"──[:{self.relation}]──►"
+            status_suffix = "" if self.is_registered else " [⚠️ Ad-hoc Unregistered]"
+            self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}{status_suffix}")
         self.adjust()
 
     def adjust(self):
@@ -198,11 +212,16 @@ class EdgeItem(QGraphicsLineItem):
         
         painter.setRenderHint(QPainter.Antialiasing)
         
+        is_field = (self.relation == "has_field")
+        
         # 1. Color, Width & Pen Style based on selection & registration
         if self.isSelected():
             line_color = QColor("#60A5FA") # Selected Cyan
-            pen_style = Qt.DashLine if not self.is_registered else Qt.SolidLine
+            pen_style = Qt.DashLine if is_field else (Qt.DashLine if not self.is_registered else Qt.SolidLine)
             pen = QPen(line_color, 3.2, pen_style, Qt.RoundCap, Qt.RoundJoin)
+        elif is_field:
+            line_color = QColor("#64748B") # Muted Slate Blue for has_field composition
+            pen = QPen(line_color, 1.8, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin)
         elif not self.is_registered:
             line_color = QColor("#F87171") # Soft red for unregistered relations
             pen = QPen(line_color, 2.0, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin)
@@ -214,7 +233,7 @@ class EdgeItem(QGraphicsLineItem):
         painter.drawLine(line)
 
         # 2. Draw Arrow Head at Target (and at Source if symmetric)
-        arrow_size = 11.0
+        arrow_size = 10.0 if is_field else 11.0
         angle = math.atan2(-line.dy(), line.dx())
         dest_p = line.p2()
         
@@ -226,7 +245,7 @@ class EdgeItem(QGraphicsLineItem):
         painter.setPen(Qt.NoPen)
         painter.drawPolygon(arrow_head)
 
-        if self.is_symmetric:
+        if self.is_symmetric and not is_field:
             # Draw reverse arrow head at source for symmetric relationships
             src_p = line.p1()
             src_arrow_p1 = src_p + QPointF(math.sin(angle + math.pi / 3) * arrow_size, math.cos(angle + math.pi / 3) * arrow_size)
@@ -239,18 +258,31 @@ class EdgeItem(QGraphicsLineItem):
         font = QFont("Sans-Serif", 8, QFont.Bold)
         painter.setFont(font)
         
-        badge_text = f":{self.relation}" if self.is_registered else f"⚠️ :{self.relation}"
-        label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
-        
-        if not self.is_registered:
+        if is_field:
+            field_name = self.properties.get("name", "field")
+            badge_text = f".{field_name}"
+            req = self.properties.get("required")
+            if req:
+                badge_text += " *"
+            label_rect = QRectF(mid_point.x() - 48, mid_point.y() - 9, 96, 18)
+            bg_color = QColor(15, 23, 42, 220)
+            border_color = QColor("#475569")
+            text_color = QColor("#93C5FD")
+        elif not self.is_registered:
+            badge_text = f"⚠️ :{self.relation}"
+            label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
             bg_color = QColor(127, 29, 29, 230) # Soft red pill background
             border_color = QColor("#EF4444")
             text_color = QColor("#FECACA")
         elif self.isSelected():
+            badge_text = f":{self.relation}"
+            label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
             bg_color = QColor(30, 58, 138, 230)
             border_color = QColor("#60A5FA")
             text_color = QColor("#FFFFFF")
         else:
+            badge_text = f":{self.relation}"
+            label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
             bg_color = QColor(17, 24, 39, 210)
             border_color = QColor("#374151")
             text_color = QColor("#D1D5DB")
@@ -595,6 +627,15 @@ class GraphExplorerApp(QMainWindow):
         toolbar.addWidget(self.chk_show_ids)
         
         toolbar.addSpacing(10)
+
+        self.chk_show_primitives = QCheckBox("Show Primitives")
+        self.chk_show_primitives.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_show_primitives.setToolTip("In Schema View, toggle visibility of primitive types (String, Integer, Float, DateTime)")
+        self.chk_show_primitives.toggled.connect(self._on_toggle_show_primitives)
+        self.chk_show_primitives.setVisible(False)
+        toolbar.addWidget(self.chk_show_primitives)
+        
+        toolbar.addSpacing(10)
         
         zoom_in_btn = QPushButton("🔍 +")
         zoom_in_btn.setObjectName("secondaryBtn")
@@ -662,6 +703,10 @@ class GraphExplorerApp(QMainWindow):
         NodeItem.show_node_ids = checked
         self.scene.update()
 
+    def _on_toggle_show_primitives(self, checked: bool):
+        if self._current_mode() == "schema":
+            self.load_graph_data(mode="schema")
+
     def _build_inspector_tab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
@@ -694,13 +739,18 @@ class GraphExplorerApp(QMainWindow):
         f_node.addRow("Node ID:", id_layout)
         
         self.edit_node_type = QComboBox()
-        self.edit_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType", "DerivedRelation"])
+        self.edit_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Dataset", "NodeType", "RelationType", "DerivedRelation", "ValueType"])
         self.edit_node_type.currentTextChanged.connect(self._update_node_preview)
         f_node.addRow("Type:", self.edit_node_type)
         
         self.lbl_node_format_rule = QLabel("")
         self.lbl_node_format_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
         f_node.addRow("Format Rule:", self.lbl_node_format_rule)
+        
+        self.lbl_node_declared_fields = QLabel("(None)")
+        self.lbl_node_declared_fields.setStyleSheet("color: #34D399; font-size: 11px;")
+        self.lbl_node_declared_fields.setWordWrap(True)
+        f_node.addRow("Schema Fields:", self.lbl_node_declared_fields)
         
         self.edit_node_props = QTextEdit()
         self.edit_node_props.setMaximumHeight(130)
@@ -935,9 +985,13 @@ class GraphExplorerApp(QMainWindow):
         self.combo_conn_target.clear()
         
         if mode == "schema":
-            sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type = 'NodeType';"
+            show_prim = getattr(self, "chk_show_primitives", None) is not None and self.chk_show_primitives.isChecked()
+            if show_prim:
+                sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'ValueType');"
+            else:
+                sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type = 'NodeType' OR (type = 'ValueType' AND (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0));"
         elif mode == "data":
-            sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation');"
+            sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType');"
         else:
             sql_nodes = "SELECT id, type, name, properties FROM nodes;"
             
@@ -995,7 +1049,10 @@ class GraphExplorerApp(QMainWindow):
     def _on_mode_changed(self, index):
         modes = ["data", "schema", "all"]
         if 0 <= index < len(modes):
-            self.load_graph_data(mode=modes[index])
+            current_m = modes[index]
+            if hasattr(self, "chk_show_primitives"):
+                self.chk_show_primitives.setVisible(current_m == "schema")
+            self.load_graph_data(mode=current_m)
 
     def _on_node_selected(self, node_item: Optional[NodeItem]):
         self.selected_node_item = node_item
@@ -1025,6 +1082,15 @@ class GraphExplorerApp(QMainWindow):
             
         fmt = self.engine.get_type_format_string(node_item.node_type)
         self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+        
+        # Populate Declared Schema Fields
+        lookup_type = node_item.name if node_item.node_type in ("NodeType", "ValueType") else node_item.node_type
+        fields = self.engine.get_type_fields(lookup_type)
+        if fields:
+            field_strs = [f"{f['name']}: {f['type']}{' *' if f['required'] else ''}" for f in fields]
+            self.lbl_node_declared_fields.setText(", ".join(field_strs))
+        else:
+            self.lbl_node_declared_fields.setText("(None declared)")
         
         formatted_json = json.dumps(node_item.properties, indent=2)
         self.edit_node_props.blockSignals(True)

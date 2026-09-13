@@ -68,6 +68,33 @@
       "properties": {
         "description": "Schema template: Person participant in ChatSession"
       }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "channel",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "started_at",
+        "required": false
+      }
     }
   ]
 }

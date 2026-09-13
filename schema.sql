@@ -15,12 +15,12 @@ CREATE TABLE IF NOT EXISTS nodes (
 
 -- 2. Edges (Relationships & Connections)
 CREATE TABLE IF NOT EXISTS edges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
     target_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
     relation TEXT NOT NULL,
     properties JSON DEFAULT '{}',
-    created_at INTEGER DEFAULT (unixepoch()),
-    PRIMARY KEY (source_id, target_id, relation)
+    created_at INTEGER DEFAULT (unixepoch())
 );
 
 -- Fast bidirectional graph traversal indexes

@@ -231,6 +231,50 @@ class TestGraphEngine(unittest.TestCase):
         if os.path.exists(temp_db):
             os.remove(temp_db)
 
+    def test_11_value_types_and_has_field_schema(self):
+        vocab = self.engine.get_schema_vocabulary()
+        self.assertIn("TimeRange", vocab["value_types"])
+        self.assertIn("GeoPoint", vocab["value_types"])
+        self.assertIn("Money", vocab["value_types"])
+        self.assertIn("String", vocab["value_types"])
+        self.assertIn("DateTime", vocab["value_types"])
+        self.assertIn("has_field", vocab["edge_relations"])
+
+        # Check declared fields on Event
+        event_fields = self.engine.get_type_fields("Event")
+        event_field_names = [f["name"] for f in event_fields]
+        self.assertIn("title", event_field_names)
+        self.assertIn("time_range", event_field_names)
+        self.assertIn("ticket_price", event_field_names)
+
+        # Check declared subfields on TimeRange
+        tr_fields = self.engine.get_type_fields("TimeRange")
+        tr_field_names = [f["name"] for f in tr_fields]
+        self.assertIn("start", tr_field_names)
+        self.assertIn("end", tr_field_names)
+
+        # Check declared fields on Person
+        person_fields = self.engine.get_type_fields("Person")
+        person_field_names = [f["name"] for f in person_fields]
+        self.assertIn("first_name", person_field_names)
+        self.assertIn("last_name", person_field_names)
+        self.assertIn("birthday", person_field_names)
+
+        # Test composite value label formatting
+        label = self.engine.format_node_label(
+            "Event",
+            {"title": "Soccer Championship", "time_range": {"start": "15:00", "end": "16:30"}}
+        )
+        self.assertEqual(label, "Soccer Championship")
+
+        # Test value types helper
+        composites = self.engine.get_value_types(include_primitives=False)
+        composite_names = [c["name"] for c in composites]
+        self.assertIn("TimeRange", composite_names)
+        self.assertIn("GeoPoint", composite_names)
+        self.assertIn("Money", composite_names)
+        self.assertNotIn("String", composite_names)
+
 
 if __name__ == "__main__":
     unittest.main()

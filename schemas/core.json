@@ -1,6 +1,6 @@
 {
   "name": "Core Metamodel & Generic Schema Types",
-  "description": "Fundamental self-describing types for property graph schema and content containers.",
+  "description": "Fundamental self-describing types for property graph schema, value objects, and content containers.",
   "nodes": [
     {
       "id": "type_type",
@@ -8,13 +8,6 @@
       "name": "Type",
       "properties": {
         "description": "The root metatype of all types and relations.",
-        "expected_properties": {
-          "name": "string",
-          "aliases": "list[string]?",
-          "description": "string?",
-          "format_string": "string?",
-          "fields": "map[string, string]?"
-        },
         "format_string": "$name",
         "is_core": true
       }
@@ -50,6 +43,118 @@
       }
     },
     {
+      "id": "type_value_type",
+      "type": "Type",
+      "name": "ValueType",
+      "properties": {
+        "description": "Metatype that defines primitive scalar and composite Value Object schemas.",
+        "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_has_field",
+      "type": "RelationType",
+      "name": "has_field",
+      "properties": {
+        "description": "Schema field definition linking a NodeType or ValueType to its target ValueType with field metadata (name, required).",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_string",
+      "type": "ValueType",
+      "name": "String",
+      "properties": {
+        "primitive": true,
+        "description": "UTF-8 text string.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_integer",
+      "type": "ValueType",
+      "name": "Integer",
+      "properties": {
+        "primitive": true,
+        "description": "64-bit integer whole number.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_float",
+      "type": "ValueType",
+      "name": "Float",
+      "properties": {
+        "primitive": true,
+        "description": "Floating point decimal number.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_boolean",
+      "type": "ValueType",
+      "name": "Boolean",
+      "properties": {
+        "primitive": true,
+        "description": "Boolean true or false.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_datetime",
+      "type": "ValueType",
+      "name": "DateTime",
+      "properties": {
+        "primitive": true,
+        "description": "ISO 8601 date-time timestamp.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_json",
+      "type": "ValueType",
+      "name": "JSON",
+      "properties": {
+        "primitive": true,
+        "description": "Arbitrary structured JSON object or array.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_time_range",
+      "type": "ValueType",
+      "name": "TimeRange",
+      "properties": {
+        "primitive": false,
+        "description": "Temporal interval with start and end timestamps.",
+        "format_string": "$start → $end",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_geo_point",
+      "type": "ValueType",
+      "name": "GeoPoint",
+      "properties": {
+        "primitive": false,
+        "description": "Geographic latitude and longitude coordinates.",
+        "format_string": "($lat, $lng)",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_money",
+      "type": "ValueType",
+      "name": "Money",
+      "properties": {
+        "primitive": false,
+        "description": "Monetary currency amount.",
+        "format_string": "$amount $currency",
+        "is_core": true
+      }
+    },
+    {
       "id": "node_concept",
       "type": "NodeType",
       "name": "Concept",
@@ -57,10 +162,6 @@
         "aliases": ["Topic", "Category", "Tag", "Subject"],
         "description": "An abstract classification, topic, or subject category.",
         "format_string": "$name",
-        "fields": {
-          "name": "string (required)",
-          "description": "string (optional)"
-        },
         "is_core": true
       }
     },
@@ -72,13 +173,6 @@
         "aliases": ["File", "PDF", "Form", "Note", "Article", "Receipt"],
         "description": "A source artifact, file, or informational record.",
         "format_string": "$title",
-        "fields": {
-          "title": "string (optional)",
-          "name": "string (optional)",
-          "mime_type": "string (optional)",
-          "summary": "string (optional)",
-          "precipitation": "string (optional)"
-        },
         "is_core": true
       }
     },
@@ -90,13 +184,144 @@
         "aliases": ["Table", "Spreadsheet", "Ledger"],
         "description": "A tabular dataset container holding rows/records.",
         "format_string": "$name",
-        "fields": {
-          "name": "string (required)",
-          "format": "string (optional)"
-        },
         "is_core": true
       }
     }
   ],
-  "edges": []
+  "edges": [
+    {
+      "source_id": "val_time_range",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "start",
+        "required": true,
+        "description": "Start timestamp"
+      }
+    },
+    {
+      "source_id": "val_time_range",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "end",
+        "required": true,
+        "description": "End timestamp"
+      }
+    },
+    {
+      "source_id": "val_time_range",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "timezone",
+        "required": false,
+        "description": "Timezone identifier"
+      }
+    },
+    {
+      "source_id": "val_geo_point",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "lat",
+        "required": true,
+        "description": "Latitude in decimal degrees"
+      }
+    },
+    {
+      "source_id": "val_geo_point",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "lng",
+        "required": true,
+        "description": "Longitude in decimal degrees"
+      }
+    },
+    {
+      "source_id": "val_money",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "amount",
+        "required": true,
+        "description": "Monetary amount"
+      }
+    },
+    {
+      "source_id": "val_money",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "default": "USD",
+        "description": "ISO currency code"
+      }
+    },
+    {
+      "source_id": "node_concept",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_concept",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "mime_type",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "summary",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_dataset",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_dataset",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "format",
+        "required": false
+      }
+    }
+  ]
 }
