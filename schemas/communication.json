@@ -41,7 +41,7 @@
       "properties": {
         "aliases": ["ChatMessage", "CommunicationEntry"],
         "description": "An individual chat message or communication entry.",
-        "format_string": "[$timestamp] $text",
+        "format_string": "$text",
         "fields": {
           "text": "string (required)",
           "timestamp": "datetime (required)",

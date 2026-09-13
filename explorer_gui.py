@@ -15,6 +15,7 @@ Features:
 - Full-Text Search (FTS5) & Mode Filtering (Data vs Schema)
 """
 
+import collections
 import json
 import math
 import os
@@ -88,7 +89,11 @@ class NodeItem(QGraphicsItem):
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
         self.setZValue(2)
-        self.setToolTip(f"[{self.node_type}] {self.name}\nID: {self.node_id}\n(Hold Shift & Drag to connect)")
+        tt = f"[{self.node_type}] {self.name}\nID: {self.node_id}"
+        if "timestamp" in self.properties:
+            tt += f"\nTime: {self.properties['timestamp']}"
+        tt += "\n(Hold Shift & Drag to connect)"
+        self.setToolTip(tt)
 
     def boundingRect(self) -> QRectF:
         glow_margin = 15.0 if self.energy > 0 else 8.0
@@ -442,6 +447,7 @@ class GraphView(QGraphicsView):
         self.physics_timer = QTimer(self)
         self.physics_timer.timeout.connect(self._step_physics)
         self.physics_steps = 0
+        self.initial_physics_steps = 0
 
     def apply_zoom(self, factor: float):
         current_zoom = self.transform().m11()
@@ -617,15 +623,17 @@ class GraphView(QGraphicsView):
         else:
             super().keyPressEvent(event)
 
-    def start_physics(self, steps=100):
+    def start_physics(self, steps=140):
         nodes_count = len([i for i in self.scene().items() if isinstance(i, NodeItem)])
         if nodes_count > 300:
             self.physics_steps = 0
+            self.initial_physics_steps = 0
             return
         elif nodes_count > 150:
-            self.physics_steps = min(steps, 35)
+            self.physics_steps = min(steps, 45)
         else:
             self.physics_steps = steps
+        self.initial_physics_steps = self.physics_steps
 
         if self.physics_steps > 0 and not self.physics_timer.isActive():
             self.physics_timer.start(16)
@@ -638,19 +646,37 @@ class GraphView(QGraphicsView):
             return
 
         self.physics_steps -= 1
-        damping = 0.85
-        repulsion = 3800.0
-        spring_k = 0.006
-        spring_len = 150.0
-        center_gravity = 0.004
+        total_steps = max(1, getattr(self, "initial_physics_steps", 140))
+        progress = 1.0 - (self.physics_steps / total_steps)
+        # Simulated annealing: temperature caps max displacement per step
+        temp = max(0.8, 26.0 * (1.0 - progress))
+        damping = 0.82 + 0.10 * progress
 
-        # 1. Repulsion
+        repulsion = 24000.0
+        spring_k = 0.008
+        spring_len = 160.0
+        center_gravity = 0.0025
+
+        # 1. Repulsion & Hard Collision Avoidance
         for i, n1 in enumerate(nodes):
             for n2 in nodes[i + 1:]:
                 dx = n1.x() - n2.x()
                 dy = n1.y() - n2.y()
-                dist = math.sqrt(dx * dx + dy * dy) or 1.0
-                if dist < 600:
+                dist = math.sqrt(dx * dx + dy * dy)
+                if dist < 0.001:
+                    dx = (hash(n1.node_id) % 17 - 8.0) or 1.0
+                    dy = (hash(n2.node_id) % 19 - 9.0) or 1.0
+                    dist = math.sqrt(dx * dx + dy * dy)
+
+                # Hard anti-overlap push when nodes are closer than combined radii + safety margin
+                min_dist = n1.radius + n2.radius + 35.0
+                if dist < min_dist:
+                    overlap = min_dist - dist
+                    push = (overlap / dist) * 1.5
+                    n1.velocity += QPointF(dx * push, dy * push)
+                    n2.velocity -= QPointF(dx * push, dy * push)
+
+                if dist < 800:
                     force = repulsion / (dist * dist)
                     fx = (dx / dist) * force
                     fy = (dy / dist) * force
@@ -671,10 +697,14 @@ class GraphView(QGraphicsView):
             n1.velocity += QPointF(fx, fy)
             n2.velocity -= QPointF(fx, fy)
 
-        # 3. Center Gravity & Update
+        # 3. Center Gravity & Temperature Clamped Movement
         for n in nodes:
             n.velocity += QPointF(-n.x() * center_gravity, -n.y() * center_gravity)
             n.velocity *= damping
+            v_mag = math.sqrt(n.velocity.x() ** 2 + n.velocity.y() ** 2)
+            if v_mag > temp:
+                scale = temp / v_mag
+                n.velocity = QPointF(n.velocity.x() * scale, n.velocity.y() * scale)
             if not n.isSelected():
                 n.setPos(n.pos() + n.velocity)
 
@@ -822,7 +852,7 @@ class GraphExplorerApp(QMainWindow):
         
         relayout_btn = QPushButton("Re-Layout Physics")
         relayout_btn.setObjectName("secondaryBtn")
-        relayout_btn.clicked.connect(lambda: self.view.start_physics(120))
+        relayout_btn.clicked.connect(lambda: self.view.start_physics(140))
         toolbar.addWidget(relayout_btn)
         
         toolbar.addStretch()
@@ -1287,8 +1317,52 @@ class GraphExplorerApp(QMainWindow):
         total = len(node_rows)
         if total == 0:
             return
-            
-        radius_circle = max(200, total * 22)
+
+        # 1. Fetch edges first so we can topologically cluster nodes before initial circular placement
+        if mode == "subgraph" and edge_ids is not None:
+            if edge_ids:
+                placeholders = ",".join(["?"] * len(edge_ids))
+                sql_edges = f"SELECT source_id, target_id, relation, properties FROM edges WHERE id IN ({placeholders});"
+                edge_rows = self.engine.conn.execute(sql_edges, list(edge_ids)).fetchall()
+            else:
+                edge_rows = []
+        else:
+            edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
+
+        # Build adjacency & degree graph for the active nodes
+        node_id_set = {r["id"] for r in node_rows}
+        node_dict = {r["id"]: r for r in node_rows}
+        adj = collections.defaultdict(set)
+        degree = collections.defaultdict(int)
+        for r in edge_rows:
+            s, t = r["source_id"], r["target_id"]
+            if s in node_id_set and t in node_id_set:
+                adj[s].add(t)
+                adj[t].add(s)
+                degree[s] += 1
+                degree[t] += 1
+
+        # Breadth-first search ordering starting from highest-degree hub nodes
+        # This places connected clusters consecutively along the initial layout circle,
+        # preventing cross-graph edge crossings and tangled knots.
+        visited = set()
+        ordered_node_rows = []
+        seeds = sorted(node_dict.keys(), key=lambda nid: (degree[nid], nid), reverse=True)
+        for seed in seeds:
+            if seed not in visited:
+                queue = collections.deque([seed])
+                visited.add(seed)
+                while queue:
+                    curr = queue.popleft()
+                    ordered_node_rows.append(node_dict[curr])
+                    neighbors = sorted(adj[curr], key=lambda nid: (degree[nid], nid), reverse=True)
+                    for nbr in neighbors:
+                        if nbr not in visited:
+                            visited.add(nbr)
+                            queue.append(nbr)
+        node_rows = ordered_node_rows
+
+        radius_circle = max(220, total * 28)
         for i, r in enumerate(node_rows):
             angle = (2 * math.pi * i) / total
             x = math.cos(angle) * radius_circle
@@ -1312,17 +1386,6 @@ class GraphExplorerApp(QMainWindow):
             self.list_anchor_select.addItem(item_widget)
             self.combo_conn_target.addItem(f"[{r['type']}] {computed_name}", r["id"])
 
-        # Load Edges
-        if mode == "subgraph" and edge_ids is not None:
-            if edge_ids:
-                placeholders = ",".join(["?"] * len(edge_ids))
-                sql_edges = f"SELECT source_id, target_id, relation, properties FROM edges WHERE id IN ({placeholders});"
-                edge_rows = self.engine.conn.execute(sql_edges, list(edge_ids)).fetchall()
-            else:
-                edge_rows = []
-        else:
-            edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
-
         for r in edge_rows:
             src = self.node_items_map.get(r["source_id"])
             tgt = self.node_items_map.get(r["target_id"])
@@ -1340,9 +1403,9 @@ class GraphExplorerApp(QMainWindow):
                 )
                 self.scene.addItem(edge_item)
 
-        physics_steps = 120 if total < 80 else (50 if total < 150 else 0)
+        physics_steps = 140 if total < 80 else (60 if total < 150 else 0)
         self.view.start_physics(physics_steps)
-        QTimer.singleShot(200, self._fit_in_view)
+        QTimer.singleShot(250, self._fit_in_view)
 
     def _on_mode_changed(self, index):
         modes = ["data", "schema", "all"]
