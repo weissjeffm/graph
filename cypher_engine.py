@@ -239,7 +239,8 @@ class CypherResult:
         return f"<CypherResult columns={self.columns} count={len(self.rows)} time={self.execution_time_ms:.2f}ms>"
 
 class CypherCompiler:
-    def __init__(self):
+    def __init__(self, inverses_map: Optional[Dict[str, str]] = None):
+        self.inverses_map = inverses_map or {}
         self.node_var_count = 0
         self.edge_var_count = 0
 
@@ -293,12 +294,22 @@ class CypherCompiler:
                     join_clauses.append(f"JOIN nodes AS n_{curr_node.var}")
                     joined_nodes.add(curr_node.var)
                 
+                # Check for inverse relation alias
+                edge_rel = edge.relation
+                edge_dir = edge.direction
+                if edge_rel and edge_rel in self.inverses_map:
+                    edge_rel = self.inverses_map[edge_rel]
+                    if edge_dir == "->":
+                        edge_dir = "<-"
+                    elif edge_dir == "<-":
+                        edge_dir = "->"
+
                 # Edge join conditions
                 edge_conds = []
-                if edge.direction == "->":
+                if edge_dir == "->":
                     edge_conds.append(f"e_{edge.var}.source_id = n_{curr_node.var}.id")
                     edge_conds.append(f"e_{edge.var}.target_id = n_{next_node.var}.id")
-                elif edge.direction == "<-":
+                elif edge_dir == "<-":
                     edge_conds.append(f"e_{edge.var}.target_id = n_{curr_node.var}.id")
                     edge_conds.append(f"e_{edge.var}.source_id = n_{next_node.var}.id")
                 else: # undirected '-'
@@ -312,17 +323,17 @@ class CypherCompiler:
                             f"((e_{edge.var}.source_id = n_{curr_node.var}.id) OR (e_{edge.var}.target_id = n_{curr_node.var}.id))"
                         )
                 
-                if edge.relation:
-                    edge_conds.append(f"e_{edge.var}.relation = '{edge.relation}'")
+                if edge_rel:
+                    edge_conds.append(f"e_{edge.var}.relation = '{edge_rel}'")
                 
                 # Join edge table
                 join_clauses.append(f"JOIN edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")
                 
                 # Join next node table if not yet joined
                 if next_node.var not in joined_nodes:
-                    if edge.direction == "->":
+                    if edge_dir == "->":
                         join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.target_id")
-                    elif edge.direction == "<-":
+                    elif edge_dir == "<-":
                         join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.source_id")
                     else: # undirected '-'
                         join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = (CASE WHEN e_{edge.var}.source_id = n_{curr_node.var}.id THEN e_{edge.var}.target_id ELSE e_{edge.var}.source_id END)")
@@ -524,7 +535,7 @@ class CypherCompiler:
     def _translate_order_by(self, order_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
         return self._translate_expr(order_str, node_map, edge_map, unwind_map)
 
-def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional[dict] = None, macro_expander=None) -> CypherResult:
+def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional[dict] = None, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None) -> CypherResult:
     start_time = time.perf_counter()
     
     # 1. Expand macros if available
@@ -534,7 +545,7 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
         
     # 2. Parse & Compile
     ast = parse_cypher(expanded)
-    compiler = CypherCompiler()
+    compiler = CypherCompiler(inverses_map=inverses_map)
     sql, meta = compiler.compile(ast)
     
     # 3. Execute
@@ -602,13 +613,13 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
     )
 
 
-def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None) -> str:
+def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None) -> str:
     """Compiles a Cypher query string into an executable SQLite SQL string."""
     expanded = cypher_query
     if expand_macros and macro_expander:
         expanded = macro_expander(cypher_query)
     ast = parse_cypher(expanded)
-    compiler = CypherCompiler()
+    compiler = CypherCompiler(inverses_map=inverses_map)
     sql, _ = compiler.compile(ast)
     return sql
 

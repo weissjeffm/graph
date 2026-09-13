@@ -1,0 +1,131 @@
+{
+  "name": "Telecommunications & Address Schema",
+  "description": "Entity schemas and relationship types for phone numbers, area codes, country codes, and communication reachability paths.",
+  "nodes": [
+    {
+      "id": "node_country_code",
+      "type": "NodeType",
+      "name": "CountryCode",
+      "properties": {
+        "aliases": ["CountryDialCode", "ISDCode"],
+        "description": "ITU international telephone dial code standard (e.g. +1, +55).",
+        "format_string": "$code",
+        "fields": {
+          "code": "string (required)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_area_code",
+      "type": "NodeType",
+      "name": "AreaCode",
+      "properties": {
+        "aliases": ["STDCode", "NPA", "RegionalCode"],
+        "description": "Geographic or functional telephone numbering area code (e.g. 212, 415).",
+        "format_string": "($code)",
+        "fields": {
+          "code": "string (required)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_phone_number",
+      "type": "NodeType",
+      "name": "PhoneNumber",
+      "properties": {
+        "aliases": ["Phone", "Telephone", "MSISDN"],
+        "description": "Subscriber telephone identity line number.",
+        "format_string": "$line_number",
+        "fields": {
+          "line_number": "string (required)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_part_of",
+      "type": "RelationType",
+      "name": "part_of",
+      "properties": {
+        "aliases": ["subpart_of", "component_of", "member_of_container"],
+        "description": "Universal whole-part mereological containment relation.",
+        "inverse": "has_part",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_reachable_by",
+      "type": "RelationType",
+      "name": "reachable_by",
+      "properties": {
+        "aliases": ["contact_via", "accessible_at", "communicates_through"],
+        "description": "Communication reachability path from an entity to an endpoint.",
+        "inverse": "reaches",
+        "is_core": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_country_code",
+      "target_id": "node_phone_number",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: CountryCode is part_of PhoneNumber"
+      }
+    },
+    {
+      "source_id": "node_area_code",
+      "target_id": "node_phone_number",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: AreaCode is part_of PhoneNumber"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_phone_number",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Person reachable_by PhoneNumber"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_phone_number",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Organization reachable_by PhoneNumber"
+      }
+    },
+    {
+      "source_id": "node_country_code",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "code",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_area_code",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "code",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_phone_number",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "line_number",
+        "required": true
+      }
+    }
+  ]
+}

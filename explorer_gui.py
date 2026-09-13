@@ -50,6 +50,11 @@ TYPE_COLORS = {
     "Concept": QColor("#8B5CF6"),       # Purple
     "ChatSession": QColor("#06B6D4"),   # Cyan
     "Message": QColor("#F472B6"),       # Pink / Rose
+    "Service": QColor("#059669"),       # Deep Emerald
+    "PhoneNumber": QColor("#14B8A6"),   # Teal
+    "AreaCode": QColor("#818CF8"),      # Indigo Light
+    "CountryCode": QColor("#0EA5E9"),   # Sky Blue
+    "MediaAttachment": QColor("#FB923C"),# Orange
     "Dataset": QColor("#14B8A6"),       # Teal
     "Type": QColor("#EC4899"),          # Pink
     "NodeType": QColor("#D946EF"),      # Fuchsia
@@ -810,7 +815,7 @@ class GraphExplorerApp(QMainWindow):
         f_node.addRow("Node ID:", id_layout)
         
         self.edit_node_type = QComboBox()
-        self.edit_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Message", "Dataset", "NodeType", "RelationType", "DerivedRelation", "ValueType"])
+        self.edit_node_type.addItems(self.engine.get_schema_vocabulary()["node_types"])
         self.edit_node_type.currentTextChanged.connect(self._update_node_preview)
         f_node.addRow("Type:", self.edit_node_type)
         
@@ -983,9 +988,11 @@ class GraphExplorerApp(QMainWindow):
         self.combo_cypher_templates.addItem("3. Spouses (Undirected)", "MATCH (p:Person)-[:spouse_of]-(s:Person)\nRETURN p.first_name, s.first_name")
         self.combo_cypher_templates.addItem("4. Events & Facilities", "MATCH (o:Organization)-[:occurs_at]->(e:Event)-[:located_at]->(l:Place)\nRETURN o.name, e.name, l.name")
         self.combo_cypher_templates.addItem("5. Return Full Entities", "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p, o")
-        self.combo_cypher_templates.addItem("6. Messages in Chat (Ordered)", "MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)\nRETURN c.name, m.timestamp, p.name, m.text\nORDER BY m.timestamp ASC")
-        self.combo_cypher_templates.addItem("7. Who mentioned 'steak' & wife's name", "MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at")
-        self.combo_cypher_templates.addItem("8. Threaded Message Replies", "MATCH (m1:Message)<-[:replies_to]-(m2:Message)<-[:sent]-(p:Person)\nRETURN p.name AS replier, m2.text AS reply, m1.text AS parent_message")
+        self.combo_cypher_templates.addItem("6. Messages in Chat (Ordered)", "MATCH (c:ChatSession)<-[:part_of]-(m:Message)<-[:sent]-(p:Person)\nRETURN c.name, m.timestamp, p.name, m.text\nORDER BY m.timestamp ASC")
+        self.combo_cypher_templates.addItem("7. Inverse: Chat has_part Message", "MATCH (c:ChatSession)-[:has_part]->(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at")
+        self.combo_cypher_templates.addItem("8. Threaded Message Replies & Reactions", "MATCH (m1:Message)<-[:replies_to]-(m2:Message)<-[:sent]-(p:Person)\nRETURN p.name AS replier, m2.text AS reply, m1.text AS parent_message")
+        self.combo_cypher_templates.addItem("9. Telecom: Person Reachable by Area Code", "MATCH (a:AreaCode {code: '212'})-[:part_of]->(pn:PhoneNumber)<-[:reachable_by]-(p:Person)\nRETURN p.name AS person, a.code AS area_code, pn.name AS phone")
+        self.combo_cypher_templates.addItem("10. Service Hosting: Chats on WhatsApp", "MATCH (c:ChatSession)-[:hosted_by]->(s:Service)\nRETURN c.name AS chat, s.name AS platform")
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
         f_top.addWidget(self.combo_cypher_templates)
         layout.addLayout(f_top)
@@ -995,7 +1002,7 @@ class GraphExplorerApp(QMainWindow):
         self.txt_cypher_input = QTextEdit()
         self.txt_cypher_input.setMaximumHeight(90)
         self.txt_cypher_input.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;")
-        self.txt_cypher_input.setText("MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at")
+        self.txt_cypher_input.setText("MATCH (c:ChatSession)-[:has_part]->(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at")
         layout.addWidget(self.txt_cypher_input)
         
         # 3. Action Buttons
@@ -1070,7 +1077,7 @@ class GraphExplorerApp(QMainWindow):
         f1 = QFormLayout(group_node)
         
         self.in_node_type = QComboBox()
-        self.in_node_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Message", "Dataset", "NodeType", "RelationType"])
+        self.in_node_type.addItems(self.engine.get_schema_vocabulary()["node_types"])
         self.in_node_type.currentTextChanged.connect(self._update_add_tab_preview)
         f1.addRow("Type:", self.in_node_type)
         
@@ -1517,7 +1524,7 @@ class GraphExplorerApp(QMainWindow):
         form = QFormLayout(dialog)
         
         in_type = QComboBox()
-        in_type.addItems(["Person", "Organization", "Place", "Event", "Document", "Concept", "ChatSession", "Message", "Dataset", "NodeType", "RelationType"])
+        in_type.addItems(self.engine.get_schema_vocabulary()["node_types"])
         form.addRow("Type:", in_type)
         
         lbl_rule = QLabel("")

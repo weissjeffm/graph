@@ -1,6 +1,6 @@
 {
   "name": "Daily Logs, Weather & Messaging Dataset",
-  "description": "Daily weather reports, temporal concepts, and coordination chat sessions.",
+  "description": "Daily weather reports, temporal concepts, telecommunications, and coordination chat sessions.",
   "nodes": [
     {
       "id": "doc_forecast",
@@ -31,12 +31,59 @@
       }
     },
     {
+      "id": "service_whatsapp",
+      "type": "Service",
+      "name": "WhatsApp",
+      "properties": {
+        "name": "WhatsApp"
+      }
+    },
+    {
+      "id": "cc_us",
+      "type": "CountryCode",
+      "name": "+1",
+      "properties": {
+        "code": "+1"
+      }
+    },
+    {
+      "id": "area_212",
+      "type": "AreaCode",
+      "name": "212",
+      "properties": {
+        "code": "212"
+      }
+    },
+    {
+      "id": "area_415",
+      "type": "AreaCode",
+      "name": "415",
+      "properties": {
+        "code": "415"
+      }
+    },
+    {
+      "id": "phone_jeff",
+      "type": "PhoneNumber",
+      "name": "555-0199",
+      "properties": {
+        "line_number": "5550199"
+      }
+    },
+    {
+      "id": "phone_coach_dave",
+      "type": "PhoneNumber",
+      "name": "555-0144",
+      "properties": {
+        "line_number": "5550144"
+      }
+    },
+    {
       "id": "chat_volleyball_carpool",
       "type": "ChatSession",
       "name": "WhatsApp Carpool Chat",
       "properties": {
         "title": "WhatsApp Carpool Chat",
-        "channel": "WhatsApp",
         "date": "2026-09-08",
         "summary": "Practice moved to 16:30. Coordinated ride for Serena and Maya."
       }
@@ -47,7 +94,6 @@
       "name": "Neighborhood WhatsApp",
       "properties": {
         "title": "Neighborhood WhatsApp",
-        "channel": "WhatsApp",
         "date": "2026-09-12",
         "summary": "Neighborhood community discussions and weekend barbecue"
       }
@@ -68,6 +114,26 @@
       "properties": {
         "text": "Got it, I will drive Serena and Maya",
         "timestamp": "2026-09-08T14:04:00"
+      }
+    },
+    {
+      "id": "msg_carpool_03_reaction",
+      "type": "Message",
+      "name": "❤️",
+      "properties": {
+        "text": "❤️",
+        "timestamp": "2026-09-08T14:05:00",
+        "message_type": "reaction"
+      }
+    },
+    {
+      "id": "media_gym_map",
+      "type": "MediaAttachment",
+      "name": "gym_entrance_map.png",
+      "properties": {
+        "filename": "gym_entrance_map.png",
+        "mime_type": "image/png",
+        "file_path": "/media/attachments/gym_entrance_map.png"
       }
     },
     {
@@ -100,6 +166,83 @@
       "properties": {}
     },
     {
+      "source_id": "cc_us",
+      "target_id": "phone_jeff",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "area_212",
+      "target_id": "phone_jeff",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "phone_jeff",
+      "relation": "reachable_by",
+      "properties": {
+        "type": "mobile",
+        "is_primary": true
+      }
+    },
+    {
+      "source_id": "cc_us",
+      "target_id": "phone_coach_dave",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "area_415",
+      "target_id": "phone_coach_dave",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_coach_dave",
+      "target_id": "phone_coach_dave",
+      "relation": "reachable_by",
+      "properties": {
+        "type": "mobile"
+      }
+    },
+    {
+      "source_id": "chat_volleyball_carpool",
+      "target_id": "service_whatsapp",
+      "relation": "hosted_by",
+      "properties": {}
+    },
+    {
+      "source_id": "chat_neighborhood",
+      "target_id": "service_whatsapp",
+      "relation": "hosted_by",
+      "properties": {}
+    },
+    {
+      "source_id": "person_coach_dave",
+      "target_id": "chat_volleyball_carpool",
+      "relation": "part_of",
+      "properties": {
+        "role": "admin"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "chat_volleyball_carpool",
+      "relation": "part_of",
+      "properties": {
+        "role": "member"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "chat_neighborhood",
+      "relation": "part_of",
+      "properties": {
+        "role": "member"
+      }
+    },
+    {
       "source_id": "chat_volleyball_carpool",
       "target_id": "person_coach_dave",
       "relation": "references",
@@ -126,7 +269,13 @@
     {
       "source_id": "msg_carpool_01",
       "target_id": "chat_volleyball_carpool",
-      "relation": "in_chat",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "media_gym_map",
+      "target_id": "msg_carpool_01",
+      "relation": "part_of",
       "properties": {}
     },
     {
@@ -138,12 +287,30 @@
     {
       "source_id": "msg_carpool_02",
       "target_id": "chat_volleyball_carpool",
-      "relation": "in_chat",
+      "relation": "part_of",
       "properties": {}
     },
     {
       "source_id": "msg_carpool_02",
       "target_id": "msg_carpool_01",
+      "relation": "replies_to",
+      "properties": {}
+    },
+    {
+      "source_id": "person_coach_dave",
+      "target_id": "msg_carpool_03_reaction",
+      "relation": "sent",
+      "properties": {}
+    },
+    {
+      "source_id": "msg_carpool_03_reaction",
+      "target_id": "chat_volleyball_carpool",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "msg_carpool_03_reaction",
+      "target_id": "msg_carpool_02",
       "relation": "replies_to",
       "properties": {}
     },
@@ -156,7 +323,7 @@
     {
       "source_id": "msg_steak_01",
       "target_id": "chat_neighborhood",
-      "relation": "in_chat",
+      "relation": "part_of",
       "properties": {}
     },
     {

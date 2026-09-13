@@ -26,6 +26,7 @@ class GraphEngine:
         self._format_cache: Dict[str, str] = {}
         self._registered_relations_cache: Set[str] = set()
         self._symmetric_cache: Set[str] = set()
+        self._inverses_cache: Dict[str, str] = {}
         if auto_init:
             self.ensure_initialized()
 
@@ -176,9 +177,10 @@ class GraphEngine:
         return {"nodes": 0, "edges": 0}
 
     def refresh_relation_cache(self):
-        """Caches registered RelationType names and symmetric flags."""
+        """Caches registered RelationType names, symmetric flags, and declared inverses."""
         self._registered_relations_cache = set()
         self._symmetric_cache = set()
+        self._inverses_cache = {}
         try:
             sql = "SELECT name, properties FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');"
             rows = self.conn.execute(sql).fetchall()
@@ -188,14 +190,23 @@ class GraphEngine:
                 props = json.loads(r["properties"] or "{}")
                 if props.get("symmetric") is True:
                     self._symmetric_cache.add(name)
+                inv = props.get("inverse")
+                if inv and isinstance(inv, str):
+                    self._inverses_cache[inv] = name
         except sqlite3.OperationalError:
             pass
 
+    def get_inverses_map(self) -> Dict[str, str]:
+        """Returns mapping from inverse relation names to their canonical stored relation names."""
+        if not hasattr(self, "_inverses_cache") or not self._inverses_cache:
+            self.refresh_relation_cache()
+        return dict(self._inverses_cache)
+
     def is_registered_relation(self, relation: str) -> bool:
-        """Checks whether a relation name is formally declared in the schema."""
+        """Checks whether a relation name is formally declared in the schema or as an inverse."""
         if not self._registered_relations_cache:
             self.refresh_relation_cache()
-        return relation in self._registered_relations_cache
+        return relation in self._registered_relations_cache or relation in self._inverses_cache
 
     def is_symmetric_relation(self, relation: str) -> bool:
         """Checks whether a relation is symmetric (undirected, e.g. spouse_of)."""
@@ -204,10 +215,10 @@ class GraphEngine:
         return relation in self._symmetric_cache
 
     def get_registered_relations(self) -> List[str]:
-        """Returns a sorted list of registered RelationType and DerivedRelation names."""
+        """Returns a sorted list of registered RelationType, DerivedRelation, and declared inverse names."""
         if not self._registered_relations_cache:
             self.refresh_relation_cache()
-        return sorted(list(self._registered_relations_cache))
+        return sorted(list(self._registered_relations_cache | set(self._inverses_cache.keys())))
 
     def register_relation_type(self, name: str, properties: Optional[Dict[str, Any]] = None) -> str:
         """Dynamically registers an ad-hoc relation as a formal RelationType."""
@@ -567,7 +578,8 @@ class GraphEngine:
         return cypher_engine.compile_cypher_to_sql(
             cypher_query,
             expand_macros=expand_macros,
-            macro_expander=self.expand_cypher_macros
+            macro_expander=self.expand_cypher_macros,
+            inverses_map=self.get_inverses_map()
         )
 
     def execute_cypher(self, cypher_query: str, params: Optional[dict] = None):
@@ -577,7 +589,8 @@ class GraphEngine:
             self.conn,
             cypher_query,
             params=params,
-            macro_expander=self.expand_cypher_macros
+            macro_expander=self.expand_cypher_macros,
+            inverses_map=self.get_inverses_map()
         )
 
 
@@ -588,10 +601,11 @@ class GraphEngine:
         seed_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type', 'ValueType');").fetchall()]
         node_types = sorted(list(set(meta_types + seed_types)))
             
-        # 2. Registered Schema RelationTypes & DerivedRelations
+        # 2. Registered Schema RelationTypes, Inverses & DerivedRelations
         relations = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');").fetchall()]
+        inverses = list(self.get_inverses_map().keys())
         edge_instances = [r[0] for r in self.conn.execute("SELECT DISTINCT relation FROM edges;").fetchall()]
-        all_relations = sorted(list(set(relations + edge_instances)))
+        all_relations = sorted(list(set(relations + inverses + edge_instances)))
 
         # 3. Value Types
         value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]

@@ -97,7 +97,8 @@ class TestGraphEngine(unittest.TestCase):
             anchor_ids=["person_serena"],
             max_depth=3,
             decay=0.5,
-            energy_cutoff=0.1
+            energy_cutoff=0.1,
+            limit=30
         )
         self.assertTrue(len(results) > 0)
         found_ids = [r["id"] for r in results]
@@ -285,13 +286,26 @@ class TestGraphEngine(unittest.TestCase):
 
         # Parameterized types & NodeType
         self.assertIn("List<String>", vocab["value_types"])
+        self.assertNotIn("List<Message>", vocab["value_types"])
         self.assertIn("Message", vocab["node_types"])
+        self.assertIn("ChatSession", vocab["node_types"])
+        self.assertIn("Service", vocab["node_types"])
+        self.assertIn("PhoneNumber", vocab["node_types"])
+        self.assertIn("AreaCode", vocab["node_types"])
+        self.assertIn("CountryCode", vocab["node_types"])
+        self.assertIn("MediaAttachment", vocab["node_types"])
 
-        # Generic relations & new communication relations
+        # Generic relations & communication relations
         self.assertIn("type_param", vocab["edge_relations"])
         self.assertIn("instance_of_generic", vocab["edge_relations"])
         self.assertIn("sent", vocab["edge_relations"])
-        self.assertIn("in_chat", vocab["edge_relations"])
+        self.assertIn("sent_by", vocab["edge_relations"])
+        self.assertIn("part_of", vocab["edge_relations"])
+        self.assertIn("has_part", vocab["edge_relations"])
+        self.assertIn("reachable_by", vocab["edge_relations"])
+        self.assertIn("reaches", vocab["edge_relations"])
+        self.assertIn("hosted_by", vocab["edge_relations"])
+        self.assertIn("hosts", vocab["edge_relations"])
         self.assertIn("replies_to", vocab["edge_relations"])
 
         # Introspect List<String>
@@ -405,7 +419,7 @@ class TestGraphEngine(unittest.TestCase):
 
         # 14. Test first-class Message node graph traversal (steak -> husband -> wife)
         q_msg_traversal = """
-        MATCH (c:ChatSession)<-[:in_chat]-(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)
+        MATCH (c:ChatSession)<-[:part_of]-(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)
         WHERE m.text CONTAINS 'steak'
         RETURN p.name AS speaker, w.name AS wife, m.text AS msg_text
         """
@@ -413,6 +427,44 @@ class TestGraphEngine(unittest.TestCase):
         self.assertEqual(len(res_msg.rows), 1)
         self.assertEqual(res_msg.rows[0]["speaker"], "Jeff Weiss")
         self.assertEqual(res_msg.rows[0]["wife"], "Sarah Weiss")
+
+        # 15. Test inverse traversal macro: (c:ChatSession)-[:has_part]->(m:Message)
+        q_inv = """
+        MATCH (c:ChatSession)-[:has_part]->(m:Message)
+        WHERE m.text CONTAINS 'steak'
+        RETURN c.name AS chat, m.text AS text
+        """
+        res_inv = self.engine.execute_cypher(q_inv)
+        self.assertEqual(len(res_inv.rows), 1)
+        self.assertEqual(res_inv.rows[0]["chat"], "Neighborhood WhatsApp")
+
+        # 16. Test telecom decomposition traversal:
+        q_telecom = """
+        MATCH (a:AreaCode {code: '212'})-[:part_of]->(pn:PhoneNumber)<-[:reachable_by]-(p:Person)
+        RETURN p.name AS person, a.code AS area_code
+        """
+        res_tel = self.engine.execute_cypher(q_telecom)
+        self.assertEqual(len(res_tel.rows), 1)
+        self.assertEqual(res_tel.rows[0]["person"], "Jeff Weiss")
+        self.assertEqual(res_tel.rows[0]["area_code"], "212")
+
+        # 17. Test reaction reply traversal:
+        q_reaction = """
+        MATCH (r:Message {message_type: 'reaction'})-[:replies_to]->(orig:Message)
+        RETURN r.text AS reaction, orig.text AS original_text
+        """
+        res_react = self.engine.execute_cypher(q_reaction)
+        self.assertEqual(len(res_react.rows), 1)
+        self.assertEqual(res_react.rows[0]["reaction"], "❤️")
+        self.assertIn("drive Serena and Maya", res_react.rows[0]["original_text"])
+
+        # 18. Test platform hosting:
+        q_service = """
+        MATCH (c:ChatSession)-[:hosted_by]->(s:Service {name: 'WhatsApp'})
+        RETURN c.name AS chat, s.name AS service
+        """
+        res_svc = self.engine.execute_cypher(q_service)
+        self.assertEqual(len(res_svc.rows), 2)
 
 
 if __name__ == "__main__":

@@ -1,22 +1,79 @@
 {
   "name": "Communication & Document Reference Schema",
-  "description": "Entity schemas and relationship types for conversations, chat sessions, documents, and topical references.",
+  "description": "Entity schemas and relationship types for conversations, chat sessions, documents, platforms, and messages.",
   "nodes": [
+    {
+      "id": "node_service",
+      "type": "NodeType",
+      "name": "Service",
+      "properties": {
+        "aliases": ["Platform", "MessagingPlatform", "Network"],
+        "description": "Communication service or platform hosting conversations.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)"
+        },
+        "is_core": true
+      }
+    },
     {
       "id": "node_chat_session",
       "type": "NodeType",
       "name": "ChatSession",
       "properties": {
         "aliases": ["Conversation", "Thread", "MessageHistory"],
-        "description": "A communication thread (e.g. WhatsApp, iMessage, email chain) holding ordered messages.",
+        "description": "A communication thread (e.g. WhatsApp, Signal, email chain) holding ordered messages.",
         "format_string": "$title",
         "fields": {
           "title": "string (optional)",
           "name": "string (optional)",
-          "channel": "string (optional)",
+          "chat_type": "string (optional)",
           "date": "date (optional)",
           "summary": "string (optional)"
         },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_message",
+      "type": "NodeType",
+      "name": "Message",
+      "properties": {
+        "aliases": ["ChatMessage", "CommunicationEntry"],
+        "description": "An individual chat message or communication entry.",
+        "format_string": "[$timestamp] $text",
+        "fields": {
+          "text": "string (required)",
+          "timestamp": "datetime (required)",
+          "message_type": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_media_attachment",
+      "type": "NodeType",
+      "name": "MediaAttachment",
+      "properties": {
+        "aliases": ["Attachment", "MediaFile"],
+        "description": "Media asset or document file attached to a message.",
+        "format_string": "$filename",
+        "fields": {
+          "filename": "string (required)",
+          "mime_type": "string (optional)",
+          "file_path": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_hosted_by",
+      "type": "RelationType",
+      "name": "hosted_by",
+      "properties": {
+        "aliases": ["on_service", "runs_on"],
+        "description": "Indicates hosting of a conversation by a communication service.",
+        "inverse": "hosts",
         "is_core": true
       }
     },
@@ -32,17 +89,6 @@
       }
     },
     {
-      "id": "rel_contains",
-      "type": "RelationType",
-      "name": "contains",
-      "properties": {
-        "aliases": ["includes", "has_part"],
-        "description": "Structural, compositional, or spatial containment.",
-        "inverse": "part_of",
-        "is_core": true
-      }
-    },
-    {
       "id": "rel_sent",
       "type": "RelationType",
       "name": "sent",
@@ -50,17 +96,6 @@
         "aliases": ["authored", "posted", "wrote"],
         "description": "Indicates that an author/person produced and dispatched a message.",
         "inverse": "sent_by",
-        "is_core": true
-      }
-    },
-    {
-      "id": "rel_in_chat",
-      "type": "RelationType",
-      "name": "in_chat",
-      "properties": {
-        "aliases": ["in_conversation", "in_thread"],
-        "description": "Indicates containment of a message within a chat session or conversation.",
-        "inverse": "has_message",
         "is_core": true
       }
     },
@@ -74,47 +109,79 @@
         "inverse": "replied_to_by",
         "is_core": true
       }
-    },
-    {
-      "id": "node_message",
-      "type": "NodeType",
-      "name": "Message",
-      "properties": {
-        "aliases": ["ChatMessage", "CommunicationEntry"],
-        "description": "An individual chat message or communication entry.",
-        "format_string": "[$timestamp] $text",
-        "fields": {
-          "text": "string (required)",
-          "timestamp": "datetime (required)",
-          "channel": "string (optional)"
-        },
-        "is_core": true
-      }
     }
   ],
   "edges": [
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_service",
+      "relation": "hosted_by",
+      "properties": {
+        "description": "Schema template: ChatSession is hosted_by Service"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_chat_session",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Message is part_of ChatSession"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_chat_session",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Person is part_of ChatSession"
+      }
+    },
+    {
+      "source_id": "node_phone_number",
+      "target_id": "node_chat_session",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: PhoneNumber is part_of ChatSession"
+      }
+    },
+    {
+      "source_id": "node_media_attachment",
+      "target_id": "node_message",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: MediaAttachment is part_of Message"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_message",
+      "relation": "sent",
+      "properties": {
+        "description": "Schema template: Person sent Message"
+      }
+    },
+    {
+      "source_id": "node_phone_number",
+      "target_id": "node_message",
+      "relation": "sent",
+      "properties": {
+        "description": "Schema template: PhoneNumber sent Message"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_message",
+      "relation": "replies_to",
+      "properties": {
+        "description": "Schema template: Message replies to earlier Message"
+      }
+    },
     {
       "source_id": "node_document",
       "target_id": "node_person",
       "relation": "references",
       "properties": {
         "description": "Schema template: Document mentions Person"
-      }
-    },
-    {
-      "source_id": "node_document",
-      "target_id": "node_organization",
-      "relation": "references",
-      "properties": {
-        "description": "Schema template: Document mentions Organization"
-      }
-    },
-    {
-      "source_id": "node_chat_session",
-      "target_id": "node_person",
-      "relation": "participant",
-      "properties": {
-        "description": "Schema template: Person participant in ChatSession"
       }
     },
     {
@@ -131,41 +198,8 @@
       "target_id": "val_string",
       "relation": "has_field",
       "properties": {
-        "name": "channel",
+        "name": "chat_type",
         "required": false
-      }
-    },
-    {
-      "source_id": "node_chat_session",
-      "target_id": "val_datetime",
-      "relation": "has_field",
-      "properties": {
-        "name": "started_at",
-        "required": false
-      }
-    },
-    {
-      "source_id": "node_person",
-      "target_id": "node_message",
-      "relation": "sent",
-      "properties": {
-        "description": "Schema template: Person sent Message"
-      }
-    },
-    {
-      "source_id": "node_message",
-      "target_id": "node_chat_session",
-      "relation": "in_chat",
-      "properties": {
-        "description": "Schema template: Message is in ChatSession"
-      }
-    },
-    {
-      "source_id": "node_message",
-      "target_id": "node_message",
-      "relation": "replies_to",
-      "properties": {
-        "description": "Schema template: Message replies to earlier Message"
       }
     },
     {
@@ -183,6 +217,24 @@
       "relation": "has_field",
       "properties": {
         "name": "timestamp",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_service",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_media_attachment",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "filename",
         "required": true
       }
     }
