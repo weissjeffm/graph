@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
     QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMainWindow, QMenu, QMessageBox, QPinchGesture, QPushButton,
     QSizePolicy, QSlider, QSpinBox, QSplitter, QStatusBar, QStyleFactory, QTableWidget,
-    QTableWidgetItem, QTabWidget, QTextEdit, QVBoxLayout, QWidget
+    QTableWidgetItem, QTabWidget, QTextEdit, QVBoxLayout, QWidget, QScrollArea
 )
 
 from graph_engine import GraphEngine
@@ -861,7 +861,13 @@ class SchemaPropertyForm(QWidget):
         self.txt_extra_json = None
         self._updating = False
 
-    def set_type_and_values(self, node_type: str, properties: Optional[Dict[str, Any]] = None, use_defaults: bool = False):
+    def set_type_and_values(
+        self,
+        node_type: str,
+        properties: Optional[Dict[str, Any]] = None,
+        use_defaults: bool = False,
+        node_name: Optional[str] = None
+    ):
         self._updating = True
         # Clear existing layout items
         while self.layout.count() > 0:
@@ -874,6 +880,9 @@ class SchemaPropertyForm(QWidget):
 
         if properties is None:
             properties = {}
+        else:
+            properties = dict(properties)
+
         if use_defaults and not properties:
             properties = self.engine.get_type_template_properties(node_type)
 
@@ -897,6 +906,9 @@ class SchemaPropertyForm(QWidget):
             req = f.get('required', False)
             declared_names.add(fname)
             val = properties.get(fname, None)
+            if fname == 'name' and (val is None or str(val).strip() == '') and node_name:
+                val = node_name
+                properties['name'] = val
 
             lbl_text = fname.replace('_', ' ').title()
             if req:
@@ -934,15 +946,25 @@ class SchemaPropertyForm(QWidget):
         extra = {k: v for k, v in properties.items() if k not in declared_names}
         if self.show_extra_json:
             self.txt_extra_json = QTextEdit()
-            self.txt_extra_json.setMaximumHeight(55)
-            self.txt_extra_json.setStyleSheet('font-family: monospace; font-size: 10px; background-color: #111827; color: #9CA3AF;')
+            self.txt_extra_json.setMinimumHeight(120)
+            self.txt_extra_json.setStyleSheet("""
+                QTextEdit {
+                    font-family: 'Consolas', 'Fira Code', 'Monaco', 'Courier New', monospace;
+                    font-size: 11px;
+                    background-color: #111827;
+                    color: #FFFFFF;
+                    border: 1px solid #4B5563;
+                    border-radius: 4px;
+                    padding: 6px;
+                }
+            """)
             if extra:
                 self.txt_extra_json.setText(json.dumps(extra, indent=2))
             else:
                 self.txt_extra_json.setText('{}')
             self.txt_extra_json.textChanged.connect(self._on_field_changed)
             lbl_extra = QLabel('Extra JSON:')
-            lbl_extra.setStyleSheet('color: #9CA3AF; font-size: 10px;')
+            lbl_extra.setStyleSheet('color: #E5E7EB; font-size: 11px; font-weight: 500;')
             self.layout.addRow(lbl_extra, self.txt_extra_json)
         else:
             self._extra_props = extra
@@ -1218,9 +1240,9 @@ class GraphExplorerApp(QMainWindow):
         self.right_panel = QTabWidget()
         self.right_panel.setMinimumWidth(320)
         
-        # Tab 1: Inspector & Editor
+        # Tab 1: Inspector
         self.tab_inspector = self._build_inspector_tab()
-        self.right_panel.addTab(self.tab_inspector, "Inspector & Editor")
+        self.right_panel.addTab(self.tab_inspector, "Inspector")
         
         # Tab 2: Spreading Activation
         self.tab_activation = self._build_activation_tab()
@@ -1261,70 +1283,123 @@ class GraphExplorerApp(QMainWindow):
     def _build_inspector_tab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(6)
         
-        # Instruction banner
-        self.lbl_inspect_hint = QLabel("💡 Tip: Click node/edge to edit. Select Node A and Shift+Click Node B to connect (or Shift+Drag). Press Delete to remove.")
-        self.lbl_inspect_hint.setWordWrap(True)
-        self.lbl_inspect_hint.setStyleSheet("color: #9CA3AF; font-size: 11px;")
-        layout.addWidget(self.lbl_inspect_hint)
-        
-        # --- Node Editor Group ---
-        self.group_node_editor = QGroupBox("Node Properties")
-        f_node = QFormLayout(self.group_node_editor)
-        
+        # Empty state / helper when nothing is selected
+        self.lbl_no_selection = QLabel("💡 Select a node or edge on the canvas to inspect its properties and connections.")
+        self.lbl_no_selection.setAlignment(Qt.AlignCenter)
+        self.lbl_no_selection.setWordWrap(True)
+        self.lbl_no_selection.setStyleSheet("color: #9CA3AF; font-size: 12px; padding: 40px 16px;")
+        layout.addWidget(self.lbl_no_selection)
+
+        # --- Node Inspector Sub-Tabs (Properties vs Connected Neighbors) ---
+        self.inspector_node_tabs = QTabWidget()
+        self.inspector_node_tabs.setStyleSheet("""
+            QTabWidget::pane { border: 1px solid #374151; background: #1F2937; border-radius: 4px; }
+            QTabBar::tab { background: #1F2937; color: #9CA3AF; padding: 6px 14px; margin-right: 2px; font-weight: bold; font-size: 11px; }
+            QTabBar::tab:selected { background: #374151; color: #F9FAFB; }
+        """)
+
+        # Sub-tab 1: Node Properties
+        tab_props = QWidget()
+        layout_props = QVBoxLayout(tab_props)
+        layout_props.setContentsMargins(6, 6, 6, 6)
+        layout_props.setSpacing(6)
+
+        scroll_props = QScrollArea()
+        scroll_props.setWidgetResizable(True)
+        scroll_props.setFrameShape(QFrame.NoFrame)
+        scroll_content = QWidget()
+        f_node = QFormLayout(scroll_content)
+        f_node.setContentsMargins(2, 2, 2, 2)
+        f_node.setSpacing(6)
+
         self.lbl_node_display_title = QLabel("Node Details")
         self.lbl_node_display_title.setStyleSheet("color: #60A5FA; font-size: 14px; font-weight: bold;")
         f_node.addRow("Display Title:", self.lbl_node_display_title)
-        
+
         id_layout = QHBoxLayout()
         self.edit_node_id = QLineEdit()
         self.edit_node_id.setReadOnly(True)
         self.edit_node_id.setStyleSheet("color: #9CA3AF; background-color: #111827; font-family: monospace;")
         id_layout.addWidget(self.edit_node_id)
-        
+
         btn_copy_id = QPushButton("📋")
         btn_copy_id.setObjectName("secondaryBtn")
         btn_copy_id.setToolTip("Copy Node ID")
         btn_copy_id.clicked.connect(lambda: QApplication.clipboard().setText(self.edit_node_id.text()))
         id_layout.addWidget(btn_copy_id)
         f_node.addRow("Node ID:", id_layout)
-        
+
         self.edit_node_type = QComboBox()
         self.edit_node_type.addItems(self.engine.get_schema_vocabulary()["node_types"])
         self.edit_node_type.currentTextChanged.connect(self._on_inspector_type_changed)
         f_node.addRow("Type:", self.edit_node_type)
-        
+
         self.lbl_node_format_rule = QLabel("")
         self.lbl_node_format_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
         f_node.addRow("Format Rule:", self.lbl_node_format_rule)
-        
+
         self.form_node_props = SchemaPropertyForm(self.engine, show_extra_json=True)
         self.form_node_props.changed.connect(self._update_node_preview)
         f_node.addRow(self.form_node_props)
-        
-        self.lbl_node_cluster_info = QLabel("")
-        self.lbl_node_cluster_info.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
-        self.lbl_node_cluster_info.setWordWrap(True)
-        f_node.addRow("Cluster:", self.lbl_node_cluster_info)
-        
-        self.btn_toggle_cluster = QPushButton("▶️ Expand Cluster")
-        self.btn_toggle_cluster.setObjectName("secondaryBtn")
-        self.btn_toggle_cluster.clicked.connect(self._on_inspector_toggle_collapse)
-        f_node.addRow(self.btn_toggle_cluster)
-        
-        btn_box_node = QHBoxLayout()
+
+        scroll_props.setWidget(scroll_content)
+        layout_props.addWidget(scroll_props)
+
         self.btn_save_node = QPushButton("💾 Save Node Changes")
         self.btn_save_node.clicked.connect(self._save_node_changes)
-        btn_box_node.addWidget(self.btn_save_node)
-        
-        self.btn_del_node = QPushButton("🗑️ Delete Node")
-        self.btn_del_node.setObjectName("dangerBtn")
-        self.btn_del_node.clicked.connect(self._delete_selected_node)
-        btn_box_node.addWidget(self.btn_del_node)
-        f_node.addRow(btn_box_node)
-        
-        layout.addWidget(self.group_node_editor)
-        
+        layout_props.addWidget(self.btn_save_node)
+
+        self.inspector_node_tabs.addTab(tab_props, "📝 Properties")
+
+        # Sub-tab 2: Connected Neighbors
+        tab_neighbors = QWidget()
+        layout_neighbors = QVBoxLayout(tab_neighbors)
+        layout_neighbors.setContentsMargins(6, 6, 6, 6)
+        layout_neighbors.setSpacing(6)
+
+        self.lbl_cluster_status = QLabel("")
+        self.lbl_cluster_status.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
+        self.lbl_cluster_status.setWordWrap(True)
+        layout_neighbors.addWidget(self.lbl_cluster_status)
+
+        lbl_neighbors_hint = QLabel("Double-click any neighbor to jump to it on canvas or expand its cluster.")
+        lbl_neighbors_hint.setWordWrap(True)
+        lbl_neighbors_hint.setStyleSheet("color: #9CA3AF; font-size: 10px;")
+        layout_neighbors.addWidget(lbl_neighbors_hint)
+
+        self.list_neighbors = QListWidget()
+        self.list_neighbors.setStyleSheet("""
+            QListWidget {
+                background-color: #111827;
+                border: 1px solid #374151;
+                border-radius: 4px;
+                padding: 4px;
+                font-family: 'Segoe UI', sans-serif;
+                font-size: 11px;
+                color: #F9FAFB;
+            }
+            QListWidget::item {
+                padding: 5px 6px;
+                border-radius: 3px;
+            }
+            QListWidget::item:hover {
+                background-color: #1F2937;
+            }
+            QListWidget::item:selected {
+                background-color: #2563EB;
+                color: #FFFFFF;
+            }
+        """)
+        self.list_neighbors.itemDoubleClicked.connect(self._on_neighbor_double_clicked)
+        layout_neighbors.addWidget(self.list_neighbors)
+
+        self.inspector_node_tabs.addTab(tab_neighbors, "🔗 Neighbors (0)")
+
+        layout.addWidget(self.inspector_node_tabs)
+
         # --- Edge Editor Group ---
         self.group_edge_editor = QGroupBox("Edge Properties")
         f_edge = QFormLayout(self.group_edge_editor)
@@ -1345,7 +1420,18 @@ class GraphExplorerApp(QMainWindow):
         f_edge.addRow("Relation:", self.edit_edge_rel)
         
         self.edit_edge_props = QTextEdit()
-        self.edit_edge_props.setMaximumHeight(80)
+        self.edit_edge_props.setMinimumHeight(100)
+        self.edit_edge_props.setStyleSheet("""
+            QTextEdit {
+                font-family: monospace;
+                font-size: 11px;
+                background-color: #111827;
+                color: #FFFFFF;
+                border: 1px solid #4B5563;
+                border-radius: 4px;
+                padding: 6px;
+            }
+        """)
         f_edge.addRow("JSON Props:", self.edit_edge_props)
         
         btn_box_edge = QHBoxLayout()
@@ -1360,19 +1446,11 @@ class GraphExplorerApp(QMainWindow):
         f_edge.addRow(btn_box_edge)
         
         layout.addWidget(self.group_edge_editor)
-        
-        # --- Connected Neighbors List ---
-        self.group_neighbors = QGroupBox("Connected Neighbors")
-        box_n = QVBoxLayout(self.group_neighbors)
-        self.list_neighbors = QListWidget()
-        self.list_neighbors.itemDoubleClicked.connect(self._on_neighbor_double_clicked)
-        box_n.addWidget(self.list_neighbors)
-        layout.addWidget(self.group_neighbors)
-        
-        # Default state: hide edge group
+
+        # Default state
+        self.inspector_node_tabs.setVisible(False)
         self.group_edge_editor.setVisible(False)
-        self.group_node_editor.setVisible(False)
-        self.group_neighbors.setVisible(False)
+        self.lbl_no_selection.setVisible(True)
         
         return widget
 
@@ -1385,7 +1463,7 @@ class GraphExplorerApp(QMainWindow):
         fmt = self.engine.get_type_format_string(new_type)
         self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
         current_props = self.form_node_props.get_properties()
-        self.form_node_props.set_type_and_values(new_type, current_props, use_defaults=False)
+        self.form_node_props.set_type_and_values(new_type, current_props, use_defaults=False, node_name=self.selected_node_item.name)
         self._update_node_preview()
 
     def _update_node_preview(self):
@@ -1396,7 +1474,8 @@ class GraphExplorerApp(QMainWindow):
         self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
         try:
             props = self.form_node_props.get_properties()
-            computed = self.engine.format_node_label(node_type, props, node_id=self.edit_node_id.text())
+            fallback = props.get("name") or self.selected_node_item.name
+            computed = self.engine.format_node_label(node_type, props, fallback_name=fallback, node_id=self.edit_node_id.text())
             self.lbl_node_display_title.setText(computed)
         except Exception:
             pass
@@ -2054,34 +2133,18 @@ class GraphExplorerApp(QMainWindow):
                 item.update()
         
         if not node_item:
-            self.group_node_editor.setVisible(False)
+            self.inspector_node_tabs.setVisible(False)
             self.group_edge_editor.setVisible(False)
-            self.group_neighbors.setVisible(False)
+            self.lbl_no_selection.setVisible(True)
             return
 
-        self.group_node_editor.setVisible(True)
-        self.group_neighbors.setVisible(True)
+        self.lbl_no_selection.setVisible(False)
+        self.inspector_node_tabs.setVisible(True)
         self.group_edge_editor.setVisible(False)
         self.right_panel.setCurrentIndex(0)
         
         self.lbl_node_display_title.setText(node_item.name)
         self.edit_node_id.setText(node_item.node_id)
-        
-        # Cluster state in Inspector
-        if hasattr(self, "lbl_node_cluster_info") and hasattr(self, "btn_toggle_cluster"):
-            if node_item.is_collapsed:
-                types_dict = self.get_cluster_type_breakdown(node_item.node_id)
-                type_summary = ", ".join(f"{c} {t}(s)" for t, c in sorted(types_dict.items(), key=lambda x: -x[1]))
-                self.lbl_node_cluster_info.setText(f"📦 {node_item.total_cluster_count} nodes ({type_summary})")
-                self.btn_toggle_cluster.setText(f"▶️ Expand Cluster ({node_item.total_cluster_count} nodes)")
-                self.btn_toggle_cluster.setVisible(True)
-            elif len(node_item.edges) > 1 or self.has_collapsible_neighbors(node_item.node_id):
-                self.lbl_node_cluster_info.setText(f"Active ({len(node_item.edges)} connections)")
-                self.btn_toggle_cluster.setText("◀️ Collapse into 1 Node")
-                self.btn_toggle_cluster.setVisible(True)
-            else:
-                self.lbl_node_cluster_info.setText("Active (1 connection)")
-                self.btn_toggle_cluster.setVisible(False)
         
         self.edit_node_type.blockSignals(True)
         idx = self.edit_node_type.findText(node_item.node_type)
@@ -2094,8 +2157,8 @@ class GraphExplorerApp(QMainWindow):
         fmt = self.engine.get_type_format_string(node_item.node_type)
         self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
         
-        # Populate dynamic schema-driven form for node properties
-        self.form_node_props.set_type_and_values(node_item.node_type, node_item.properties)
+        # Populate dynamic schema-driven form for node properties with node_name
+        self.form_node_props.set_type_and_values(node_item.node_type, node_item.properties, node_name=node_item.name)
         
         # Populate ALL Neighbors (visible on canvas as well as collapsed in memory/clusters)
         self.list_neighbors.clear()
@@ -2137,6 +2200,18 @@ class GraphExplorerApp(QMainWindow):
                 item.setForeground(QColor("#9CA3AF"))
             self.list_neighbors.addItem(item)
 
+        # Update tab 2 title with count and cluster status
+        self.inspector_node_tabs.setTabText(1, f"🔗 Neighbors ({len(db_edges)})")
+        if hasattr(self, "lbl_cluster_status"):
+            if node_item.is_collapsed:
+                types_dict = self.get_cluster_type_breakdown(node_item.node_id)
+                type_summary = ", ".join(f"{c} {t}(s)" for t, c in sorted(types_dict.items(), key=lambda x: -x[1]))
+                self.lbl_cluster_status.setText(f"📦 Collapsed cluster: {node_item.total_cluster_count} nodes ({type_summary})")
+            elif len(node_item.edges) > 1 or self.has_collapsible_neighbors(node_item.node_id):
+                self.lbl_cluster_status.setText(f"Active Hub ({len(node_item.edges)} canvas edges, {len(db_edges)} total)")
+            else:
+                self.lbl_cluster_status.setText(f"Connected: {len(db_edges)} relation(s)")
+
     def _on_edge_selected(self, edge_item: Optional[EdgeItem]):
         self.selected_edge_item = edge_item
         self.selected_node_item = None
@@ -2145,12 +2220,14 @@ class GraphExplorerApp(QMainWindow):
                 item.update()
         
         if not edge_item:
+            self.inspector_node_tabs.setVisible(False)
             self.group_edge_editor.setVisible(False)
+            self.lbl_no_selection.setVisible(True)
             return
             
+        self.lbl_no_selection.setVisible(False)
         self.group_edge_editor.setVisible(True)
-        self.group_node_editor.setVisible(False)
-        self.group_neighbors.setVisible(False)
+        self.inspector_node_tabs.setVisible(False)
         self.right_panel.setCurrentIndex(0)
         
         arrow = "◄──►" if edge_item.is_symmetric else "──►"
@@ -2190,7 +2267,8 @@ class GraphExplorerApp(QMainWindow):
         node_type = self.edit_node_type.currentText().strip()
         props = self.form_node_props.get_properties()
             
-        computed_name = self.engine.format_node_label(node_type, props, node_id=node_id)
+        fallback = props.get("name") or self.selected_node_item.name
+        computed_name = self.engine.format_node_label(node_type, props, fallback_name=fallback, node_id=node_id)
         self.engine.upsert_node(node_id=node_id, node_type=node_type, name=computed_name, properties=props)
         self.engine.conn.commit()
         
