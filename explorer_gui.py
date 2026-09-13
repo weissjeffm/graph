@@ -906,7 +906,9 @@ class SchemaPropertyForm(QWidget):
             req = f.get('required', False)
             declared_names.add(fname)
             val = properties.get(fname, None)
-            if val is None and fname == 'birthday' and 'birth_date' in properties:
+            if val is None and fname == 'birth_date' and 'birthday' in properties:
+                val = properties.get('birthday')
+            elif val is None and fname == 'birthday' and 'birth_date' in properties:
                 val = properties.get('birth_date')
             if fname == 'name' and (val is None or str(val).strip() == '') and node_name:
                 val = node_name
@@ -946,7 +948,9 @@ class SchemaPropertyForm(QWidget):
 
         # Undeclared extra properties
         extra = {k: v for k, v in properties.items() if k not in declared_names}
-        if 'birthday' in declared_names and 'birth_date' in extra:
+        if 'birth_date' in declared_names and 'birthday' in extra:
+            del extra['birthday']
+        elif 'birthday' in declared_names and 'birth_date' in extra:
             del extra['birth_date']
         if node_type == 'Person' and 'name' in extra:
             del extra['name']
@@ -969,9 +973,46 @@ class SchemaPropertyForm(QWidget):
             else:
                 self.txt_extra_json.setText('{}')
             self.txt_extra_json.textChanged.connect(self._on_field_changed)
-            lbl_extra = QLabel('Extra JSON:')
-            lbl_extra.setStyleSheet('color: #E5E7EB; font-size: 11px; font-weight: 500;')
-            self.layout.addRow(lbl_extra, self.txt_extra_json)
+            self.lbl_extra = QLabel('Extra JSON:')
+            self.lbl_extra.setStyleSheet('color: #E5E7EB; font-size: 11px; font-weight: 500;')
+
+            self.btn_toggle_extra = QPushButton('+ Add Custom Properties (JSON)')
+            self.btn_toggle_extra.setStyleSheet("""
+                QPushButton {
+                    background-color: #1F2937;
+                    color: #9CA3AF;
+                    border: 1px dashed #4B5563;
+                    border-radius: 4px;
+                    padding: 4px 8px;
+                    font-size: 11px;
+                    text-align: left;
+                }
+                QPushButton:hover {
+                    color: #F3F4F6;
+                    border-color: #6B7280;
+                    background-color: #374151;
+                }
+            """)
+
+            def _reveal_extra():
+                self.btn_toggle_extra.setVisible(False)
+                self.lbl_extra.setVisible(True)
+                self.txt_extra_json.setVisible(True)
+                self.txt_extra_json.setFocus()
+
+            self.btn_toggle_extra.clicked.connect(_reveal_extra)
+
+            self.layout.addRow(self.btn_toggle_extra)
+            self.layout.addRow(self.lbl_extra, self.txt_extra_json)
+
+            if extra:
+                self.btn_toggle_extra.setVisible(False)
+                self.lbl_extra.setVisible(True)
+                self.txt_extra_json.setVisible(True)
+            else:
+                self.btn_toggle_extra.setVisible(True)
+                self.lbl_extra.setVisible(False)
+                self.txt_extra_json.setVisible(False)
         else:
             self._extra_props = extra
 

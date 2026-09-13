@@ -62,7 +62,7 @@ class TestGraphEngine(unittest.TestCase):
     def test_02_insert_and_fts_search(self):
         self.engine.upsert_node(
             "person_serena", "Person", "Serena Weiss",
-            {"gender": "female", "birthday": "2012-05-14", "role": "student"}
+            {"gender": "female", "birth_date": "2012-05-14"}
         )
         self.engine.upsert_node(
             "org_spikers", "Organization", "Spikers U14 Volleyball Club",
@@ -70,7 +70,7 @@ class TestGraphEngine(unittest.TestCase):
         )
         self.engine.upsert_node(
             "person_coach_dave", "Person", "Coach Dave",
-            {"phone": "555-0199", "role": "Head Coach"}
+            {"phone": "555-0199"}
         )
         self.engine.upsert_node(
             "event_volleyball_practice", "Event", "Volleyball Practice",
@@ -261,7 +261,11 @@ class TestGraphEngine(unittest.TestCase):
         person_field_names = [f["name"] for f in person_fields]
         self.assertIn("first_name", person_field_names)
         self.assertIn("last_name", person_field_names)
-        self.assertIn("birthday", person_field_names)
+        self.assertIn("birth_date", person_field_names)
+        self.assertIn("birth_place", person_field_names)
+        self.assertIn("death_date", person_field_names)
+        self.assertNotIn("birthday", person_field_names)
+        self.assertNotIn("email", person_field_names)
 
         # Test composite value label formatting
         label = self.engine.format_node_label(
@@ -643,15 +647,32 @@ class TestGraphEngine(unittest.TestCase):
         widgets = form._widgets
         self.assertIn("first_name", widgets)
         self.assertIn("last_name", widgets)
-        self.assertIn("birthday", widgets)
+        self.assertIn("birth_date", widgets)
+        self.assertIn("birth_place", widgets)
+        self.assertIn("death_date", widgets)
         self.assertIn("gender", widgets)
         self.assertIn("phone", widgets)
-        self.assertIn("email", widgets)
+        self.assertNotIn("birthday", widgets)
+        self.assertNotIn("email", widgets)
+        self.assertNotIn("role", widgets)
+        self.assertNotIn("allergy", widgets)
 
         extracted = form.get_properties()
         self.assertEqual(extracted["first_name"], "Carol")
         self.assertEqual(extracted["last_name"], "Danvers")
         self.assertEqual(extracted["custom_prop"], 999)
+        # Because custom_prop was present, Extra JSON editor is not hidden
+        self.assertFalse(form.txt_extra_json.isHidden())
+        self.assertTrue(form.btn_toggle_extra.isHidden())
+
+        # Test Person without extra properties - Extra JSON is hidden, toggle button is shown
+        form.set_type_and_values("Person", {"first_name": "Bob", "last_name": "Vance"})
+        self.assertTrue(form.txt_extra_json.isHidden())
+        self.assertFalse(form.btn_toggle_extra.isHidden())
+        bob_props = form.get_properties()
+        self.assertEqual(bob_props["first_name"], "Bob")
+        self.assertEqual(bob_props["last_name"], "Vance")
+        self.assertNotIn("extra", bob_props)
 
         # Test switching to Document
         form.set_type_and_values("Document", {"title": "Design Spec", "mime_type": "text/markdown"})

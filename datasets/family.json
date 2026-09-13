@@ -8,8 +8,7 @@
       "name": "Jeff Weiss",
       "properties": {
         "first_name": "Jeff",
-        "last_name": "Weiss",
-        "role": "Parent"
+        "last_name": "Weiss"
       }
     },
     {
@@ -18,8 +17,7 @@
       "name": "Sarah Weiss",
       "properties": {
         "first_name": "Sarah",
-        "last_name": "Weiss",
-        "role": "Parent"
+        "last_name": "Weiss"
       }
     },
     {
@@ -30,8 +28,7 @@
         "first_name": "Serena",
         "last_name": "Weiss",
         "gender": "female",
-        "birthday": "2012-05-14",
-        "allergy": "peanuts"
+        "birth_date": "2012-05-14"
       }
     },
     {
@@ -42,7 +39,7 @@
         "first_name": "Leo",
         "last_name": "Weiss",
         "gender": "male",
-        "birthday": "2015-09-20"
+        "birth_date": "2015-09-20"
       }
     },
     {
@@ -51,9 +48,7 @@
       "name": "Dr. Smith",
       "properties": {
         "first_name": "Dr.",
-        "last_name": "Smith",
-        "role": "Pediatrician",
-        "clinic": "Metro Health"
+        "last_name": "Smith"
       }
     }
   ],

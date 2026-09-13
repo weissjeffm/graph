@@ -68,7 +68,7 @@ from graph_engine import GraphEngine
 engine = GraphEngine("graph.db")
 
 # Add entities
-engine.upsert_node("person_serena", "Person", "Serena Weiss", {"gender": "female", "birthday": "2012-05-14"})
+engine.upsert_node("person_serena", "Person", "Serena Weiss", {"gender": "female", "birth_date": "2012-05-14"})
 engine.upsert_node("org_spikers", "Organization", "Spikers U14 Volleyball", {"sport": "volleyball"})
 engine.upsert_edge("person_serena", "org_spikers", "member_of", {"jersey": 12})
 

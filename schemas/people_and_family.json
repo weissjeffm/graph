@@ -11,15 +11,14 @@
         "description": "An individual human being.",
         "format_string": "$first_name $last_name",
         "fields": {
-          "first_name": "string (optional)",
+          "first_name": "string (required)",
           "last_name": "string (optional)",
           "name": "string (optional)",
-          "birthday": "date (optional)",
+          "birth_date": "date (optional)",
+          "birth_place": "string (optional)",
+          "death_date": "date (optional)",
           "gender": "string (optional)",
-          "phone": "string (optional)",
-          "email": "string (optional)",
-          "role": "string (optional)",
-          "allergy": "string (optional)"
+          "phone": "string (optional)"
         },
         "is_core": true
       }
@@ -156,7 +155,25 @@
       "target_id": "val_datetime",
       "relation": "has_field",
       "properties": {
-        "name": "birthday",
+        "name": "birth_date",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "birth_place",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "death_date",
         "required": false
       }
     },
@@ -175,15 +192,6 @@
       "relation": "has_field",
       "properties": {
         "name": "phone",
-        "required": false
-      }
-    },
-    {
-      "source_id": "node_person",
-      "target_id": "val_string",
-      "relation": "has_field",
-      "properties": {
-        "name": "email",
         "required": false
       }
     },

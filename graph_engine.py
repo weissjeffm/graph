@@ -362,6 +362,7 @@ class GraphEngine:
             if ft == "String":
                 if "first" in fn_l: return "Alex"
                 if "last" in fn_l: return "Smith"
+                if "place" in fn_l or "city" in fn_l: return "New York, NY"
                 if "email" in fn_l: return "alex@example.com"
                 if "phone" in fn_l or "line_number" in fn_l: return "+1-555-0100"
                 if "code" in fn_l: return "123"
@@ -384,6 +385,8 @@ class GraphEngine:
             elif ft == "Boolean":
                 return True
             elif ft == "DateTime":
+                if "birth" in fn_l: return "1990-01-01"
+                if "death" in fn_l: return ""
                 return "2026-09-13T12:00:00Z"
             elif ft == "GeoPoint":
                 return {"lat": 40.7128, "lng": -74.0060}
