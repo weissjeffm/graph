@@ -89,6 +89,7 @@ class NodeItem(QGraphicsItem):
         self.total_cluster_count = 1
         
         self.velocity = QPointF(0, 0)
+        self.is_pinned: bool = False
         self.edges: List["EdgeItem"] = []
         
         self.setFlag(QGraphicsItem.ItemIsMovable, True)
@@ -106,6 +107,8 @@ class NodeItem(QGraphicsItem):
             if "timestamp" in self.properties:
                 tt += f"\nTime: {self.properties['timestamp']}"
             tt += "\n(Hold Shift & Drag to connect | Double-click to toggle)"
+        if getattr(self, "is_pinned", False):
+            tt += "\n📌 Position Pinned (Drag to reposition | Re-Layout to unpin)"
         self.setToolTip(tt)
 
     def boundingRect(self) -> QRectF:
@@ -237,8 +240,11 @@ class NodeItem(QGraphicsItem):
 class EdgeItem(QGraphicsLineItem):
     """Directed or Bidirectional Arrow Edge between two NodeItems with Selection & Status Styling."""
     
-    def __init__(self, source_node: NodeItem, target_node: NodeItem, relation: str, properties: dict, is_registered: bool = True, is_symmetric: bool = False, parent=None):
+    PARALLEL_EDGE_SPACING = 36.0
+
+    def __init__(self, source_node: NodeItem, target_node: NodeItem, relation: str, properties: dict, is_registered: bool = True, is_symmetric: bool = False, edge_id: Optional[int] = None, parent=None):
         super().__init__(parent)
+        self.edge_id = edge_id
         self.source_node = source_node
         self.target_node = target_node
         self.relation = relation
@@ -268,7 +274,11 @@ class EdgeItem(QGraphicsLineItem):
             symbol = f"◄──[:{self.relation}]──►" if self.is_symmetric else f"──[:{self.relation}]──►"
             status_suffix = "" if self.is_registered else " [⚠️ Ad-hoc Unregistered]"
             self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}{status_suffix}")
-        self.adjust()
+        
+        canon = tuple(sorted([self.source_node.node_id, self.target_node.node_id]))
+        for e in list(self.source_node.edges):
+            if e.source_node and e.target_node and tuple(sorted([e.source_node.node_id, e.target_node.node_id])) == canon:
+                e.adjust()
 
     def detach(self):
         """Safely detaches this edge from connected nodes' edge lists."""
@@ -340,6 +350,7 @@ class EdgeItem(QGraphicsLineItem):
     def adjust(self):
         if not self.source_node or not self.target_node:
             return
+        self.prepareGeometryChange()
         line = QLineF(self.source_node.pos(), self.target_node.pos())
         length = line.length()
         if length == 0.0:
@@ -348,8 +359,14 @@ class EdgeItem(QGraphicsLineItem):
         src_offset = (line.unitVector().dx() * self.source_node.radius, line.unitVector().dy() * self.source_node.radius)
         tgt_offset = (line.unitVector().dx() * self.target_node.radius, line.unitVector().dy() * self.target_node.radius)
         
-        p1 = QPointF(self.source_node.pos().x() + src_offset[0], self.source_node.pos().y() + src_offset[1])
-        p2 = QPointF(self.target_node.pos().x() - tgt_offset[0], self.target_node.pos().y() - tgt_offset[1])
+        r_sum = self.source_node.radius + self.target_node.radius
+        if length > r_sum + 6.0:
+            p1 = QPointF(self.source_node.pos().x() + src_offset[0], self.source_node.pos().y() + src_offset[1])
+            p2 = QPointF(self.target_node.pos().x() - tgt_offset[0], self.target_node.pos().y() - tgt_offset[1])
+        else:
+            p1 = self.source_node.pos()
+            p2 = self.target_node.pos()
+
         self.setLine(QLineF(p1, p2))
         self.p1 = p1
         self.p2 = p2
@@ -365,6 +382,7 @@ class EdgeItem(QGraphicsLineItem):
         shared.sort(key=lambda e: (
             e.relation,
             e.properties.get("name", "") if isinstance(e.properties, dict) else "",
+            getattr(e, 'edge_id', 0) or 0,
             e.source_node.node_id,
             id(e)
         ))
@@ -376,7 +394,7 @@ class EdgeItem(QGraphicsLineItem):
             except ValueError:
                 k = 0
             idx = k - (num_shared - 1) / 2.0
-            curve_offset = idx * 24.0
+            curve_offset = idx * self.PARALLEL_EDGE_SPACING
         else:
             curve_offset = 0.0
 
@@ -407,9 +425,10 @@ class EdgeItem(QGraphicsLineItem):
         else:
             path.quadTo(ctrl, p2)
         self.path = path
+        self.update()
 
     def boundingRect(self) -> QRectF:
-        extra = 45.0
+        extra = 55.0
         if hasattr(self, 'path') and not self.path.isEmpty():
             return self.path.boundingRect().adjusted(-extra, -extra, extra, extra)
         return QRectF(self.line().p1(), self.line().p2()).normalized().adjusted(-extra, -extra, extra, extra)
@@ -684,6 +703,9 @@ class GraphView(QGraphicsView):
                 self.dragged_node = item
                 self.drag_start_pos = event.pos()
                 self.is_node_dragging = False
+                if self.physics_timer.isActive():
+                    self.physics_timer.stop()
+                    self.physics_steps = 0
 
             if isinstance(item, NodeItem):
                 self.node_selected.emit(item)
@@ -707,8 +729,8 @@ class GraphView(QGraphicsView):
         if self.dragged_node and not self.is_node_dragging:
             if (event.pos() - self.drag_start_pos).manhattanLength() > 4:
                 self.is_node_dragging = True
-                if not self.physics_timer.isActive():
-                    self.physics_timer.start(16)
+                self.dragged_node.is_pinned = True
+                self.dragged_node._update_tooltip()
 
         super().mouseMoveEvent(event)
 
@@ -728,9 +750,6 @@ class GraphView(QGraphicsView):
         was_dragging = self.is_node_dragging
         self.is_node_dragging = False
         self.dragged_node = None
-
-        if was_dragging:
-            self.start_physics(steps=45)
 
         self.setDragMode(QGraphicsView.RubberBandDrag)
         super().mouseReleaseEvent(event)
@@ -773,6 +792,13 @@ class GraphView(QGraphicsView):
             act_edit = menu.addAction(f"✏️ Inspect & Edit '{item.name}'")
             act_edit.triggered.connect(lambda: self.node_selected.emit(item))
             
+            if getattr(item, "is_pinned", False):
+                act_pin = menu.addAction(f"📌 Unpin '{item.name}'")
+                act_pin.triggered.connect(lambda checked=False, n=item: self._set_node_pinned(n, False))
+            else:
+                act_pin = menu.addAction(f"📌 Pin '{item.name}'")
+                act_pin.triggered.connect(lambda checked=False, n=item: self._set_node_pinned(n, True))
+
             act_del = menu.addAction(f"🗑️ Delete Node '{item.name}'")
             act_del.triggered.connect(self.delete_selected_requested.emit)
             
@@ -817,6 +843,11 @@ class GraphView(QGraphicsView):
         if self.physics_steps > 0 and not self.physics_timer.isActive():
             self.physics_timer.start(16)
 
+    def _set_node_pinned(self, node: NodeItem, pinned: bool):
+        node.is_pinned = pinned
+        node._update_tooltip()
+        node.update()
+
     def _step_physics(self):
         nodes = [i for i in self.scene().items() if isinstance(i, NodeItem)]
         if not nodes:
@@ -824,31 +855,22 @@ class GraphView(QGraphicsView):
             self.viewport().update()
             return
 
-        if self.is_node_dragging:
-            # Continuous interactive drag mode: lively springs and responsive collision avoidance
-            temp = 16.0
-            damping = 0.86
-            repulsion = 26000.0
-            spring_k = 0.010
-            spring_len = 150.0
-            center_gravity = 0.0015
-        else:
-            if self.physics_steps <= 0:
-                self.physics_timer.stop()
-                self.viewport().update()
-                return
+        if self.physics_steps <= 0:
+            self.physics_timer.stop()
+            self.viewport().update()
+            return
 
-            self.physics_steps -= 1
-            total_steps = max(1, getattr(self, "initial_physics_steps", 140))
-            progress = 1.0 - (self.physics_steps / total_steps)
-            # Simulated annealing: temperature caps max displacement per step
-            temp = max(0.8, 26.0 * (1.0 - progress))
-            damping = 0.82 + 0.10 * progress
+        self.physics_steps -= 1
+        total_steps = max(1, getattr(self, "initial_physics_steps", 140))
+        progress = 1.0 - (self.physics_steps / total_steps)
+        # Simulated annealing: temperature caps max displacement per step
+        temp = max(0.8, 26.0 * (1.0 - progress))
+        damping = 0.82 + 0.10 * progress
 
-            repulsion = 24000.0
-            spring_k = 0.008
-            spring_len = 160.0
-            center_gravity = 0.0025
+        repulsion = 26000.0
+        spring_k = 0.008
+        spring_len = 190.0
+        center_gravity = 0.0004
 
         # 1. Repulsion & Hard Collision Avoidance
         for i, n1 in enumerate(nodes):
@@ -865,41 +887,48 @@ class GraphView(QGraphicsView):
                 min_dist = n1.radius + n2.radius + 35.0
                 if dist < min_dist:
                     overlap = min_dist - dist
-                    push_factor = 2.4 if (n1 == self.dragged_node or n2 == self.dragged_node) else 1.5
-                    push = (overlap / dist) * push_factor
-                    if n1 != self.dragged_node:
+                    push = (overlap / dist) * 1.8
+                    if not getattr(n1, "is_pinned", False) and n1 != self.dragged_node:
                         n1.velocity += QPointF(dx * push, dy * push)
-                    if n2 != self.dragged_node:
+                    if not getattr(n2, "is_pinned", False) and n2 != self.dragged_node:
                         n2.velocity -= QPointF(dx * push, dy * push)
 
                 if dist < 800:
                     force = repulsion / (dist * dist)
                     fx = (dx / dist) * force
                     fy = (dy / dist) * force
-                    if n1 != self.dragged_node:
+                    if not getattr(n1, "is_pinned", False) and n1 != self.dragged_node:
                         n1.velocity += QPointF(fx, fy)
-                    if n2 != self.dragged_node:
+                    if not getattr(n2, "is_pinned", False) and n2 != self.dragged_node:
                         n2.velocity -= QPointF(fx, fy)
 
-        # 2. Springs
+        # 2. Springs (calculated once per unique node pair so multi-edges don't multiply spring stiffness)
+        seen_pairs = set()
         edges = [i for i in self.scene().items() if isinstance(i, EdgeItem)]
         for e in edges:
             n1 = e.source_node
             n2 = e.target_node
+            if not n1 or not n2 or n1 == n2:
+                continue
+            pair_key = (min(id(n1), id(n2)), max(id(n1), id(n2)))
+            if pair_key in seen_pairs:
+                continue
+            seen_pairs.add(pair_key)
+
             dx = n2.x() - n1.x()
             dy = n2.y() - n1.y()
             dist = math.sqrt(dx * dx + dy * dy) or 1.0
             force = (dist - spring_len) * spring_k
             fx = (dx / dist) * force
             fy = (dy / dist) * force
-            if n1 != self.dragged_node:
+            if not getattr(n1, "is_pinned", False) and n1 != self.dragged_node:
                 n1.velocity += QPointF(fx, fy)
-            if n2 != self.dragged_node:
+            if not getattr(n2, "is_pinned", False) and n2 != self.dragged_node:
                 n2.velocity -= QPointF(fx, fy)
 
         # 3. Center Gravity & Movement
         for n in nodes:
-            if n == self.dragged_node:
+            if getattr(n, "is_pinned", False) or n == self.dragged_node:
                 n.velocity = QPointF(0, 0)
                 continue
 
@@ -1274,8 +1303,8 @@ class GraphExplorerApp(QMainWindow):
         
         relayout_btn = QPushButton("Re-Layout")
         relayout_btn.setObjectName("secondaryBtn")
-        relayout_btn.setToolTip("Re-run force-directed physics layout")
-        relayout_btn.clicked.connect(lambda: self.view.start_physics(140))
+        relayout_btn.setToolTip("Unpin nodes and re-run force-directed physics layout")
+        relayout_btn.clicked.connect(self._on_relayout_clicked)
         row1.addWidget(relayout_btn)
         
         toolbar_container.addLayout(row1)
@@ -1395,6 +1424,13 @@ class GraphExplorerApp(QMainWindow):
         self.lbl_canvas_status.setMinimumWidth(50)
         self.lbl_canvas_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         status_bar.addWidget(self.lbl_canvas_status, 1)
+
+    def _on_relayout_clicked(self):
+        for item in self.scene.items():
+            if isinstance(item, NodeItem):
+                item.is_pinned = False
+                item._update_tooltip()
+        self.view.start_physics(140)
 
     def _on_toggle_show_ids(self, checked: bool):
         NodeItem.show_node_ids = checked
@@ -1879,12 +1915,12 @@ class GraphExplorerApp(QMainWindow):
         if mode == "subgraph" and edge_ids is not None:
             if edge_ids:
                 placeholders = ",".join(["?"] * len(edge_ids))
-                sql_edges = f"SELECT source_id, target_id, relation, properties FROM edges WHERE id IN ({placeholders});"
+                sql_edges = f"SELECT id, source_id, target_id, relation, properties FROM edges WHERE id IN ({placeholders});"
                 edge_rows = self.engine.conn.execute(sql_edges, list(edge_ids)).fetchall()
             else:
                 edge_rows = []
         else:
-            edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
+            edge_rows = self.engine.conn.execute("SELECT id, source_id, target_id, relation, properties FROM edges;").fetchall()
 
         # Cache complete graph in memory
         self.all_node_rows = {r["id"]: dict(r) for r in node_rows}
@@ -1903,7 +1939,7 @@ class GraphExplorerApp(QMainWindow):
                 degree[t] += 1
 
         # 4. Smart Auto-Collapse (Option 2b: by node type and high-density hubs)
-        auto_col = getattr(self, "chk_auto_collapse", None) is not None and self.chk_auto_collapse.isChecked()
+        auto_col = getattr(self, "chk_auto_collapse", None) is not None and self.chk_auto_collapse.isChecked() and mode != "schema"
         thresh = self.spin_collapse_thresh.value() if hasattr(self, "spin_collapse_thresh") else 10
         hidden_node_ids = set()
 
@@ -2008,11 +2044,15 @@ class GraphExplorerApp(QMainWindow):
                     relation=rel,
                     properties=json.loads(r["properties"] or "{}"),
                     is_registered=is_reg,
-                    is_symmetric=is_sym
+                    is_symmetric=is_sym,
+                    edge_id=r.get("id")
                 )
                 self.scene.addItem(edge_item)
 
-        # Update status banner
+        # Re-adjust all edges so parallel curves calculate final offsets with complete graph in memory
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.adjust()
         if hasattr(self, "lbl_canvas_status"):
             if mode == "subgraph":
                 self.lbl_canvas_status.setText(f"🌐 Subgraph: {len(self.node_items_map)} nodes")
@@ -2168,9 +2208,10 @@ class GraphExplorerApp(QMainWindow):
             if sid in self.node_items_map and tid in self.node_items_map:
                 src_item = self.node_items_map[sid]
                 tgt_item = self.node_items_map[tid]
+                edge_id = r.get("id")
                 already_exists = any(
-                    (e.source_node == src_item and e.target_node == tgt_item and e.relation == r["relation"]) or
-                    (e.is_symmetric and e.source_node == tgt_item and e.target_node == src_item and e.relation == r["relation"])
+                    (getattr(e, 'edge_id', None) == edge_id) if edge_id is not None else
+                    (e.source_node == src_item and e.target_node == tgt_item and e.relation == r["relation"] and e.properties == json.loads(r["properties"] or "{}"))
                     for e in src_item.edges
                 )
                 if not already_exists:
@@ -2183,9 +2224,15 @@ class GraphExplorerApp(QMainWindow):
                         relation=rel,
                         properties=json.loads(r["properties"] or "{}"),
                         is_registered=is_reg,
-                        is_symmetric=is_sym
+                        is_symmetric=is_sym,
+                        edge_id=edge_id
                     )
                     self.scene.addItem(edge_item)
+
+        # Re-adjust all edges so parallel curves calculate final offsets
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.adjust()
 
         remaining = all_collapsed - to_expand
         if remaining:

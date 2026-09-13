@@ -710,24 +710,54 @@ class TestGraphEngine(unittest.TestCase):
         e3.adjust()
 
         # Check distinct offsets
+        step = getattr(EdgeItem, "PARALLEL_EDGE_SPACING", 36.0)
         offsets = {e1.curve_offset, e2.curve_offset, e3.curve_offset}
         self.assertEqual(len(offsets), 3, "Parallel edges between Person and String must receive distinct curve offsets")
         self.assertIn(0.0, offsets)
-        self.assertIn(-24.0, offsets)
-        self.assertIn(24.0, offsets)
+        self.assertIn(-step, offsets)
+        self.assertIn(step, offsets)
 
         # Verify paths are non-empty
         self.assertFalse(e1.path.isEmpty())
         self.assertFalse(e2.path.isEmpty())
         self.assertFalse(e3.path.isEmpty())
 
-        # Detach one edge and verify remaining two readjust to -12.0 and +12.0
+        # Detach one edge and verify remaining two readjust to -step/2 and +step/2
         e3.detach()
         self.assertEqual(len(n1.edges), 2)
         e1.adjust()
         e2.adjust()
         rem_offsets = {e1.curve_offset, e2.curve_offset}
-        self.assertEqual(rem_offsets, {-12.0, 12.0})
+        self.assertEqual(rem_offsets, {-step / 2.0, step / 2.0})
+
+    def test_21_node_pinning_and_physics(self):
+        """Verifies that pinned nodes stay fixed during force-directed physics iterations."""
+        from explorer_gui import NodeItem, EdgeItem, GraphView
+        from PySide6.QtWidgets import QApplication, QGraphicsScene
+        from PySide6.QtCore import QPointF
+
+        app = QApplication.instance() or QApplication([])
+        scene = QGraphicsScene()
+        view = GraphView(scene)
+
+        n1 = NodeItem("n1", "Person", "Alice", {})
+        n2 = NodeItem("n2", "Person", "Bob", {})
+        n1.setPos(100, 100)
+        n2.setPos(120, 100)
+        scene.addItem(n1)
+        scene.addItem(n2)
+
+        # Pin n1 at its custom position
+        n1.is_pinned = True
+        init_pos = QPointF(n1.pos())
+
+        # Simulate physics step
+        view.initial_physics_steps = 10
+        view.physics_steps = 10
+        view._step_physics()
+
+        # n1 must not have moved from its pinned position
+        self.assertEqual(n1.pos(), init_pos)
 
 
 if __name__ == "__main__":
