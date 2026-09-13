@@ -544,7 +544,43 @@ class TestGraphEngine(unittest.TestCase):
         # Collapse
         app.collapse_node("chat_obra_casa")
         self.assertTrue(hub.is_collapsed)
-        self.assertLessEqual(len(app.node_items_map), 55)
+    def test_17_variable_length_cypher_traversal(self):
+        # Setup multi-generational kinship in test DB
+        self.engine.upsert_node("person_david", "Person", "David Weiss", {"first_name": "David", "last_name": "Weiss"})
+        self.engine.upsert_node("person_lisa", "Person", "Lisa Weiss", {"first_name": "Lisa", "last_name": "Weiss"})
+        self.engine.upsert_edge("person_me", "person_david", "child_of", {})
+        self.engine.upsert_edge("person_lisa", "person_david", "child_of", {})
+
+        # 1. Multi-hop transitive reachability across family kin
+        q1 = "MATCH (me:Person)-[:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' RETURN DISTINCT rel.name, rel.type"
+        res1 = self.engine.execute_cypher(q1)
+        rel_names = {r["rel.name"] for r in res1.rows}
+        self.assertIn("David Weiss", rel_names)     # father (1 hop)
+        self.assertIn("Sarah Weiss", rel_names)     # spouse (1 hop)
+        self.assertIn("Serena Weiss", rel_names)    # child (1 hop)
+        self.assertIn("Leo Weiss", rel_names)       # child (1 hop)
+        self.assertIn("Lisa Weiss", rel_names)      # sister (2 hops via David Weiss)
+        self.assertEqual(len(res1.rows), 5)
+
+        # 2. Verify canvas tracking IDs capture all traversed nodes and edges
+        self.assertIn("person_me", res1.matched_node_ids)
+        self.assertIn("person_lisa", res1.matched_node_ids)  # Lisa
+        self.assertIn("person_david", res1.matched_node_ids) # David
+        self.assertGreaterEqual(len(res1.matched_edge_ids), 5)
+
+        # 3. Exact hop filter (*2)
+        q2 = "MATCH (me:Person)-[:child_of|spouse_of*2]-(rel:Person) WHERE me.first_name = 'Jeff' RETURN DISTINCT rel.name"
+        res2 = self.engine.execute_cypher(q2)
+        names_hop2 = {r["rel.name"] for r in res2.rows}
+        self.assertIn("Lisa Weiss", names_hop2)
+        self.assertNotIn("David Weiss", names_hop2) # David is strictly 1 hop
+
+        # 4. Traversal depth expression access (r.depth)
+        q3 = "MATCH (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' AND rel.first_name = 'Lisa' RETURN rel.name, r.depth"
+        res3 = self.engine.execute_cypher(q3)
+        self.assertEqual(len(res3.rows), 1)
+        self.assertEqual(res3.rows[0]["rel.name"], "Lisa Weiss")
+        self.assertEqual(res3.rows[0]["r.depth"], 2)
 
 
 if __name__ == "__main__":

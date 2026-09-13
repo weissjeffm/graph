@@ -18,14 +18,19 @@ class NodePattern:
         return f"NodePattern({self.var}:{self.label} {self.props})"
 
 class EdgePattern:
-    def __init__(self, var: Optional[str], relation: Optional[str], direction: str, props: Dict[str, Any]):
+    def __init__(self, var: Optional[str], relation: Optional[str], direction: str, props: Dict[str, Any],
+                 is_var_length: bool = False, min_hops: int = 1, max_hops: Optional[int] = 1):
         self.var = var
         self.relation = relation
         self.direction = direction  # '->', '<-', or '-'
         self.props = props
+        self.is_var_length = is_var_length
+        self.min_hops = min_hops
+        self.max_hops = max_hops
 
     def __repr__(self):
-        return f"EdgePattern({self.direction[0]}[{self.var}:{self.relation} {self.props}]{self.direction[1:]})"
+        hop_str = f"*{self.min_hops}..{self.max_hops}" if self.is_var_length else ""
+        return f"EdgePattern({self.direction[0]}[{self.var}:{self.relation}{hop_str} {self.props}]{self.direction[1:]})"
 
 def parse_props_dict(props_str: str) -> Dict[str, Any]:
     if not props_str:
@@ -97,6 +102,29 @@ def parse_edge_pattern(chunk: str) -> EdgePattern:
         props = parse_props_dict(props_match.group(0))
         inner = inner[:props_match.start()].strip()
     
+    # Parse variable-length quantifier e.g. *1..4, *..5, *2, *
+    is_var_length = False
+    min_hops = 1
+    max_hops = 1
+    star_match = re.search(r"\*([0-9]*)(?:\.\.([0-9]*))?", inner)
+    if star_match:
+        is_var_length = True
+        g1 = star_match.group(1)
+        g2 = star_match.group(2)
+        has_range = ".." in star_match.group(0)
+        if has_range:
+            min_hops = int(g1) if g1 else 1
+            max_hops = int(g2) if g2 else 10
+        else:
+            if g1:
+                min_hops = int(g1)
+                max_hops = int(g1)
+            else:
+                min_hops = 1
+                max_hops = 10
+        inner = inner[:star_match.start()] + inner[star_match.end():]
+        inner = inner.strip()
+
     var = None
     rel = None
     if ":" in inner:
@@ -105,7 +133,7 @@ def parse_edge_pattern(chunk: str) -> EdgePattern:
         rel = parts[1].strip() or None
     else:
         var = inner.strip() or None
-    return EdgePattern(var, rel, direction, props)
+    return EdgePattern(var, rel, direction, props, is_var_length=is_var_length, min_hops=min_hops, max_hops=max_hops)
 
 def parse_path_pattern(path_str: str) -> List[Any]:
     elements = []
@@ -268,6 +296,7 @@ class CypherCompiler:
         from_clause = ""
         join_clauses = []
         joined_nodes = set()
+        ctes = []
         
         # Start with the first node in the first path
         first_node = query.paths[0][0]
@@ -304,46 +333,159 @@ class CypherCompiler:
                     elif edge_dir == "<-":
                         edge_dir = "->"
 
-                # Edge join conditions
-                edge_conds = []
-                if edge_dir == "->":
-                    edge_conds.append(f"e_{edge.var}.source_id = n_{curr_node.var}.id")
-                    edge_conds.append(f"e_{edge.var}.target_id = n_{next_node.var}.id")
-                elif edge_dir == "<-":
-                    edge_conds.append(f"e_{edge.var}.target_id = n_{curr_node.var}.id")
-                    edge_conds.append(f"e_{edge.var}.source_id = n_{next_node.var}.id")
-                else: # undirected '-'
-                    if next_node.var in joined_nodes:
-                        edge_conds.append(
-                            f"((e_{edge.var}.source_id = n_{curr_node.var}.id AND e_{edge.var}.target_id = n_{next_node.var}.id) "
-                            f"OR (e_{edge.var}.source_id = n_{next_node.var}.id AND e_{edge.var}.target_id = n_{curr_node.var}.id))"
-                        )
+                if edge.is_var_length:
+                    cte_name = f"_varpath_{edge.var}"
+                    max_h = edge.max_hops if edge.max_hops is not None else 10
+
+                    if edge_rel:
+                        if "|" in edge_rel:
+                            rels = [r.strip() for r in edge_rel.split("|") if r.strip()]
+                            resolved_rels = [self.inverses_map.get(r, r) for r in rels]
+                            in_list = ", ".join(f"'{r}'" for r in resolved_rels)
+                            rel_filter = f"e.relation IN ({in_list})"
+                        else:
+                            rel_filter = f"e.relation = '{edge_rel}'"
                     else:
-                        edge_conds.append(
-                            f"((e_{edge.var}.source_id = n_{curr_node.var}.id) OR (e_{edge.var}.target_id = n_{curr_node.var}.id))"
+                        rel_filter = "1=1"
+
+                    extra_conds = []
+                    for prop_k, prop_v in edge.props.items():
+                        val_str = self._format_literal(prop_v)
+                        if prop_k == "relation":
+                            extra_conds.append(f"e.relation = {val_str}")
+                        else:
+                            extra_conds.append(f"json_extract(e.properties, '$.{prop_k}') = {val_str}")
+                    if extra_conds:
+                        rel_filter += " AND " + " AND ".join(extra_conds)
+
+                    base_queries = []
+                    if edge.min_hops == 0:
+                        base_queries.append(
+                            "SELECT n.id AS start_id, n.id AS end_id, 0 AS depth, "
+                            "',' || n.id || ',' AS path_nodes, '' AS path_edges "
+                            "FROM nodes n"
                         )
-                
-                if edge_rel:
-                    if "|" in edge_rel:
-                        rels = [r.strip() for r in edge_rel.split("|") if r.strip()]
-                        resolved_rels = [self.inverses_map.get(r, r) for r in rels]
-                        in_list = ", ".join(f"'{r}'" for r in resolved_rels)
-                        edge_conds.append(f"e_{edge.var}.relation IN ({in_list})")
-                    else:
-                        edge_conds.append(f"e_{edge.var}.relation = '{edge_rel}'")
-                
-                # Join edge table
-                join_clauses.append(f"JOIN edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")
-                
-                # Join next node table if not yet joined
-                if next_node.var not in joined_nodes:
+
                     if edge_dir == "->":
-                        join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.target_id")
+                        base_queries.append(
+                            f"SELECT e.source_id AS start_id, e.target_id AS end_id, 1 AS depth, "
+                            f"',' || e.source_id || ',' || e.target_id || ',' AS path_nodes, "
+                            f"',' || e.id || ',' AS path_edges "
+                            f"FROM edges e WHERE {rel_filter}"
+                        )
+                        rec_step = (
+                            f"SELECT vp.start_id, e.target_id AS end_id, vp.depth + 1, "
+                            f"vp.path_nodes || e.target_id || ',', "
+                            f"vp.path_edges || e.id || ',' "
+                            f"FROM {cte_name} vp "
+                            f"JOIN edges e ON e.source_id = vp.end_id "
+                            f"WHERE {rel_filter} "
+                            f"AND vp.depth < {max_h} "
+                            f"AND instr(vp.path_nodes, ',' || e.target_id || ',') = 0"
+                        )
                     elif edge_dir == "<-":
-                        join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.source_id")
+                        base_queries.append(
+                            f"SELECT e.target_id AS start_id, e.source_id AS end_id, 1 AS depth, "
+                            f"',' || e.target_id || ',' || e.source_id || ',' AS path_nodes, "
+                            f"',' || e.id || ',' AS path_edges "
+                            f"FROM edges e WHERE {rel_filter}"
+                        )
+                        rec_step = (
+                            f"SELECT vp.start_id, e.source_id AS end_id, vp.depth + 1, "
+                            f"vp.path_nodes || e.source_id || ',', "
+                            f"vp.path_edges || e.id || ',' "
+                            f"FROM {cte_name} vp "
+                            f"JOIN edges e ON e.target_id = vp.end_id "
+                            f"WHERE {rel_filter} "
+                            f"AND vp.depth < {max_h} "
+                            f"AND instr(vp.path_nodes, ',' || e.source_id || ',') = 0"
+                        )
                     else: # undirected '-'
-                        join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = (CASE WHEN e_{edge.var}.source_id = n_{curr_node.var}.id THEN e_{edge.var}.target_id ELSE e_{edge.var}.source_id END)")
-                    joined_nodes.add(next_node.var)
+                        base_queries.append(
+                            f"SELECT e.source_id AS start_id, e.target_id AS end_id, 1 AS depth, "
+                            f"',' || e.source_id || ',' || e.target_id || ',' AS path_nodes, "
+                            f"',' || e.id || ',' AS path_edges "
+                            f"FROM edges e WHERE {rel_filter}"
+                        )
+                        base_queries.append(
+                            f"SELECT e.target_id AS start_id, e.source_id AS end_id, 1 AS depth, "
+                            f"',' || e.target_id || ',' || e.source_id || ',' AS path_nodes, "
+                            f"',' || e.id || ',' AS path_edges "
+                            f"FROM edges e WHERE {rel_filter}"
+                        )
+                        rec_step = (
+                            f"SELECT vp.start_id, "
+                            f"CASE WHEN e.source_id = vp.end_id THEN e.target_id ELSE e.source_id END AS end_id, "
+                            f"vp.depth + 1, "
+                            f"vp.path_nodes || (CASE WHEN e.source_id = vp.end_id THEN e.target_id ELSE e.source_id END) || ',', "
+                            f"vp.path_edges || e.id || ',' "
+                            f"FROM {cte_name} vp "
+                            f"JOIN edges e ON (e.source_id = vp.end_id OR e.target_id = vp.end_id) "
+                            f"WHERE {rel_filter} "
+                            f"AND vp.depth < {max_h} "
+                            f"AND instr(vp.path_nodes, ',' || (CASE WHEN e.source_id = vp.end_id THEN e.target_id ELSE e.source_id END) || ',') = 0"
+                        )
+
+                    cte_sql = f"{cte_name}(start_id, end_id, depth, path_nodes, path_edges) AS (\n"
+                    cte_sql += "\nUNION ALL\n".join(base_queries)
+                    cte_sql += f"\nUNION ALL\n{rec_step}\n)"
+                    ctes.append(cte_sql)
+
+                    if next_node.var in joined_nodes:
+                        join_clauses.append(
+                            f"JOIN {cte_name} AS vp_{edge.var} ON vp_{edge.var}.start_id = n_{curr_node.var}.id "
+                            f"AND vp_{edge.var}.end_id = n_{next_node.var}.id AND vp_{edge.var}.depth >= {edge.min_hops}"
+                        )
+                    else:
+                        join_clauses.append(
+                            f"JOIN {cte_name} AS vp_{edge.var} ON vp_{edge.var}.start_id = n_{curr_node.var}.id "
+                            f"AND vp_{edge.var}.depth >= {edge.min_hops}"
+                        )
+                        join_clauses.append(
+                            f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = vp_{edge.var}.end_id"
+                        )
+                        joined_nodes.add(next_node.var)
+                else:
+                    # Edge join conditions
+                    edge_conds = []
+                    if edge_dir == "->":
+                        edge_conds.append(f"e_{edge.var}.source_id = n_{curr_node.var}.id")
+                        edge_conds.append(f"e_{edge.var}.target_id = n_{next_node.var}.id")
+                    elif edge_dir == "<-":
+                        edge_conds.append(f"e_{edge.var}.target_id = n_{curr_node.var}.id")
+                        edge_conds.append(f"e_{edge.var}.source_id = n_{next_node.var}.id")
+                    else: # undirected '-'
+                        if next_node.var in joined_nodes:
+                            edge_conds.append(
+                                f"((e_{edge.var}.source_id = n_{curr_node.var}.id AND e_{edge.var}.target_id = n_{next_node.var}.id) "
+                                f"OR (e_{edge.var}.source_id = n_{next_node.var}.id AND e_{edge.var}.target_id = n_{curr_node.var}.id))"
+                            )
+                        else:
+                            edge_conds.append(
+                                f"((e_{edge.var}.source_id = n_{curr_node.var}.id) OR (e_{edge.var}.target_id = n_{curr_node.var}.id))"
+                            )
+                    
+                    if edge_rel:
+                        if "|" in edge_rel:
+                            rels = [r.strip() for r in edge_rel.split("|") if r.strip()]
+                            resolved_rels = [self.inverses_map.get(r, r) for r in rels]
+                            in_list = ", ".join(f"'{r}'" for r in resolved_rels)
+                            edge_conds.append(f"e_{edge.var}.relation IN ({in_list})")
+                        else:
+                            edge_conds.append(f"e_{edge.var}.relation = '{edge_rel}'")
+                    
+                    # Join edge table
+                    join_clauses.append(f"JOIN edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")
+                    
+                    # Join next node table if not yet joined
+                    if next_node.var not in joined_nodes:
+                        if edge_dir == "->":
+                            join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.target_id")
+                        elif edge_dir == "<-":
+                            join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.source_id")
+                        else: # undirected '-'
+                            join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = (CASE WHEN e_{edge.var}.source_id = n_{curr_node.var}.id THEN e_{edge.var}.target_id ELSE e_{edge.var}.source_id END)")
+                        joined_nodes.add(next_node.var)
 
         # UNWIND processing (e.g. UNWIND c.messages AS msg)
         unwind_map: Dict[str, str] = {}
@@ -367,8 +509,9 @@ class CypherCompiler:
         
         # Inline edge properties
         for var, edge in edge_map.items():
-            for prop_k, prop_v in edge.props.items():
-                where_conds.append(f"{self._format_edge_prop(var, prop_k)} = {self._format_literal(prop_v)}")
+            if not edge.is_var_length:
+                for prop_k, prop_v in edge.props.items():
+                    where_conds.append(f"{self._format_edge_prop(var, prop_k, edge)} = {self._format_literal(prop_v)}")
                 
         # Explicit WHERE clause
         if query.where_clause:
@@ -400,12 +543,19 @@ class CypherCompiler:
             # Check if expr is a whole edge entity
             elif expr in edge_map:
                 var = expr
-                select_exprs.append(f"e_{var}.id AS \"{alias}.__id\"")
-                select_exprs.append(f"e_{var}.source_id AS \"{alias}.__source_id\"")
-                select_exprs.append(f"e_{var}.target_id AS \"{alias}.__target_id\"")
-                select_exprs.append(f"e_{var}.relation AS \"{alias}.__relation\"")
-                select_exprs.append(f"e_{var}.properties AS \"{alias}.__properties\"")
-                return_meta.append({"type": "edge_entity", "var": var, "alias": alias})
+                edge = edge_map[var]
+                if edge.is_var_length:
+                    select_exprs.append(f"vp_{var}.depth AS \"{alias}.__depth\"")
+                    select_exprs.append(f"vp_{var}.path_nodes AS \"{alias}.__path_nodes\"")
+                    select_exprs.append(f"vp_{var}.path_edges AS \"{alias}.__path_edges\"")
+                    return_meta.append({"type": "var_edge_entity", "var": var, "alias": alias})
+                else:
+                    select_exprs.append(f"e_{var}.id AS \"{alias}.__id\"")
+                    select_exprs.append(f"e_{var}.source_id AS \"{alias}.__source_id\"")
+                    select_exprs.append(f"e_{var}.target_id AS \"{alias}.__target_id\"")
+                    select_exprs.append(f"e_{var}.relation AS \"{alias}.__relation\"")
+                    select_exprs.append(f"e_{var}.properties AS \"{alias}.__properties\"")
+                    return_meta.append({"type": "edge_entity", "var": var, "alias": alias})
             # Check if expr is an unwound item
             elif expr in unwind_map:
                 select_exprs.append(f"{unwind_map[expr]}.value AS \"{alias}\"")
@@ -419,8 +569,12 @@ class CypherCompiler:
         # Also add hidden helper columns for tracking all matched nodes & edges on canvas
         for var in node_map:
             select_exprs.append(f"n_{var}.id AS \"__nid_{var}\"")
-        for var in edge_map:
-            select_exprs.append(f"e_{var}.id AS \"__eid_{var}\"")
+        for var, edge in edge_map.items():
+            if edge.is_var_length:
+                select_exprs.append(f"vp_{var}.path_nodes AS \"__path_nodes_{var}\"")
+                select_exprs.append(f"vp_{var}.path_edges AS \"__path_edges_{var}\"")
+            else:
+                select_exprs.append(f"e_{var}.id AS \"__eid_{var}\"")
 
         distinct_kw = "DISTINCT " if query.distinct else ""
         select_clause = f"SELECT {distinct_kw}" + ", ".join(select_exprs)
@@ -440,7 +594,11 @@ class CypherCompiler:
             limit_clause = f"LIMIT -1 OFFSET {query.skip}"
 
         # Combine SQL parts
-        sql_parts = [select_clause, from_clause]
+        sql_parts = []
+        if ctes:
+            sql_parts.append("WITH RECURSIVE " + ",\n".join(ctes))
+        sql_parts.append(select_clause)
+        sql_parts.append(from_clause)
         if join_clauses:
             sql_parts.extend(join_clauses)
         if where_clause:
@@ -468,7 +626,16 @@ class CypherCompiler:
         else:
             return f"json_extract(n_{var}.properties, '$.{prop}')"
 
-    def _format_edge_prop(self, var: str, prop: str) -> str:
+    def _format_edge_prop(self, var: str, prop: str, edge: Optional[EdgePattern] = None) -> str:
+        if edge and edge.is_var_length:
+            if prop in ("depth", "length", "hops"):
+                return f"vp_{var}.depth"
+            elif prop == "path_nodes":
+                return f"vp_{var}.path_nodes"
+            elif prop == "path_edges":
+                return f"vp_{var}.path_edges"
+            else:
+                return "NULL"
         if prop == "id":
             return f"e_{var}.id"
         elif prop == "relation":
@@ -500,7 +667,7 @@ class CypherCompiler:
             elif v in node_map:
                 return self._format_node_prop(v, p)
             elif v in edge_map:
-                return self._format_edge_prop(v, p)
+                return self._format_edge_prop(v, p, edge_map[v])
             return match.group(0)
             
         # Replace count(var) -> count(n_var.id)
@@ -567,6 +734,7 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
     formatted_rows = []
     matched_node_ids = set()
     matched_edge_ids = set()
+    seen_distinct_rows = set()
     
     for r in raw_rows:
         row_dict = {}
@@ -587,6 +755,14 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                     "relation": r[f"{alias}.__relation"],
                     "properties": json.loads(r[f"{alias}.__properties"] or "{}")
                 }
+            elif rm["type"] == "var_edge_entity":
+                raw_nodes = r[f"{alias}.__path_nodes"] or ""
+                raw_edges = r[f"{alias}.__path_edges"] or ""
+                row_dict[alias] = {
+                    "depth": r[f"{alias}.__depth"],
+                    "path_node_ids": [x for x in raw_nodes.split(",") if x],
+                    "path_edge_ids": [int(x) for x in raw_edges.split(",") if x.isdigit()]
+                }
             elif rm["type"] == "unwind_item":
                 val = r[alias]
                 if isinstance(val, str) and (val.startswith("{") or val.startswith("[")):
@@ -605,6 +781,24 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                 matched_node_ids.add(r[k])
             elif k.startswith("__eid_") and r[k]:
                 matched_edge_ids.add(r[k])
+            elif k.startswith("__path_nodes_") and r[k]:
+                for nid in r[k].split(","):
+                    if nid:
+                        matched_node_ids.add(nid)
+            elif k.startswith("__path_edges_") and r[k]:
+                for eid in r[k].split(","):
+                    if eid.isdigit():
+                        matched_edge_ids.add(int(eid))
+
+        # Check DISTINCT deduplication for user-visible columns
+        if ast.distinct:
+            try:
+                row_key = json.dumps(row_dict, sort_keys=True)
+            except Exception:
+                row_key = repr(sorted(row_dict.items()))
+            if row_key in seen_distinct_rows:
+                continue
+            seen_distinct_rows.add(row_key)
                 
         formatted_rows.append(row_dict)
         
