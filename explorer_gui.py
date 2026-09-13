@@ -424,8 +424,8 @@ class GraphView(QGraphicsView):
     create_node_requested = Signal(float, float) # (canvas_x, canvas_y)
     delete_selected_requested = Signal()
     
-    MIN_ZOOM = 0.25
-    MAX_ZOOM = 3.50
+    MIN_ZOOM = 0.01
+    MAX_ZOOM = 4.00
     
     def __init__(self, scene, parent=None):
         super().__init__(scene, parent)
@@ -464,15 +464,17 @@ class GraphView(QGraphicsView):
         if abs(factor - 1.0) > 0.001:
             self.scale(factor, factor)
 
-    def fit_in_view_clamped(self, rect: QRectF, min_zoom: float = 0.5, max_zoom: float = 1.3):
-        """Fits rectangle into viewport while clamping zoom levels so nodes don't shrink into tiny dots."""
+    def fit_in_view_clamped(self, rect: QRectF, min_zoom: float = 0.01, max_zoom: float = 1.3):
+        """Fits rectangle into viewport while respecting MIN_ZOOM and MAX_ZOOM boundaries."""
         self.fitInView(rect, Qt.KeepAspectRatio)
         current_zoom = self.transform().m11()
-        if current_zoom < min_zoom:
-            factor = min_zoom / current_zoom
+        effective_min = max(self.MIN_ZOOM, min_zoom)
+        effective_max = min(self.MAX_ZOOM, max_zoom)
+        if current_zoom < effective_min:
+            factor = effective_min / current_zoom
             self.scale(factor, factor)
-        elif current_zoom > max_zoom:
-            factor = max_zoom / current_zoom
+        elif current_zoom > effective_max:
+            factor = effective_max / current_zoom
             self.scale(factor, factor)
 
     def viewportEvent(self, event: QEvent) -> bool:
@@ -649,12 +651,14 @@ class GraphView(QGraphicsView):
 
     def start_physics(self, steps=140):
         nodes_count = len([i for i in self.scene().items() if isinstance(i, NodeItem)])
-        if nodes_count > 300:
+        if nodes_count > 600:
             self.physics_steps = 0
             self.initial_physics_steps = 0
             return
-        elif nodes_count > 150:
+        elif nodes_count > 250:
             self.physics_steps = min(steps, 45)
+        elif nodes_count > 100:
+            self.physics_steps = min(steps, 80)
         else:
             self.physics_steps = steps
         self.initial_physics_steps = self.physics_steps
@@ -1312,7 +1316,7 @@ class GraphExplorerApp(QMainWindow):
             return modes[idx]
         return "data"
 
-    MAX_CANVAS_NODES = 250
+    MAX_CANVAS_NODES = 500
 
     def load_graph_data(self, mode="data", node_ids=None, edge_ids=None):
         self.scene.clear()
@@ -1410,7 +1414,7 @@ class GraphExplorerApp(QMainWindow):
                             queue.append(nbr)
         node_rows = ordered_node_rows
 
-        radius_circle = max(220, total * 28)
+        radius_circle = max(220.0, math.sqrt(total) * 95.0)
         for i, r in enumerate(node_rows):
             angle = (2 * math.pi * i) / total
             x = math.cos(angle) * radius_circle
@@ -1451,7 +1455,7 @@ class GraphExplorerApp(QMainWindow):
                 )
                 self.scene.addItem(edge_item)
 
-        physics_steps = 140 if total < 80 else (60 if total < 150 else 0)
+        physics_steps = 140 if total < 80 else (80 if total < 200 else 45)
         self.view.start_physics(physics_steps)
         QTimer.singleShot(250, self._fit_in_view)
 
@@ -2126,7 +2130,7 @@ class GraphExplorerApp(QMainWindow):
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()
         if not items_rect.isEmpty():
-            self.view.fit_in_view_clamped(items_rect.adjusted(-60, -60, 60, 60), min_zoom=0.5, max_zoom=1.2)
+            self.view.fit_in_view_clamped(items_rect.adjusted(-60, -60, 60, 60), min_zoom=0.01, max_zoom=1.2)
 
 
 def main():
