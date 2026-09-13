@@ -807,7 +807,12 @@ class GraphView(QGraphicsView):
             item.setSelected(True)
             self.edge_selected.emit(item)
             
-            act_del = menu.addAction(f"🗑️ Delete Edge ':{item.relation}'")
+            rel_label = f":{item.relation}"
+            if item.relation == "has_field" and isinstance(item.properties, dict) and "name" in item.properties:
+                rel_label = f":has_field .{item.properties['name']}"
+            elif item.relation == "type_param" and isinstance(item.properties, dict) and "param" in item.properties:
+                rel_label = f":type_param <{item.properties['param']}>"
+            act_del = menu.addAction(f"🗑️ Delete Edge '{rel_label}'")
             act_del.triggered.connect(self.delete_selected_requested.emit)
             
         else:
@@ -2483,9 +2488,22 @@ class GraphExplorerApp(QMainWindow):
             
         # Delete old edge key if relation name changed
         if old_rel != new_rel:
-            self.engine.delete_edge(edge.source_node.node_id, edge.target_node.node_id, old_rel)
-            
-        self.engine.upsert_edge(edge.source_node.node_id, edge.target_node.node_id, new_rel, props)
+            self.engine.delete_edge(
+                source_id=edge.source_node.node_id,
+                target_id=edge.target_node.node_id,
+                relation=old_rel,
+                properties=edge.properties,
+                edge_id=getattr(edge, "edge_id", None)
+            )
+            self.engine.upsert_edge(edge.source_node.node_id, edge.target_node.node_id, new_rel, props)
+        else:
+            if getattr(edge, "edge_id", None):
+                self.engine.conn.execute(
+                    "UPDATE edges SET relation = ?, properties = ? WHERE id = ?;",
+                    (new_rel, json.dumps(props), edge.edge_id)
+                )
+            else:
+                self.engine.upsert_edge(edge.source_node.node_id, edge.target_node.node_id, new_rel, props)
         self.engine.conn.commit()
         
         edge.relation = new_rel
@@ -2514,13 +2532,25 @@ class GraphExplorerApp(QMainWindow):
         if not self.selected_edge_item:
             return
         edge = self.selected_edge_item
+        rel_disp = f":{edge.relation}"
+        if edge.relation == "has_field" and isinstance(edge.properties, dict) and "name" in edge.properties:
+            rel_disp = f":has_field .{edge.properties['name']}"
+        elif edge.relation == "type_param" and isinstance(edge.properties, dict) and "param" in edge.properties:
+            rel_disp = f":type_param <{edge.properties['param']}>"
+
         reply = QMessageBox.question(
             self, "Confirm Delete",
-            f"Delete edge '{edge.source_node.name} ──[:{edge.relation}]──► {edge.target_node.name}'?",
+            f"Delete edge '{edge.source_node.name} ──[{rel_disp}]──► {edge.target_node.name}'?",
             QMessageBox.Yes | QMessageBox.No
         )
         if reply == QMessageBox.Yes:
-            self.engine.delete_edge(edge.source_node.node_id, edge.target_node.node_id, edge.relation)
+            self.engine.delete_edge(
+                source_id=edge.source_node.node_id,
+                target_id=edge.target_node.node_id,
+                relation=edge.relation,
+                properties=edge.properties,
+                edge_id=getattr(edge, "edge_id", None)
+            )
             self._on_edge_selected(None)
             self.load_graph_data(mode=self._current_mode())
 

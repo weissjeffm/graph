@@ -783,13 +783,63 @@ class GraphEngine:
         self.conn.execute("DELETE FROM nodes WHERE id = ?;", (node_id,))
         self.conn.commit()
 
-    def delete_edge(self, source_id: str, target_id: str, relation: str):
-        """Deletes a specific edge."""
-        self.conn.execute(
-            "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?;",
-            (source_id, target_id, relation)
-        )
+    def delete_edge_by_id(self, edge_id: int):
+        """Deletes a specific edge by its primary key ID."""
+        edge = self.conn.execute("SELECT source_id, relation, properties FROM edges WHERE id = ?;", (edge_id,)).fetchone()
+        if edge and edge["relation"] == "has_field":
+            props = json.loads(edge["properties"] or "{}")
+            if "name" in props:
+                self._remove_schema_field(edge["source_id"], props["name"])
+        self.conn.execute("DELETE FROM edges WHERE id = ?;", (edge_id,))
         self.conn.commit()
+
+    def delete_edge(
+        self,
+        source_id: str,
+        target_id: str,
+        relation: str,
+        properties: Optional[Dict[str, Any]] = None,
+        edge_id: Optional[int] = None
+    ):
+        """Deletes a specific edge by ID or by (source, target, relation, properties)."""
+        if edge_id is not None:
+            self.delete_edge_by_id(edge_id)
+            return
+
+        if relation == "has_field" and properties and "name" in properties:
+            self._remove_schema_field(source_id, properties["name"])
+            self.conn.execute(
+                "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.name') = ?;",
+                (source_id, target_id, relation, properties["name"])
+            )
+        elif relation == "type_param" and properties and "param" in properties:
+            self.conn.execute(
+                "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.param') = ?;",
+                (source_id, target_id, relation, properties["param"])
+            )
+        elif properties:
+            self.conn.execute(
+                "DELETE FROM edges WHERE id IN (SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND properties = ? LIMIT 1);",
+                (source_id, target_id, relation, json.dumps(properties))
+            )
+        else:
+            self.conn.execute(
+                "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?;",
+                (source_id, target_id, relation)
+            )
+        self.conn.commit()
+
+    def _remove_schema_field(self, node_id: str, field_name: str):
+        """Syncs deletion of a :has_field edge to the schema node's properties.fields dictionary if present."""
+        row = self.conn.execute("SELECT properties FROM nodes WHERE id = ?;", (node_id,)).fetchone()
+        if row and row["properties"]:
+            try:
+                p = json.loads(row["properties"])
+                if "fields" in p and isinstance(p["fields"], dict) and field_name in p["fields"]:
+                    del p["fields"][field_name]
+                    self.conn.execute("UPDATE nodes SET properties = ? WHERE id = ?;", (json.dumps(p), node_id))
+            except Exception:
+                pass
 
     def close(self):
         self.conn.close()

@@ -4,6 +4,7 @@ Test suite for GraphEngine and SQLite Property Graph.
 
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import json
 import unittest
 from graph_engine import GraphEngine
 
@@ -758,6 +759,32 @@ class TestGraphEngine(unittest.TestCase):
 
         # n1 must not have moved from its pinned position
         self.assertEqual(n1.pos(), init_pos)
+
+    def test_22_single_edge_deletion_among_parallel_edges(self):
+        """Verifies that deleting an edge among parallel edges deletes only that edge and preserves siblings."""
+        # Create temporary test node and parallel field edges
+        self.engine.upsert_node("test_entity", "NodeType", "TestEntity", {"fields": {"f1": "string", "f2": "string"}})
+        self.engine.upsert_edge("test_entity", "val_string", "has_field", {"name": "f1"})
+        self.engine.upsert_edge("test_entity", "val_string", "has_field", {"name": "f2"})
+
+        edges = self.engine.conn.execute(
+            "SELECT id, properties FROM edges WHERE source_id = 'test_entity' AND target_id = 'val_string' AND relation = 'has_field';"
+        ).fetchall()
+        self.assertEqual(len(edges), 2)
+        f1_id = [r["id"] for r in edges if json.loads(r["properties"]).get("name") == "f1"][0]
+
+        # Delete f1 by edge_id
+        self.engine.delete_edge("test_entity", "val_string", "has_field", properties={"name": "f1"}, edge_id=f1_id)
+
+        # Verify f2 is preserved
+        rem_edges = self.engine.conn.execute(
+            "SELECT id, properties FROM edges WHERE source_id = 'test_entity' AND target_id = 'val_string' AND relation = 'has_field';"
+        ).fetchall()
+        self.assertEqual(len(rem_edges), 1)
+        self.assertEqual(json.loads(rem_edges[0]["properties"]).get("name"), "f2")
+
+        # Clean up
+        self.engine.delete_node("test_entity")
 
 
 if __name__ == "__main__":
