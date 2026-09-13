@@ -19,6 +19,7 @@ import collections
 import json
 import math
 import os
+import random
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -67,7 +68,7 @@ DEFAULT_NODE_COLOR = QColor("#6B7280")  # Neutral Grey
 
 
 class NodeItem(QGraphicsItem):
-    """Interactive Graphical Node with Physics, Energy Glow, and Drag-to-Connect."""
+    """Interactive Graphical Node with Physics, Energy Glow, Drag-to-Connect, and Cluster Collapsing."""
     show_node_ids = False
     
     def __init__(self, node_id: str, node_type: str, name: str, properties: dict, parent=None):
@@ -82,6 +83,11 @@ class NodeItem(QGraphicsItem):
         self.energy = 0.0
         self.is_highlighted = False
         
+        # Collapsed cluster attributes
+        self.is_collapsed = False
+        self.collapsed_node_ids: Set[str] = set()
+        self.total_cluster_count = 1
+        
         self.velocity = QPointF(0, 0)
         self.edges: List["EdgeItem"] = []
         
@@ -89,23 +95,43 @@ class NodeItem(QGraphicsItem):
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
         self.setZValue(2)
+        self._update_tooltip()
+
+    def _update_tooltip(self):
         tt = f"[{self.node_type}] {self.name}\nID: {self.node_id}"
-        if "timestamp" in self.properties:
-            tt += f"\nTime: {self.properties['timestamp']}"
-        tt += "\n(Hold Shift & Drag to connect)"
+        if self.is_collapsed:
+            tt += f"\n📦 Collapsed Cluster: {self.total_cluster_count} nodes"
+            tt += "\n(Double-click or Right-click to Expand)"
+        else:
+            if "timestamp" in self.properties:
+                tt += f"\nTime: {self.properties['timestamp']}"
+            tt += "\n(Hold Shift & Drag to connect | Double-click to toggle)"
         self.setToolTip(tt)
 
     def boundingRect(self) -> QRectF:
         glow_margin = 15.0 if self.energy > 0 else 8.0
-        extra_x = self.radius + 25.0
-        extra_y = self.radius + glow_margin + 20.0
+        extra_x = self.radius + (35.0 if self.is_collapsed else 25.0)
+        extra_y = self.radius + glow_margin + (35.0 if self.is_collapsed else 20.0)
         return QRectF(-extra_x, -extra_y, 2 * extra_x, 2 * extra_y)
 
     def shape(self) -> QPainterPath:
-        """Restricts click and drag hit-testing strictly to the circular disk of the node."""
+        """Restricts click and drag hit-testing strictly to the circular disk of the node (+ cluster badge)."""
         path = QPainterPath()
-        path.addEllipse(QPointF(0, 0), self.radius, self.radius)
+        r = self.radius + 6.0 if self.is_collapsed else self.radius
+        path.addEllipse(QPointF(0, 0), r, r)
+        if self.is_collapsed:
+            path.addRoundedRect(QRectF(-self.radius - 14, self.radius + 3, 2 * self.radius + 28, 18), 4, 4)
         return path
+
+    def mouseDoubleClickEvent(self, event):
+        scene = self.scene()
+        if scene and scene.views():
+            view = scene.views()[0]
+            if hasattr(view, "toggle_collapse_requested"):
+                view.toggle_collapse_requested.emit(self.node_id)
+                event.accept()
+                return
+        super().mouseDoubleClickEvent(event)
 
     def paint(self, painter: QPainter, option, widget=None):
         painter.setRenderHint(QPainter.Antialiasing)
@@ -118,6 +144,13 @@ class NodeItem(QGraphicsItem):
             painter.setPen(Qt.NoPen)
             painter.setBrush(QBrush(glow_color))
             painter.drawEllipse(QPointF(0, 0), glow_radius, glow_radius)
+
+        # Concentric Outer Ring for Collapsed Cluster
+        if self.is_collapsed:
+            outer_pen = QPen(QColor("#F59E0B"), 2.2, Qt.DashLine)
+            painter.setPen(outer_pen)
+            painter.setBrush(Qt.NoBrush)
+            painter.drawEllipse(QPointF(0, 0), self.radius + 6.0, self.radius + 6.0)
 
         # 2. Main Node Body
         base_color = TYPE_COLORS.get(self.node_type, DEFAULT_NODE_COLOR)
@@ -142,6 +175,8 @@ class NodeItem(QGraphicsItem):
 
         if self.isSelected() or self.is_highlighted:
             pen = QPen(QColor("#FFFFFF"), 3.5, Qt.SolidLine)
+        elif self.is_collapsed:
+            pen = QPen(QColor("#FBBF24"), 2.2, Qt.SolidLine)
         elif is_dash_border:
             pen = QPen(border_color, 2.2, Qt.DashLine)
         else:
@@ -164,8 +199,19 @@ class NodeItem(QGraphicsItem):
         text_rect = QRectF(-self.radius - 20, -self.radius, 2 * self.radius + 40, 2 * self.radius)
         painter.drawText(text_rect, Qt.AlignCenter | Qt.TextWordWrap, display_text)
 
-        # 4. Energy Score Badge
-        if self.energy > 0:
+        # 4. Energy Score Badge or Collapsed Cluster Badge
+        if self.is_collapsed:
+            badge_rect = QRectF(-self.radius - 14, self.radius + 4, 2 * self.radius + 28, 18)
+            painter.setPen(QPen(QColor("#F59E0B"), 1.2))
+            painter.setBrush(QBrush(QColor(15, 23, 42, 235)))
+            painter.drawRoundedRect(badge_rect, 4, 4)
+            
+            painter.setPen(QColor("#FBBF24"))
+            badge_font = QFont("Sans-Serif", 7, QFont.Bold)
+            painter.setFont(badge_font)
+            badge_str = f"📦 {self.total_cluster_count} nodes"
+            painter.drawText(badge_rect, Qt.AlignCenter, badge_str)
+        elif self.energy > 0:
             painter.setPen(QColor("#FBBF24"))
             badge_font = QFont("Sans-Serif", 8, QFont.Bold)
             painter.setFont(badge_font)
@@ -223,6 +269,13 @@ class EdgeItem(QGraphicsLineItem):
             status_suffix = "" if self.is_registered else " [⚠️ Ad-hoc Unregistered]"
             self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}{status_suffix}")
         self.adjust()
+
+    def detach(self):
+        """Safely detaches this edge from connected nodes' edge lists."""
+        if self.source_node and self in self.source_node.edges:
+            self.source_node.edges.remove(self)
+        if self.target_node and self in self.target_node.edges:
+            self.target_node.edges.remove(self)
 
     def hoverEnterEvent(self, event):
         self.is_hovered = True
@@ -423,6 +476,8 @@ class GraphView(QGraphicsView):
     create_edge_requested = Signal(str, str) # (source_id, target_id)
     create_node_requested = Signal(float, float) # (canvas_x, canvas_y)
     delete_selected_requested = Signal()
+    toggle_collapse_requested = Signal(str) # (node_id)
+    expand_type_requested = Signal(str, str) # (node_id, target_type)
     
     MIN_ZOOM = 0.01
     MAX_ZOOM = 4.00
@@ -619,6 +674,25 @@ class GraphView(QGraphicsView):
             item.setSelected(True)
             self.node_selected.emit(item)
             
+            app = self.window()
+            if item.is_collapsed:
+                act_expand = menu.addAction(f"▶️ Expand '{item.name}' ({item.total_cluster_count} nodes)")
+                act_expand.triggered.connect(lambda: self.toggle_collapse_requested.emit(item.node_id))
+                
+                # Check if multiple types are collapsed in this cluster
+                if hasattr(app, "get_cluster_type_breakdown"):
+                    types_breakdown = app.get_cluster_type_breakdown(item.node_id)
+                    if len(types_breakdown) > 1:
+                        sub_menu = menu.addMenu("▶️ Expand by Type...")
+                        sub_menu.setStyleSheet(menu.styleSheet())
+                        for t_name, count in sorted(types_breakdown.items(), key=lambda x: -x[1]):
+                            sub_act = sub_menu.addAction(f"Expand {count} {t_name}(s)")
+                            sub_act.triggered.connect(lambda checked=False, t=t_name, nid=item.node_id: self.expand_type_requested.emit(nid, t))
+            else:
+                if len(item.edges) > 1 or (hasattr(app, "has_collapsible_neighbors") and app.has_collapsible_neighbors(item.node_id)):
+                    act_collapse = menu.addAction(f"◀️ Collapse '{item.name}' into 1 Node")
+                    act_collapse.triggered.connect(lambda: self.toggle_collapse_requested.emit(item.node_id))
+
             act_edit = menu.addAction(f"✏️ Inspect & Edit '{item.name}'")
             act_edit.triggered.connect(lambda: self.node_selected.emit(item))
             
@@ -830,6 +904,11 @@ class GraphExplorerApp(QMainWindow):
         self.selected_node_item: Optional[NodeItem] = None
         self.selected_edge_item: Optional[EdgeItem] = None
         
+        # In-memory graph data & collapsed cluster state
+        self.all_node_rows: Dict[str, dict] = {}
+        self.all_edge_rows: List[dict] = []
+        self.collapsed_clusters: Dict[str, Set[str]] = {}
+        
         self._init_ui()
         self.load_graph_data(mode="data")
 
@@ -886,6 +965,41 @@ class GraphExplorerApp(QMainWindow):
         toolbar.addWidget(self.chk_show_messages)
         
         toolbar.addSpacing(10)
+
+        self.chk_auto_collapse = QCheckBox("Auto-Collapse")
+        self.chk_auto_collapse.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_auto_collapse.setChecked(True)
+        self.chk_auto_collapse.setToolTip("Automatically collapse dense hub nodes (> N neighbors) into a single cluster node")
+        self.chk_auto_collapse.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        toolbar.addWidget(self.chk_auto_collapse)
+
+        lbl_thresh = QLabel(">")
+        lbl_thresh.setStyleSheet("color: #9CA3AF; font-size: 12px; font-weight: bold;")
+        toolbar.addWidget(lbl_thresh)
+
+        self.spin_collapse_thresh = QSpinBox()
+        self.spin_collapse_thresh.setRange(2, 500)
+        self.spin_collapse_thresh.setValue(10)
+        self.spin_collapse_thresh.setToolTip("Hub neighbor threshold: nodes with more than N neighbors will be collapsed")
+        self.spin_collapse_thresh.setFixedWidth(52)
+        self.spin_collapse_thresh.valueChanged.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        toolbar.addWidget(self.spin_collapse_thresh)
+
+        toolbar.addSpacing(4)
+
+        btn_collapse_all = QPushButton("📦 Collapse")
+        btn_collapse_all.setObjectName("secondaryBtn")
+        btn_collapse_all.setToolTip("Collapse all high-degree hub nodes into single cluster nodes")
+        btn_collapse_all.clicked.connect(self.collapse_all_hubs)
+        toolbar.addWidget(btn_collapse_all)
+
+        btn_expand_all = QPushButton("🌐 Expand All")
+        btn_expand_all.setObjectName("secondaryBtn")
+        btn_expand_all.setToolTip("Expand all collapsed clusters on the canvas")
+        btn_expand_all.clicked.connect(self.expand_all_nodes)
+        toolbar.addWidget(btn_expand_all)
+        
+        toolbar.addSpacing(10)
         
         zoom_in_btn = QPushButton("🔍 +")
         zoom_in_btn.setObjectName("secondaryBtn")
@@ -926,6 +1040,8 @@ class GraphExplorerApp(QMainWindow):
         self.view.create_edge_requested.connect(self._prompt_create_edge)
         self.view.create_node_requested.connect(self._prompt_create_node_at_pos)
         self.view.delete_selected_requested.connect(self._delete_current_selection)
+        self.view.toggle_collapse_requested.connect(self._on_toggle_collapse)
+        self.view.expand_type_requested.connect(self.expand_node)
         splitter.addWidget(self.view)
         
         # Right Panel Tabs
@@ -1012,6 +1128,16 @@ class GraphExplorerApp(QMainWindow):
         self.edit_node_props.setMaximumHeight(130)
         self.edit_node_props.textChanged.connect(self._update_node_preview)
         f_node.addRow("JSON Props:", self.edit_node_props)
+        
+        self.lbl_node_cluster_info = QLabel("")
+        self.lbl_node_cluster_info.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
+        self.lbl_node_cluster_info.setWordWrap(True)
+        f_node.addRow("Cluster:", self.lbl_node_cluster_info)
+        
+        self.btn_toggle_cluster = QPushButton("▶️ Expand Cluster")
+        self.btn_toggle_cluster.setObjectName("secondaryBtn")
+        self.btn_toggle_cluster.clicked.connect(self._on_inspector_toggle_collapse)
+        f_node.addRow(self.btn_toggle_cluster)
         
         btn_box_node = QHBoxLayout()
         self.btn_save_node = QPushButton("💾 Save Node Changes")
@@ -1323,7 +1449,9 @@ class GraphExplorerApp(QMainWindow):
         self.node_items_map.clear()
         self.list_anchor_select.clear()
         self.combo_conn_target.clear()
+        self.collapsed_clusters.clear()
         
+        # 1. Fetch raw node rows
         if mode == "subgraph" and node_ids is not None:
             if not node_ids:
                 if hasattr(self, "lbl_canvas_status"):
@@ -1355,22 +1483,13 @@ class GraphExplorerApp(QMainWindow):
             node_rows = node_rows[:self.MAX_CANVAS_NODES]
             capped = True
 
-        if hasattr(self, "lbl_canvas_status"):
-            if mode == "subgraph":
-                self.lbl_canvas_status.setText(f"🌐 Subgraph: {len(node_rows)} nodes")
-                self.lbl_canvas_status.setStyleSheet("color: #34D399; font-size: 11px; font-weight: bold;")
-            elif capped:
-                self.lbl_canvas_status.setText(f"⚠️ Display capped at {self.MAX_CANVAS_NODES} of {total_matching} nodes to prevent UI lag. Use Cypher Studio for targeted subgraphs.")
-                self.lbl_canvas_status.setStyleSheet("color: #F59E0B; font-size: 11px; font-weight: bold;")
-            else:
-                self.lbl_canvas_status.setText(f"Showing {len(node_rows)} nodes")
-                self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
-
         total = len(node_rows)
         if total == 0:
+            if hasattr(self, "lbl_canvas_status"):
+                self.lbl_canvas_status.setText("Showing 0 nodes")
             return
 
-        # 1. Fetch edges first so we can topologically cluster nodes before initial circular placement
+        # 2. Fetch edges
         if mode == "subgraph" and edge_ids is not None:
             if edge_ids:
                 placeholders = ",".join(["?"] * len(edge_ids))
@@ -1381,12 +1500,15 @@ class GraphExplorerApp(QMainWindow):
         else:
             edge_rows = self.engine.conn.execute("SELECT source_id, target_id, relation, properties FROM edges;").fetchall()
 
-        # Build adjacency & degree graph for the active nodes
-        node_id_set = {r["id"] for r in node_rows}
-        node_dict = {r["id"]: r for r in node_rows}
+        # Cache complete graph in memory
+        self.all_node_rows = {r["id"]: dict(r) for r in node_rows}
+        self.all_edge_rows = [dict(r) for r in edge_rows]
+
+        # 3. Adjacency & Degree mapping for active nodes
+        node_id_set = set(self.all_node_rows.keys())
         adj = collections.defaultdict(set)
         degree = collections.defaultdict(int)
-        for r in edge_rows:
+        for r in self.all_edge_rows:
             s, t = r["source_id"], r["target_id"]
             if s in node_id_set and t in node_id_set:
                 adj[s].add(t)
@@ -1394,29 +1516,72 @@ class GraphExplorerApp(QMainWindow):
                 degree[s] += 1
                 degree[t] += 1
 
-        # Breadth-first search ordering starting from highest-degree hub nodes
-        # This places connected clusters consecutively along the initial layout circle,
-        # preventing cross-graph edge crossings and tangled knots.
+        # 4. Smart Auto-Collapse (Option 2b: by node type and high-density hubs)
+        auto_col = getattr(self, "chk_auto_collapse", None) is not None and self.chk_auto_collapse.isChecked()
+        thresh = self.spin_collapse_thresh.value() if hasattr(self, "spin_collapse_thresh") else 10
+        hidden_node_ids = set()
+
+        if auto_col:
+            hub_candidates = sorted([nid for nid in node_id_set if degree[nid] > thresh], key=lambda nid: degree[nid], reverse=True)
+            for hub_id in hub_candidates:
+                if hub_id in hidden_node_ids:
+                    continue
+                active_nbrs = [nid for nid in adj[hub_id] if nid not in hidden_node_ids]
+                if len(active_nbrs) <= thresh:
+                    continue
+                
+                type_groups = collections.defaultdict(list)
+                for nid in active_nbrs:
+                    ntype = self.all_node_rows[nid].get("type", "")
+                    type_groups[ntype].append(nid)
+                
+                collapsed_for_this_hub = set()
+                # High volume types or subordinate leaf types (Message, MediaAttachment)
+                for ntype, nlist in type_groups.items():
+                    if ntype in ("Message", "MediaAttachment") or len(nlist) >= 5:
+                        collapsed_for_this_hub.update(nlist)
+                
+                # If hub still has > thresh neighbors, collapse subordinate leaf neighbors
+                remaining = [nid for nid in active_nbrs if nid not in collapsed_for_this_hub]
+                if len(remaining) > thresh:
+                    for nid in remaining:
+                        nbr_external_deg = len([x for x in adj[nid] if x != hub_id and x not in active_nbrs])
+                        if nbr_external_deg == 0:
+                            collapsed_for_this_hub.add(nid)
+
+                if collapsed_for_this_hub:
+                    self.collapsed_clusters[hub_id] = collapsed_for_this_hub
+                    hidden_node_ids.update(collapsed_for_this_hub)
+
+        # 5. Determine visible nodes
+        visible_node_ids = [nid for nid in self.all_node_rows.keys() if nid not in hidden_node_ids]
+        vis_set = set(visible_node_ids)
+
+        # 6. Breadth-first search ordering on visible nodes
         visited = set()
         ordered_node_rows = []
-        seeds = sorted(node_dict.keys(), key=lambda nid: (degree[nid], nid), reverse=True)
-        for seed in seeds:
+        vis_seeds = sorted(visible_node_ids, key=lambda nid: (degree[nid], nid), reverse=True)
+        for seed in vis_seeds:
             if seed not in visited:
                 queue = collections.deque([seed])
                 visited.add(seed)
                 while queue:
                     curr = queue.popleft()
-                    ordered_node_rows.append(node_dict[curr])
-                    neighbors = sorted(adj[curr], key=lambda nid: (degree[nid], nid), reverse=True)
+                    ordered_node_rows.append(self.all_node_rows[curr])
+                    neighbors = sorted([nbr for nbr in adj[curr] if nbr in vis_set], key=lambda nid: (degree[nid], nid), reverse=True)
                     for nbr in neighbors:
                         if nbr not in visited:
                             visited.add(nbr)
                             queue.append(nbr)
-        node_rows = ordered_node_rows
+        for nid in visible_node_ids:
+            if nid not in visited:
+                ordered_node_rows.append(self.all_node_rows[nid])
+                visited.add(nid)
 
-        radius_circle = max(220.0, math.sqrt(total) * 95.0)
-        for i, r in enumerate(node_rows):
-            angle = (2 * math.pi * i) / total
+        visible_total = len(ordered_node_rows)
+        radius_circle = max(220.0, math.sqrt(max(1, visible_total)) * 95.0)
+        for i, r in enumerate(ordered_node_rows):
+            angle = (2 * math.pi * i) / max(1, visible_total)
             x = math.cos(angle) * radius_circle
             y = math.sin(angle) * radius_circle
             
@@ -1429,16 +1594,23 @@ class GraphExplorerApp(QMainWindow):
                 properties=props
             )
             node_item.setPos(x, y)
+            
+            if r["id"] in self.collapsed_clusters:
+                node_item.is_collapsed = True
+                node_item.collapsed_node_ids = set(self.collapsed_clusters[r["id"]])
+                node_item.total_cluster_count = 1 + len(node_item.collapsed_node_ids)
+                node_item._update_tooltip()
+                
             self.scene.addItem(node_item)
             self.node_items_map[r["id"]] = node_item
             
-            # Add to anchor and target selectors
-            item_widget = QListWidgetItem(f"[{r['type']}] {computed_name} ({r['id']})")
+            disp_badge = f" [📦 {node_item.total_cluster_count}]" if node_item.is_collapsed else ""
+            item_widget = QListWidgetItem(f"[{r['type']}] {computed_name}{disp_badge} ({r['id']})")
             item_widget.setData(Qt.UserRole, r["id"])
             self.list_anchor_select.addItem(item_widget)
-            self.combo_conn_target.addItem(f"[{r['type']}] {computed_name}", r["id"])
+            self.combo_conn_target.addItem(f"[{r['type']}] {computed_name}{disp_badge}", r["id"])
 
-        for r in edge_rows:
+        for r in self.all_edge_rows:
             src = self.node_items_map.get(r["source_id"])
             tgt = self.node_items_map.get(r["target_id"])
             if src and tgt:
@@ -1455,9 +1627,216 @@ class GraphExplorerApp(QMainWindow):
                 )
                 self.scene.addItem(edge_item)
 
-        physics_steps = 140 if total < 80 else (80 if total < 200 else 45)
+        # Update status banner
+        if hasattr(self, "lbl_canvas_status"):
+            if mode == "subgraph":
+                self.lbl_canvas_status.setText(f"🌐 Subgraph: {len(self.node_items_map)} nodes")
+                self.lbl_canvas_status.setStyleSheet("color: #34D399; font-size: 11px; font-weight: bold;")
+            elif self.collapsed_clusters:
+                total_in_mem = len(self.all_node_rows)
+                num_collapsed = len(self.collapsed_clusters)
+                self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes ({total_in_mem} in memory, {num_collapsed} hub cluster(s) collapsed). Right-click to Expand.")
+                self.lbl_canvas_status.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
+            elif capped:
+                self.lbl_canvas_status.setText(f"⚠️ Display capped at {self.MAX_CANVAS_NODES} of {total_matching} nodes to prevent UI lag. Use Cypher Studio for targeted subgraphs.")
+                self.lbl_canvas_status.setStyleSheet("color: #F59E0B; font-size: 11px; font-weight: bold;")
+            else:
+                self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes")
+                self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+
+        physics_steps = 140 if visible_total < 80 else (80 if visible_total < 200 else 45)
         self.view.start_physics(physics_steps)
         QTimer.singleShot(250, self._fit_in_view)
+
+    def get_cluster_type_breakdown(self, hub_id: str) -> Dict[str, int]:
+        """Returns a breakdown of collapsed child node counts grouped by type."""
+        cids = self.collapsed_clusters.get(hub_id, set())
+        breakdown = collections.defaultdict(int)
+        for cid in cids:
+            row = self.all_node_rows.get(cid)
+            if row:
+                breakdown[row.get("type", "Unknown")] += 1
+        return dict(breakdown)
+
+    def has_collapsible_neighbors(self, node_id: str) -> bool:
+        """Checks if the given node has active visible neighbors that could be collapsed."""
+        node = self.node_items_map.get(node_id)
+        if not node:
+            return False
+        return len(node.edges) > 1
+
+    def _on_toggle_collapse(self, node_id: str):
+        """Toggles collapse/expand for the specified node."""
+        if node_id in self.collapsed_clusters:
+            self.expand_node(node_id)
+        else:
+            self.collapse_node(node_id)
+
+    def _on_inspector_toggle_collapse(self):
+        if not self.selected_node_item:
+            return
+        self._on_toggle_collapse(self.selected_node_item.node_id)
+
+    def collapse_node(self, node_id: str):
+        """Collapses neighbors of node_id into a single cluster node."""
+        hub_item = self.node_items_map.get(node_id)
+        if not hub_item:
+            return
+            
+        connected_edge_items = list(hub_item.edges)
+        if not connected_edge_items:
+            return
+            
+        nbr_items = []
+        for e in connected_edge_items:
+            nbr = e.target_node if e.source_node == hub_item else e.source_node
+            if nbr != hub_item and nbr not in nbr_items:
+                nbr_items.append(nbr)
+                
+        if not nbr_items:
+            return
+
+        type_groups = collections.defaultdict(list)
+        for nbr in nbr_items:
+            type_groups[nbr.node_type].append(nbr)
+            
+        to_collapse_nodes = []
+        has_high_volume = any(ntype in ("Message", "MediaAttachment") or len(grp) >= 5 for ntype, grp in type_groups.items())
+        if has_high_volume:
+            for ntype, grp in type_groups.items():
+                if ntype in ("Message", "MediaAttachment") or len(grp) >= 5:
+                    to_collapse_nodes.extend(grp)
+        else:
+            to_collapse_nodes = nbr_items
+
+        to_collapse_ids = {n.node_id for n in to_collapse_nodes}
+        if not to_collapse_ids:
+            to_collapse_ids = {n.node_id for n in nbr_items}
+            to_collapse_nodes = nbr_items
+
+        for nitem in to_collapse_nodes:
+            cid = nitem.node_id
+            for edge in list(nitem.edges):
+                edge.detach()
+                self.scene.removeItem(edge)
+            self.scene.removeItem(nitem)
+            if cid in self.node_items_map:
+                del self.node_items_map[cid]
+
+        if node_id not in self.collapsed_clusters:
+            self.collapsed_clusters[node_id] = set()
+        self.collapsed_clusters[node_id].update(to_collapse_ids)
+
+        hub_item.is_collapsed = True
+        hub_item.collapsed_node_ids = set(self.collapsed_clusters[node_id])
+        hub_item.total_cluster_count = 1 + len(hub_item.collapsed_node_ids)
+        hub_item.prepareGeometryChange()
+        hub_item._update_tooltip()
+        hub_item.update()
+
+        self._on_node_selected(hub_item)
+        if hasattr(self, "lbl_canvas_status"):
+            num_collapsed = len(self.collapsed_clusters)
+            self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes ({len(self.all_node_rows)} in memory, {num_collapsed} hub cluster(s) collapsed)")
+        self.view.start_physics(steps=40)
+
+    def expand_node(self, node_id: str, filter_type: Optional[str] = None):
+        """Expands collapsed child nodes back onto the canvas."""
+        hub_item = self.node_items_map.get(node_id)
+        if not hub_item or node_id not in self.collapsed_clusters:
+            return
+
+        all_collapsed = set(self.collapsed_clusters[node_id])
+        if filter_type:
+            to_expand = {cid for cid in all_collapsed if self.all_node_rows.get(cid, {}).get("type") == filter_type}
+        else:
+            to_expand = set(all_collapsed)
+
+        if not to_expand:
+            return
+
+        hx, hy = hub_item.x(), hub_item.y()
+        sorted_expand = sorted(list(to_expand))
+        n_expand = len(sorted_expand)
+        
+        for i, cid in enumerate(sorted_expand):
+            r = self.all_node_rows.get(cid)
+            if not r:
+                continue
+            props = json.loads(r["properties"] or "{}")
+            computed_name = self.engine.format_node_label(r["type"], props, fallback_name=r["name"], node_id=r["id"])
+            node_item = NodeItem(
+                node_id=r["id"],
+                node_type=r["type"],
+                name=computed_name,
+                properties=props
+            )
+            angle = (2 * math.pi * i) / max(1, n_expand) + (random.uniform(-0.15, 0.15))
+            dist = random.uniform(85, 175)
+            node_item.setPos(hx + math.cos(angle) * dist, hy + math.sin(angle) * dist)
+            self.scene.addItem(node_item)
+            self.node_items_map[r["id"]] = node_item
+
+        # Re-attach edges between all visible nodes
+        for r in self.all_edge_rows:
+            sid, tid = r["source_id"], r["target_id"]
+            if sid in self.node_items_map and tid in self.node_items_map:
+                src_item = self.node_items_map[sid]
+                tgt_item = self.node_items_map[tid]
+                already_exists = any(
+                    (e.source_node == src_item and e.target_node == tgt_item and e.relation == r["relation"]) or
+                    (e.is_symmetric and e.source_node == tgt_item and e.target_node == src_item and e.relation == r["relation"])
+                    for e in src_item.edges
+                )
+                if not already_exists:
+                    rel = r["relation"]
+                    is_reg = self.engine.is_registered_relation(rel)
+                    is_sym = self.engine.is_symmetric_relation(rel)
+                    edge_item = EdgeItem(
+                        source_node=src_item,
+                        target_node=tgt_item,
+                        relation=rel,
+                        properties=json.loads(r["properties"] or "{}"),
+                        is_registered=is_reg,
+                        is_symmetric=is_sym
+                    )
+                    self.scene.addItem(edge_item)
+
+        remaining = all_collapsed - to_expand
+        if remaining:
+            self.collapsed_clusters[node_id] = remaining
+            hub_item.is_collapsed = True
+            hub_item.collapsed_node_ids = remaining
+            hub_item.total_cluster_count = 1 + len(remaining)
+        else:
+            del self.collapsed_clusters[node_id]
+            hub_item.is_collapsed = False
+            hub_item.collapsed_node_ids = set()
+            hub_item.total_cluster_count = 1
+
+        hub_item.prepareGeometryChange()
+        hub_item._update_tooltip()
+        hub_item.update()
+
+        self._on_node_selected(hub_item)
+        if hasattr(self, "lbl_canvas_status"):
+            num_collapsed = len(self.collapsed_clusters)
+            self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes ({len(self.all_node_rows)} in memory, {num_collapsed} hub cluster(s) collapsed)")
+        self.view.start_physics(steps=80)
+
+    def collapse_all_hubs(self):
+        """Collapses all high-degree hubs on the canvas according to threshold."""
+        thresh = self.spin_collapse_thresh.value() if hasattr(self, "spin_collapse_thresh") else 10
+        candidates = [n for n in list(self.node_items_map.values()) if len(n.edges) > thresh and not n.is_collapsed]
+        candidates.sort(key=lambda n: len(n.edges), reverse=True)
+        for n in candidates:
+            if n.node_id in self.node_items_map:
+                self.collapse_node(n.node_id)
+
+    def expand_all_nodes(self):
+        """Expands all currently collapsed clusters on the canvas."""
+        for hub_id in list(self.collapsed_clusters.keys()):
+            self.expand_node(hub_id)
 
     def _on_mode_changed(self, index):
         modes = ["data", "schema", "all"]
@@ -1497,6 +1876,22 @@ class GraphExplorerApp(QMainWindow):
         
         self.lbl_node_display_title.setText(node_item.name)
         self.edit_node_id.setText(node_item.node_id)
+        
+        # Cluster state in Inspector
+        if hasattr(self, "lbl_node_cluster_info") and hasattr(self, "btn_toggle_cluster"):
+            if node_item.is_collapsed:
+                types_dict = self.get_cluster_type_breakdown(node_item.node_id)
+                type_summary = ", ".join(f"{c} {t}(s)" for t, c in sorted(types_dict.items(), key=lambda x: -x[1]))
+                self.lbl_node_cluster_info.setText(f"📦 {node_item.total_cluster_count} nodes ({type_summary})")
+                self.btn_toggle_cluster.setText(f"▶️ Expand Cluster ({node_item.total_cluster_count} nodes)")
+                self.btn_toggle_cluster.setVisible(True)
+            elif len(node_item.edges) > 1 or self.has_collapsible_neighbors(node_item.node_id):
+                self.lbl_node_cluster_info.setText(f"Active ({len(node_item.edges)} connections)")
+                self.btn_toggle_cluster.setText("◀️ Collapse into 1 Node")
+                self.btn_toggle_cluster.setVisible(True)
+            else:
+                self.lbl_node_cluster_info.setText("Active (1 connection)")
+                self.btn_toggle_cluster.setVisible(False)
         
         idx = self.edit_node_type.findText(node_item.node_type)
         if idx >= 0:

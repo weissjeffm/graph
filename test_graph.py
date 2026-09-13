@@ -523,6 +523,29 @@ class TestGraphEngine(unittest.TestCase):
             self.assertGreater(len(dataset["nodes"]), 300)
             self.assertGreater(len(dataset["edges"]), 600)
 
+    def test_16_cluster_collapse_logic(self):
+        # Verify headless collapse/expand behavior with PySide6 Qt
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+        
+        qapp = QApplication.instance() or QApplication([])
+        app = GraphExplorerApp("graph.db")
+        self.assertIn("chat_obra_casa", app.node_items_map)
+        hub = app.node_items_map["chat_obra_casa"]
+        self.assertTrue(hub.is_collapsed)
+        self.assertGreater(hub.total_cluster_count, 300)
+        
+        # Expand
+        app.expand_node("chat_obra_casa")
+        self.assertFalse(hub.is_collapsed)
+        self.assertGreater(len(app.node_items_map), 350)
+        
+        # Collapse
+        app.collapse_node("chat_obra_casa")
+        self.assertTrue(hub.is_collapsed)
+        self.assertLessEqual(len(app.node_items_map), 55)
+
 
 if __name__ == "__main__":
     unittest.main()
