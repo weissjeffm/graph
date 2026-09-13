@@ -443,6 +443,11 @@ class GraphView(QGraphicsView):
         self.connecting_source: Optional[NodeItem] = None
         self.temp_connection_line: Optional[QGraphicsLineItem] = None
         
+        # Interactive Node Drag state
+        self.dragged_node: Optional[NodeItem] = None
+        self.drag_start_pos = QPointF(0, 0)
+        self.is_node_dragging: bool = False
+
         # Physics simulation timer
         self.physics_timer = QTimer(self)
         self.physics_timer.timeout.connect(self._step_physics)
@@ -541,6 +546,11 @@ class GraphView(QGraphicsView):
                     return
             
         if event.button() == Qt.LeftButton:
+            if not (event.modifiers() & Qt.ShiftModifier) and isinstance(item, NodeItem):
+                self.dragged_node = item
+                self.drag_start_pos = event.pos()
+                self.is_node_dragging = False
+
             if isinstance(item, NodeItem):
                 self.node_selected.emit(item)
             elif isinstance(item, EdgeItem):
@@ -559,6 +569,13 @@ class GraphView(QGraphicsView):
             self.temp_connection_line.setLine(QLineF(self.connecting_source.pos(), scene_pos))
             event.accept()
             return
+
+        if self.dragged_node and not self.is_node_dragging:
+            if (event.pos() - self.drag_start_pos).manhattanLength() > 4:
+                self.is_node_dragging = True
+                if not self.physics_timer.isActive():
+                    self.physics_timer.start(16)
+
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
@@ -573,7 +590,14 @@ class GraphView(QGraphicsView):
             self.connecting_source = None
             event.accept()
             return
-            
+
+        was_dragging = self.is_node_dragging
+        self.is_node_dragging = False
+        self.dragged_node = None
+
+        if was_dragging:
+            self.start_physics(steps=45)
+
         self.setDragMode(QGraphicsView.RubberBandDrag)
         super().mouseReleaseEvent(event)
 
@@ -640,22 +664,36 @@ class GraphView(QGraphicsView):
 
     def _step_physics(self):
         nodes = [i for i in self.scene().items() if isinstance(i, NodeItem)]
-        if not nodes or self.physics_steps <= 0:
+        if not nodes:
             self.physics_timer.stop()
             self.viewport().update()
             return
 
-        self.physics_steps -= 1
-        total_steps = max(1, getattr(self, "initial_physics_steps", 140))
-        progress = 1.0 - (self.physics_steps / total_steps)
-        # Simulated annealing: temperature caps max displacement per step
-        temp = max(0.8, 26.0 * (1.0 - progress))
-        damping = 0.82 + 0.10 * progress
+        if self.is_node_dragging:
+            # Continuous interactive drag mode: lively springs and responsive collision avoidance
+            temp = 16.0
+            damping = 0.86
+            repulsion = 26000.0
+            spring_k = 0.010
+            spring_len = 150.0
+            center_gravity = 0.0015
+        else:
+            if self.physics_steps <= 0:
+                self.physics_timer.stop()
+                self.viewport().update()
+                return
 
-        repulsion = 24000.0
-        spring_k = 0.008
-        spring_len = 160.0
-        center_gravity = 0.0025
+            self.physics_steps -= 1
+            total_steps = max(1, getattr(self, "initial_physics_steps", 140))
+            progress = 1.0 - (self.physics_steps / total_steps)
+            # Simulated annealing: temperature caps max displacement per step
+            temp = max(0.8, 26.0 * (1.0 - progress))
+            damping = 0.82 + 0.10 * progress
+
+            repulsion = 24000.0
+            spring_k = 0.008
+            spring_len = 160.0
+            center_gravity = 0.0025
 
         # 1. Repulsion & Hard Collision Avoidance
         for i, n1 in enumerate(nodes):
@@ -672,16 +710,21 @@ class GraphView(QGraphicsView):
                 min_dist = n1.radius + n2.radius + 35.0
                 if dist < min_dist:
                     overlap = min_dist - dist
-                    push = (overlap / dist) * 1.5
-                    n1.velocity += QPointF(dx * push, dy * push)
-                    n2.velocity -= QPointF(dx * push, dy * push)
+                    push_factor = 2.4 if (n1 == self.dragged_node or n2 == self.dragged_node) else 1.5
+                    push = (overlap / dist) * push_factor
+                    if n1 != self.dragged_node:
+                        n1.velocity += QPointF(dx * push, dy * push)
+                    if n2 != self.dragged_node:
+                        n2.velocity -= QPointF(dx * push, dy * push)
 
                 if dist < 800:
                     force = repulsion / (dist * dist)
                     fx = (dx / dist) * force
                     fy = (dy / dist) * force
-                    n1.velocity += QPointF(fx, fy)
-                    n2.velocity -= QPointF(fx, fy)
+                    if n1 != self.dragged_node:
+                        n1.velocity += QPointF(fx, fy)
+                    if n2 != self.dragged_node:
+                        n2.velocity -= QPointF(fx, fy)
 
         # 2. Springs
         edges = [i for i in self.scene().items() if isinstance(i, EdgeItem)]
@@ -694,19 +737,24 @@ class GraphView(QGraphicsView):
             force = (dist - spring_len) * spring_k
             fx = (dx / dist) * force
             fy = (dy / dist) * force
-            n1.velocity += QPointF(fx, fy)
-            n2.velocity -= QPointF(fx, fy)
+            if n1 != self.dragged_node:
+                n1.velocity += QPointF(fx, fy)
+            if n2 != self.dragged_node:
+                n2.velocity -= QPointF(fx, fy)
 
-        # 3. Center Gravity & Temperature Clamped Movement
+        # 3. Center Gravity & Movement
         for n in nodes:
+            if n == self.dragged_node:
+                n.velocity = QPointF(0, 0)
+                continue
+
             n.velocity += QPointF(-n.x() * center_gravity, -n.y() * center_gravity)
             n.velocity *= damping
             v_mag = math.sqrt(n.velocity.x() ** 2 + n.velocity.y() ** 2)
             if v_mag > temp:
                 scale = temp / v_mag
                 n.velocity = QPointF(n.velocity.x() * scale, n.velocity.y() * scale)
-            if not n.isSelected():
-                n.setPos(n.pos() + n.velocity)
+            n.setPos(n.pos() + n.velocity)
 
         self.viewport().update()
 
