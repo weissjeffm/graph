@@ -69,19 +69,27 @@
   ],
   "edges": [
     {
-      "source_id": "node_country_code",
-      "target_id": "node_phone_number",
+      "source_id": "node_phone_number",
+      "target_id": "node_area_code",
       "relation": "part_of",
       "properties": {
-        "description": "Schema template: CountryCode is part_of PhoneNumber"
+        "description": "Schema template: PhoneNumber is part_of AreaCode"
       }
     },
     {
       "source_id": "node_area_code",
-      "target_id": "node_phone_number",
+      "target_id": "node_country_code",
       "relation": "part_of",
       "properties": {
-        "description": "Schema template: AreaCode is part_of PhoneNumber"
+        "description": "Schema template: AreaCode is part_of CountryCode"
+      }
+    },
+    {
+      "source_id": "node_area_code",
+      "target_id": "node_place",
+      "relation": "located_at",
+      "properties": {
+        "description": "Schema template: AreaCode is located_at Place (geographic coverage)"
       }
     },
     {

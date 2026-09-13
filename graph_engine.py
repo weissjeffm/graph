@@ -841,5 +841,193 @@ class GraphEngine:
             except Exception:
                 pass
 
+    def parse_phone_number(self, phone_str: str, default_country_code: str = "1") -> Optional[Dict[str, Any]]:
+        """
+        Parses raw telephone strings into normalized telecom components:
+        country_code, area_code, line_number, formatted, e164.
+        """
+        if not phone_str:
+            return None
+        raw = str(phone_str).strip()
+        has_plus = raw.startswith("+")
+        digits = re.sub(r"\D", "", raw)
+        if not digits:
+            return None
+            
+        cc = None
+        rem = digits
+        
+        if has_plus:
+            if digits.startswith("1") and len(digits) == 11:
+                cc = "1"
+                rem = digits[1:]
+            elif digits.startswith("55") and len(digits) in (12, 13):
+                cc = "55"
+                rem = digits[2:]
+            elif digits.startswith("90") and len(digits) == 12:
+                cc = "90"
+                rem = digits[2:]
+            else:
+                for cc_len in (1, 2, 3):
+                    if cc_len < len(digits):
+                        cand_cc = digits[:cc_len]
+                        if cand_cc in ("1", "7") and cc_len == 1:
+                            cc = cand_cc; rem = digits[1:]; break
+                        elif cand_cc in (
+                            "20", "27", "30", "31", "32", "33", "34", "39", "41", "44", "49",
+                            "51", "52", "53", "54", "55", "56", "57", "58", "60", "61", "62",
+                            "63", "64", "65", "66", "81", "82", "84", "86", "90", "91", "92",
+                            "93", "94", "95", "98"
+                        ) and cc_len == 2:
+                            cc = cand_cc; rem = digits[2:]; break
+                        elif cc_len == 3 and len(digits) >= 10:
+                            cc = cand_cc; rem = digits[3:]; break
+                if not cc:
+                    cc = default_country_code
+                    rem = digits
+        else:
+            if len(digits) == 11 and digits.startswith("1"):
+                cc = "1"
+                rem = digits[1:]
+            elif len(digits) in (12, 13) and digits.startswith("55"):
+                cc = "55"
+                rem = digits[2:]
+            else:
+                cc = default_country_code
+                rem = digits
+
+        area = None
+        if cc == "1" and len(rem) == 10:
+            area = rem[:3]
+            line = f"{rem[3:6]}-{rem[6:]}"
+            formatted = f"+1 ({area}) {line}"
+            e164 = f"+1{rem}"
+        elif cc == "55" and len(rem) in (10, 11):
+            area = rem[:2]
+            rest = rem[2:]
+            split_idx = 5 if len(rest) == 9 else 4
+            line = f"{rest[:split_idx]}-{rest[split_idx:]}"
+            formatted = f"+55 ({area}) {line}"
+            e164 = f"+55{rem}"
+        elif len(rem) == 10:
+            area = rem[:3]
+            line = f"{rem[3:6]}-{rem[6:]}"
+            formatted = f"+{cc} ({area}) {line}"
+            e164 = f"+{cc}{rem}"
+        elif len(rem) == 7:
+            line = f"{rem[:3]}-{rem[3:]}"
+            formatted = f"+{cc} {line}"
+            e164 = f"+{cc}{rem}"
+        else:
+            line = rem
+            formatted = f"+{cc} {rem}"
+            e164 = f"+{cc}{rem}"
+            
+        return {
+            "country_code": cc,
+            "area_code": area,
+            "line_number": line,
+            "formatted": formatted,
+            "e164": e164
+        }
+
+    def ingest_phone_number(
+        self,
+        phone_str: str,
+        entity_id: Optional[str] = None,
+        default_country_code: str = "1",
+        phone_type: str = "mobile"
+    ) -> Optional[str]:
+        """
+        Parses and ingests a phone number into the graph hierarchy:
+        (entity) -[:reachable_by]-> (PhoneNumber) -[:part_of]-> (AreaCode) -[:part_of]-> (CountryCode).
+        Disambiguates area codes by topology (connecting to the matching country code).
+        Returns the PhoneNumber node_id.
+        """
+        parsed = self.parse_phone_number(phone_str, default_country_code=default_country_code)
+        if not parsed:
+            return None
+            
+        cc = parsed["country_code"]
+        area = parsed["area_code"]
+        line = parsed["line_number"]
+        formatted = parsed["formatted"]
+        e164 = parsed["e164"]
+        
+        # 1. Find or create CountryCode node
+        cc_clean = cc.lstrip("+")
+        cc_row = self.conn.execute(
+            """
+            SELECT id, properties FROM nodes 
+            WHERE type = 'CountryCode' 
+              AND (json_extract(properties, '$.code') = ? 
+                OR json_extract(properties, '$.code') = ? 
+                OR name = ? 
+                OR name = ?);
+            """,
+            (cc_clean, f"+{cc_clean}", f"+{cc_clean}", cc_clean)
+        ).fetchone()
+        if cc_row:
+            cc_id = cc_row["id"]
+            props = json.loads(cc_row["properties"] or "{}")
+            if props.get("code") != cc_clean:
+                props["code"] = cc_clean
+                self.conn.execute("UPDATE nodes SET properties = ? WHERE id = ?;", (json.dumps(props), cc_id))
+        else:
+            cc_id = self.upsert_node(
+                node_type="CountryCode",
+                name=f"+{cc_clean}",
+                properties={"code": cc_clean}
+            )
+            
+        # 2. Find or create AreaCode node (disambiguated by edge to CountryCode!)
+        area_id = None
+        if area:
+            area_row = self.conn.execute(
+                """
+                SELECT a.id FROM nodes a
+                JOIN edges e ON e.source_id = a.id AND e.target_id = ? AND e.relation = 'part_of'
+                WHERE a.type = 'AreaCode' AND (json_extract(a.properties, '$.code') = ? OR a.name = ? OR a.name = ?);
+                """,
+                (cc_id, area, f"({area})", area)
+            ).fetchone()
+            if area_row:
+                area_id = area_row["id"]
+            else:
+                area_id = self.upsert_node(
+                    node_type="AreaCode",
+                    name=f"({area})",
+                    properties={"code": area}
+                )
+                self.upsert_edge(area_id, cc_id, "part_of")
+                
+        # 3. Find or create PhoneNumber node
+        phone_row = self.conn.execute(
+            "SELECT id FROM nodes WHERE type = 'PhoneNumber' AND (json_extract(properties, '$.e164') = ? OR name = ?);",
+            (e164, formatted)
+        ).fetchone()
+        if phone_row:
+            phone_id = phone_row["id"]
+        else:
+            phone_id = self.upsert_node(
+                node_type="PhoneNumber",
+                name=formatted,
+                properties={"e164": e164, "line_number": line}
+            )
+            
+        # 4. Link PhoneNumber -> AreaCode (or CountryCode if no area code)
+        if area_id:
+            self.upsert_edge(phone_id, area_id, "part_of")
+        else:
+            self.upsert_edge(phone_id, cc_id, "part_of")
+            
+        # 5. Link entity -> PhoneNumber
+        if entity_id:
+            self.upsert_edge(entity_id, phone_id, "reachable_by", {"type": phone_type})
+            
+        self.conn.commit()
+        return phone_id
+
     def close(self):
         self.conn.close()
+

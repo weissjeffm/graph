@@ -43,7 +43,7 @@
       "type": "CountryCode",
       "name": "+1",
       "properties": {
-        "code": "+1"
+        "code": "1"
       }
     },
     {
@@ -65,17 +65,19 @@
     {
       "id": "phone_jeff",
       "type": "PhoneNumber",
-      "name": "555-0199",
+      "name": "+1 (212) 555-0100",
       "properties": {
-        "line_number": "5550199"
+        "line_number": "555-0100",
+        "e164": "+12125550100"
       }
     },
     {
       "id": "phone_coach_dave",
       "type": "PhoneNumber",
-      "name": "555-0144",
+      "name": "+1 (415) 555-0144",
       "properties": {
-        "line_number": "5550144"
+        "line_number": "555-0144",
+        "e164": "+14155550144"
       }
     },
     {
@@ -166,14 +168,14 @@
       "properties": {}
     },
     {
-      "source_id": "cc_us",
-      "target_id": "phone_jeff",
+      "source_id": "phone_jeff",
+      "target_id": "area_212",
       "relation": "part_of",
       "properties": {}
     },
     {
       "source_id": "area_212",
-      "target_id": "phone_jeff",
+      "target_id": "cc_us",
       "relation": "part_of",
       "properties": {}
     },
@@ -187,14 +189,14 @@
       }
     },
     {
-      "source_id": "cc_us",
-      "target_id": "phone_coach_dave",
+      "source_id": "phone_coach_dave",
+      "target_id": "area_415",
       "relation": "part_of",
       "properties": {}
     },
     {
       "source_id": "area_415",
-      "target_id": "phone_coach_dave",
+      "target_id": "cc_us",
       "relation": "part_of",
       "properties": {}
     },

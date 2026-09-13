@@ -446,7 +446,7 @@ class TestGraphEngine(unittest.TestCase):
 
         # 16. Test telecom decomposition traversal:
         q_telecom = """
-        MATCH (a:AreaCode {code: '212'})-[:part_of]->(pn:PhoneNumber)<-[:reachable_by]-(p:Person)
+        MATCH (p:Person)-[:reachable_by]->(pn:PhoneNumber)-[:part_of]->(a:AreaCode {code: '212'})
         RETURN p.name AS person, a.code AS area_code
         """
         res_tel = self.engine.execute_cypher(q_telecom)
@@ -924,8 +924,67 @@ class TestGraphEngine(unittest.TestCase):
         self.assertEqual(len(edges_after), 0)
         self.assertEqual(app.current_view_mode, "subgraph")
 
+    def test_26_phone_number_parsing_and_ingestion(self):
+        """Verifies phone number parsing, automated hierarchical ingestion, and topology-based disambiguation of shared area codes (e.g. 212 in US vs 212 in Turkey)."""
+        # 1. Test parse_phone_number
+        us_parsed = self.engine.parse_phone_number("+1 (212) 555-0100")
+        self.assertIsNotNone(us_parsed)
+        self.assertEqual(us_parsed["country_code"], "1")
+        self.assertEqual(us_parsed["area_code"], "212")
+        self.assertEqual(us_parsed["e164"], "+12125550100")
+        self.assertEqual(us_parsed["formatted"], "+1 (212) 555-0100")
+
+        br_parsed = self.engine.parse_phone_number("+55 41 9183-9688")
+        self.assertIsNotNone(br_parsed)
+        self.assertEqual(br_parsed["country_code"], "55")
+        self.assertEqual(br_parsed["area_code"], "41")
+        self.assertEqual(br_parsed["e164"], "+554191839688")
+
+        tr_parsed = self.engine.parse_phone_number("+90 212 555-0200")
+        self.assertIsNotNone(tr_parsed)
+        self.assertEqual(tr_parsed["country_code"], "90")
+        self.assertEqual(tr_parsed["area_code"], "212")
+        self.assertEqual(tr_parsed["e164"], "+902125550200")
+
+        # 2. Test ingest_phone_number for two distinct people with area code 212 in different countries
+        self.engine.upsert_node("person_nyc_contact", "Person", "NYC Contact", {"first_name": "NYC", "last_name": "Contact"})
+        self.engine.upsert_node("person_ist_contact", "Person", "Istanbul Contact", {"first_name": "Istanbul", "last_name": "Contact"})
+
+        phone_nyc_id = self.engine.ingest_phone_number("+1 212 555-0100", entity_id="person_nyc_contact")
+        phone_ist_id = self.engine.ingest_phone_number("+90 212 555-0200", entity_id="person_ist_contact")
+
+        self.assertIsNotNone(phone_nyc_id)
+        self.assertIsNotNone(phone_ist_id)
+        self.assertNotEqual(phone_nyc_id, phone_ist_id)
+
+        # 3. Test Cypher query disambiguation: each 212 area code resolves to its respective country code
+        q_us = """
+        MATCH (p:Person)-[:reachable_by]->(pn:PhoneNumber)-[:part_of]->(a:AreaCode {code: '212'})-[:part_of]->(c:CountryCode {code: '1'})
+        WHERE p.id IN ('person_nyc_contact', 'person_ist_contact')
+        RETURN p.name AS person, a.name AS area, c.name AS country
+        """
+        res_us = self.engine.execute_cypher(q_us)
+        self.assertEqual(len(res_us.rows), 1)
+        self.assertEqual(res_us.rows[0]["person"], "NYC Contact")
+        self.assertEqual(res_us.rows[0]["country"], "+1")
+
+        q_tr = """
+        MATCH (p:Person)-[:reachable_by]->(pn:PhoneNumber)-[:part_of]->(a:AreaCode {code: '212'})-[:part_of]->(c:CountryCode {code: '90'})
+        WHERE p.id IN ('person_nyc_contact', 'person_ist_contact')
+        RETURN p.name AS person, a.name AS area, c.name AS country
+        """
+        res_tr = self.engine.execute_cypher(q_tr)
+        self.assertEqual(len(res_tr.rows), 1)
+        self.assertEqual(res_tr.rows[0]["person"], "Istanbul Contact")
+        self.assertEqual(res_tr.rows[0]["country"], "+90")
+
+        # 4. Clean up test nodes
+        self.engine.delete_node("person_nyc_contact")
+        self.engine.delete_node("person_ist_contact")
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
 

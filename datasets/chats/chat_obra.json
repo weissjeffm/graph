@@ -70,15 +70,17 @@
       "type": "CountryCode",
       "name": "+55",
       "properties": {
-        "code": "+55"
+        "code": "55",
+        "plan": "Brazil"
       }
     },
     {
       "id": "area_41",
       "type": "AreaCode",
-      "name": "41",
+      "name": "(41)",
       "properties": {
-        "code": "41"
+        "code": "41",
+        "region": "Curitiba"
       }
     },
     {
@@ -4039,14 +4041,8 @@
       "properties": {}
     },
     {
-      "source_id": "cc_br",
-      "target_id": "phone_otavio_nobel_automacao_estud_1",
-      "relation": "part_of",
-      "properties": {}
-    },
-    {
-      "source_id": "area_41",
-      "target_id": "phone_otavio_nobel_automacao_estud_1",
+      "source_id": "phone_otavio_nobel_automacao_estud_1",
+      "target_id": "area_41",
       "relation": "part_of",
       "properties": {}
     },
@@ -4150,14 +4146,8 @@
       "properties": {}
     },
     {
-      "source_id": "cc_br",
-      "target_id": "phone_felipe_serralheria_santos_2",
-      "relation": "part_of",
-      "properties": {}
-    },
-    {
-      "source_id": "area_41",
-      "target_id": "phone_felipe_serralheria_santos_2",
+      "source_id": "phone_felipe_serralheria_santos_2",
+      "target_id": "area_41",
       "relation": "part_of",
       "properties": {}
     },
@@ -4261,14 +4251,8 @@
       "properties": {}
     },
     {
-      "source_id": "cc_br",
-      "target_id": "phone_anderson_pintura_protecnica_3",
-      "relation": "part_of",
-      "properties": {}
-    },
-    {
-      "source_id": "area_41",
-      "target_id": "phone_anderson_pintura_protecnica_3",
+      "source_id": "phone_anderson_pintura_protecnica_3",
+      "target_id": "area_41",
       "relation": "part_of",
       "properties": {}
     },
@@ -4456,14 +4440,8 @@
       "properties": {}
     },
     {
-      "source_id": "cc_br",
-      "target_id": "phone_higienizai_impermeabilizacao_4",
-      "relation": "part_of",
-      "properties": {}
-    },
-    {
-      "source_id": "area_41",
-      "target_id": "phone_higienizai_impermeabilizacao_4",
+      "source_id": "phone_higienizai_impermeabilizacao_4",
+      "target_id": "area_41",
       "relation": "part_of",
       "properties": {}
     },
@@ -6295,14 +6273,8 @@
       "properties": {}
     },
     {
-      "source_id": "cc_br",
-      "target_id": "phone_sindico_claudinei_joly_5",
-      "relation": "part_of",
-      "properties": {}
-    },
-    {
-      "source_id": "area_41",
-      "target_id": "phone_sindico_claudinei_joly_5",
+      "source_id": "phone_sindico_claudinei_joly_5",
+      "target_id": "area_41",
       "relation": "part_of",
       "properties": {}
     },
@@ -7645,6 +7617,12 @@
       "source_id": "person_danielle_duma",
       "target_id": "msg_obra_0329",
       "relation": "sent",
+      "properties": {}
+    },
+    {
+      "source_id": "area_41",
+      "target_id": "cc_br",
+      "relation": "part_of",
       "properties": {}
     }
   ]
