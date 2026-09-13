@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QGraphicsScene, QGraphicsView, QGroupBox, QHBoxLayout, QHeaderView,
     QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMainWindow, QMenu, QMessageBox, QPinchGesture, QPushButton,
-    QSlider, QSpinBox, QSplitter, QStyleFactory, QTableWidget,
+    QSizePolicy, QSlider, QSpinBox, QSplitter, QStatusBar, QStyleFactory, QTableWidget,
     QTableWidgetItem, QTabWidget, QTextEdit, QVBoxLayout, QWidget
 )
 
@@ -849,7 +849,15 @@ class GraphExplorerApp(QMainWindow):
         self.engine = GraphEngine(self.db_path)
         
         self.setWindowTitle("Graph Node Explorer & Editor - SQLite Property Graph")
-        self.resize(1350, 880)
+        screen = QApplication.primaryScreen()
+        if screen:
+            avail = screen.availableGeometry()
+            target_w = min(1200, int(avail.width() * 0.85))
+            target_h = min(800, int(avail.height() * 0.85))
+            self.resize(max(800, target_w), max(550, target_h))
+        else:
+            self.resize(1150, 750)
+        self.setMinimumSize(640, 480)
         self.setStyleSheet("""
             QMainWindow { background-color: #111827; color: #F9FAFB; }
             QWidget { background-color: #111827; color: #F9FAFB; font-family: 'Segoe UI', 'Ubuntu', sans-serif; }
@@ -917,116 +925,126 @@ class GraphExplorerApp(QMainWindow):
         main_layout = QVBoxLayout(main_widget)
         main_layout.setContentsMargins(10, 10, 10, 10)
         
-        # 1. Top Toolbar
-        toolbar = QHBoxLayout()
+        # 1. Top Control Bar (Two compact, responsive rows)
+        toolbar_container = QVBoxLayout()
+        toolbar_container.setSpacing(4)
+        toolbar_container.setContentsMargins(0, 0, 0, 0)
         
-        toolbar.addWidget(QLabel("View Mode:"))
+        # Row 1: View Mode, Search, and Canvas Navigation
+        row1 = QHBoxLayout()
+        row1.setSpacing(6)
+        
+        row1.addWidget(QLabel("View:"))
         self.mode_combo = QComboBox()
+        self.mode_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.mode_combo.setMinimumContentsLength(12)
         self.mode_combo.addItems(["Data Entities Only", "Schema / Metamodel Only", "All Nodes (Data + Schema)"])
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
-        toolbar.addWidget(self.mode_combo)
+        row1.addWidget(self.mode_combo)
         
-        toolbar.addSpacing(15)
+        row1.addSpacing(6)
         
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Search graph (FTS5: Serena, Practice, Coach)...")
+        self.search_input.setMinimumWidth(80)
         self.search_input.returnPressed.connect(self._on_search)
-        toolbar.addWidget(self.search_input)
+        row1.addWidget(self.search_input)
         
         search_btn = QPushButton("Search")
         search_btn.clicked.connect(self._on_search)
-        toolbar.addWidget(search_btn)
+        row1.addWidget(search_btn)
         
-        toolbar.addSpacing(15)
+        row1.addStretch()
+        
+        zoom_in_btn = QPushButton("🔍 +")
+        zoom_in_btn.setObjectName("secondaryBtn")
+        zoom_in_btn.setToolTip("Zoom In")
+        zoom_in_btn.clicked.connect(lambda: self.view.apply_zoom(1.2))
+        row1.addWidget(zoom_in_btn)
+        
+        zoom_out_btn = QPushButton("🔍 -")
+        zoom_out_btn.setObjectName("secondaryBtn")
+        zoom_out_btn.setToolTip("Zoom Out")
+        zoom_out_btn.clicked.connect(lambda: self.view.apply_zoom(1.0 / 1.2))
+        row1.addWidget(zoom_out_btn)
+        
+        fit_btn = QPushButton("Fit In View")
+        fit_btn.setObjectName("secondaryBtn")
+        fit_btn.setToolTip("Fit all visible nodes in canvas view")
+        fit_btn.clicked.connect(self._fit_in_view)
+        row1.addWidget(fit_btn)
+        
+        relayout_btn = QPushButton("Re-Layout")
+        relayout_btn.setObjectName("secondaryBtn")
+        relayout_btn.setToolTip("Re-run force-directed physics layout")
+        relayout_btn.clicked.connect(lambda: self.view.start_physics(140))
+        row1.addWidget(relayout_btn)
+        
+        toolbar_container.addLayout(row1)
+        
+        # Row 2: Visibility Filters and Hub Clustering
+        row2 = QHBoxLayout()
+        row2.setSpacing(8)
         
         self.chk_show_ids = QCheckBox("Show Node IDs")
-        self.chk_show_ids.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_show_ids.setStyleSheet("color: #D1D5DB; font-size: 11px;")
         self.chk_show_ids.toggled.connect(self._on_toggle_show_ids)
-        toolbar.addWidget(self.chk_show_ids)
+        row2.addWidget(self.chk_show_ids)
         
-        toolbar.addSpacing(10)
-
+        self.chk_show_messages = QCheckBox("Show Messages")
+        self.chk_show_messages.setStyleSheet("color: #D1D5DB; font-size: 11px;")
+        self.chk_show_messages.setChecked(True)
+        self.chk_show_messages.setToolTip("In Data View, toggle display of individual Message nodes on the canvas")
+        self.chk_show_messages.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        row2.addWidget(self.chk_show_messages)
+        
         self.chk_show_primitives = QCheckBox("Show Primitives")
-        self.chk_show_primitives.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_show_primitives.setStyleSheet("color: #D1D5DB; font-size: 11px;")
         self.chk_show_primitives.setChecked(True)
         self.chk_show_primitives.setToolTip("In Schema View, toggle visibility of primitive types (String, Integer, Float, DateTime)")
         self.chk_show_primitives.toggled.connect(self._on_toggle_show_primitives)
         self.chk_show_primitives.setVisible(False)
-        toolbar.addWidget(self.chk_show_primitives)
+        row2.addWidget(self.chk_show_primitives)
         
-        toolbar.addSpacing(10)
-
-        self.chk_show_messages = QCheckBox("Show Messages")
-        self.chk_show_messages.setStyleSheet("color: #D1D5DB; font-size: 12px;")
-        self.chk_show_messages.setChecked(True)
-        self.chk_show_messages.setToolTip("In Data View, toggle display of individual Message nodes on the canvas")
-        self.chk_show_messages.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
-        self.chk_show_messages.setVisible(True)
-        toolbar.addWidget(self.chk_show_messages)
+        row2.addSpacing(10)
         
-        toolbar.addSpacing(10)
-
         self.chk_auto_collapse = QCheckBox("Auto-Collapse")
-        self.chk_auto_collapse.setStyleSheet("color: #D1D5DB; font-size: 12px;")
+        self.chk_auto_collapse.setStyleSheet("color: #D1D5DB; font-size: 11px;")
         self.chk_auto_collapse.setChecked(True)
         self.chk_auto_collapse.setToolTip("Automatically collapse dense hub nodes (> N neighbors) into a single cluster node")
         self.chk_auto_collapse.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
-        toolbar.addWidget(self.chk_auto_collapse)
+        row2.addWidget(self.chk_auto_collapse)
 
         lbl_thresh = QLabel(">")
-        lbl_thresh.setStyleSheet("color: #9CA3AF; font-size: 12px; font-weight: bold;")
-        toolbar.addWidget(lbl_thresh)
+        lbl_thresh.setStyleSheet("color: #9CA3AF; font-size: 11px; font-weight: bold;")
+        row2.addWidget(lbl_thresh)
 
         self.spin_collapse_thresh = QSpinBox()
         self.spin_collapse_thresh.setRange(2, 500)
         self.spin_collapse_thresh.setValue(10)
         self.spin_collapse_thresh.setToolTip("Hub neighbor threshold: nodes with more than N neighbors will be collapsed")
-        self.spin_collapse_thresh.setFixedWidth(52)
+        self.spin_collapse_thresh.setFixedWidth(50)
         self.spin_collapse_thresh.valueChanged.connect(lambda: self.load_graph_data(mode=self._current_mode()))
-        toolbar.addWidget(self.spin_collapse_thresh)
+        row2.addWidget(self.spin_collapse_thresh)
 
-        toolbar.addSpacing(4)
+        row2.addSpacing(4)
 
         btn_collapse_all = QPushButton("📦 Collapse")
         btn_collapse_all.setObjectName("secondaryBtn")
         btn_collapse_all.setToolTip("Collapse all high-degree hub nodes into single cluster nodes")
         btn_collapse_all.clicked.connect(self.collapse_all_hubs)
-        toolbar.addWidget(btn_collapse_all)
+        row2.addWidget(btn_collapse_all)
 
         btn_expand_all = QPushButton("🌐 Expand All")
         btn_expand_all.setObjectName("secondaryBtn")
         btn_expand_all.setToolTip("Expand all collapsed clusters on the canvas")
         btn_expand_all.clicked.connect(self.expand_all_nodes)
-        toolbar.addWidget(btn_expand_all)
+        row2.addWidget(btn_expand_all)
         
-        toolbar.addSpacing(10)
+        row2.addStretch()
+        toolbar_container.addLayout(row2)
         
-        zoom_in_btn = QPushButton("🔍 +")
-        zoom_in_btn.setObjectName("secondaryBtn")
-        zoom_in_btn.clicked.connect(lambda: self.view.apply_zoom(1.2))
-        toolbar.addWidget(zoom_in_btn)
-        
-        zoom_out_btn = QPushButton("🔍 -")
-        zoom_out_btn.setObjectName("secondaryBtn")
-        zoom_out_btn.clicked.connect(lambda: self.view.apply_zoom(1.0 / 1.2))
-        toolbar.addWidget(zoom_out_btn)
-        
-        fit_btn = QPushButton("Fit In View")
-        fit_btn.setObjectName("secondaryBtn")
-        fit_btn.clicked.connect(self._fit_in_view)
-        toolbar.addWidget(fit_btn)
-        
-        relayout_btn = QPushButton("Re-Layout Physics")
-        relayout_btn.setObjectName("secondaryBtn")
-        relayout_btn.clicked.connect(lambda: self.view.start_physics(140))
-        toolbar.addWidget(relayout_btn)
-        
-        toolbar.addStretch()
-        self.lbl_canvas_status = QLabel("")
-        self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
-        toolbar.addWidget(self.lbl_canvas_status)
-        
-        main_layout.addLayout(toolbar)
+        main_layout.addLayout(toolbar_container)
         
         # 2. Central Splitter
         splitter = QSplitter(Qt.Horizontal)
@@ -1046,7 +1064,7 @@ class GraphExplorerApp(QMainWindow):
         
         # Right Panel Tabs
         self.right_panel = QTabWidget()
-        self.right_panel.setMinimumWidth(400)
+        self.right_panel.setMinimumWidth(320)
         
         # Tab 1: Inspector & Editor
         self.tab_inspector = self._build_inspector_tab()
@@ -1070,6 +1088,15 @@ class GraphExplorerApp(QMainWindow):
         
         main_layout.addWidget(splitter)
         self.setCentralWidget(main_widget)
+        
+        # 3. Dedicated Bottom Status Bar
+        status_bar = self.statusBar()
+        status_bar.setStyleSheet("QStatusBar { background-color: #0F172A; color: #94A3B8; border-top: 1px solid #1F2937; font-size: 11px; }")
+        self.lbl_canvas_status = QLabel("Ready")
+        self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px; padding: 2px 8px;")
+        self.lbl_canvas_status.setMinimumWidth(50)
+        self.lbl_canvas_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        status_bar.addWidget(self.lbl_canvas_status, 1)
 
     def _on_toggle_show_ids(self, checked: bool):
         NodeItem.show_node_ids = checked
@@ -1296,6 +1323,8 @@ class GraphExplorerApp(QMainWindow):
         f_top = QHBoxLayout()
         f_top.addWidget(QLabel("Templates:"))
         self.combo_cypher_templates = QComboBox()
+        self.combo_cypher_templates.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.combo_cypher_templates.setMinimumContentsLength(18)
         self.combo_cypher_templates.addItem("--- Select a Query Template ---", "")
         self.combo_cypher_templates.addItem("1. Athletes in Organizations", "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p.first_name, p.last_name, o.name")
         self.combo_cypher_templates.addItem("2. Family Daughters (Macro)", "MATCH (s)-[:daughter_of]->(p)\nWHERE p.name CONTAINS 'Jeff'\nRETURN s.name, p.name")
@@ -1322,33 +1351,42 @@ class GraphExplorerApp(QMainWindow):
         self.txt_cypher_input.setText("MATCH (c:ChatSession)-[:has_part]->(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at")
         layout.addWidget(self.txt_cypher_input)
         
-        # 3. Action Buttons
-        btn_bar = QHBoxLayout()
+        # 3. Action Buttons (Two compact rows)
+        btn_bar = QVBoxLayout()
+        btn_bar.setSpacing(4)
+        
+        row_run = QHBoxLayout()
+        row_run.setSpacing(6)
         self.btn_run_cypher = QPushButton("▶ Run Query")
         self.btn_run_cypher.setStyleSheet("background-color: #059669; color: white; font-weight: bold; padding: 5px 12px;")
         self.btn_run_cypher.clicked.connect(self._on_run_cypher)
-        btn_bar.addWidget(self.btn_run_cypher)
+        row_run.addWidget(self.btn_run_cypher)
         
         self.btn_render_subgraph = QPushButton("🌐 Render Subgraph")
         self.btn_render_subgraph.setObjectName("secondaryBtn")
         self.btn_render_subgraph.setToolTip("Render only the matched nodes and edges on the canvas (fast, isolated, and responsive)")
         self.btn_render_subgraph.clicked.connect(self._on_render_cypher_subgraph)
-        btn_bar.addWidget(self.btn_render_subgraph)
+        row_run.addWidget(self.btn_render_subgraph)
+        btn_bar.addLayout(row_run)
         
+        row_tools = QHBoxLayout()
+        row_tools.setSpacing(6)
         self.btn_expand_cypher = QPushButton("Expand Macros")
         self.btn_expand_cypher.setObjectName("secondaryBtn")
         self.btn_expand_cypher.clicked.connect(self._on_expand_cypher)
-        btn_bar.addWidget(self.btn_expand_cypher)
+        row_tools.addWidget(self.btn_expand_cypher)
         
-        self.chk_cypher_highlight = QCheckBox("Highlight on Graph")
+        self.chk_cypher_highlight = QCheckBox("Highlight")
         self.chk_cypher_highlight.setChecked(True)
+        self.chk_cypher_highlight.setToolTip("Highlight matched nodes and edges on the graph canvas")
         self.chk_cypher_highlight.setStyleSheet("color: #D1D5DB; font-size: 11px;")
-        btn_bar.addWidget(self.chk_cypher_highlight)
+        row_tools.addWidget(self.chk_cypher_highlight)
         
         btn_clear = QPushButton("Reset Graph")
         btn_clear.setObjectName("secondaryBtn")
         btn_clear.clicked.connect(self._clear_cypher_highlight)
-        btn_bar.addWidget(btn_clear)
+        row_tools.addWidget(btn_clear)
+        btn_bar.addLayout(row_tools)
         layout.addLayout(btn_bar)
         
         # 4. Status Bar
