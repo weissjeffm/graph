@@ -3,6 +3,7 @@ Test suite for GraphEngine and SQLite Property Graph.
 """
 
 import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import unittest
 from graph_engine import GraphEngine
 
@@ -628,6 +629,39 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("title", evt_template)
         self.assertIn("time_range", evt_template)
         self.assertIn("ticket_price", evt_template)
+
+    def test_19_gui_schema_property_form(self):
+        # Verify SchemaPropertyForm generates typed primitive inputs and correctly extracts values
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import SchemaPropertyForm
+
+        app = QApplication.instance() or QApplication([])
+        form = SchemaPropertyForm(self.engine, show_extra_json=True)
+
+        # Test Person schema fields
+        form.set_type_and_values("Person", {"first_name": "Carol", "last_name": "Danvers", "custom_prop": 999})
+        widgets = form._widgets
+        self.assertIn("first_name", widgets)
+        self.assertIn("last_name", widgets)
+        self.assertIn("birthday", widgets)
+        self.assertIn("gender", widgets)
+        self.assertIn("phone", widgets)
+        self.assertIn("email", widgets)
+
+        extracted = form.get_properties()
+        self.assertEqual(extracted["first_name"], "Carol")
+        self.assertEqual(extracted["last_name"], "Danvers")
+        self.assertEqual(extracted["custom_prop"], 999)
+
+        # Test switching to Document
+        form.set_type_and_values("Document", {"title": "Design Spec", "mime_type": "text/markdown"})
+        doc_widgets = form._widgets
+        self.assertIn("title", doc_widgets)
+        self.assertIn("mime_type", doc_widgets)
+        self.assertIn("summary", doc_widgets)
+        doc_extracted = form.get_properties()
+        self.assertEqual(doc_extracted["title"], "Design Spec")
+        self.assertEqual(doc_extracted["mime_type"], "text/markdown")
 
 
 if __name__ == "__main__":

@@ -840,6 +840,158 @@ class GraphView(QGraphicsView):
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")
 
 
+class SchemaPropertyForm(QWidget):
+    """
+    Dynamic schema-driven form editor that renders labeled input controls for primitive
+    and declared schema fields based on the type's metamodel definition, with an optional
+    section for raw JSON / extra undeclared properties.
+    """
+    changed = Signal()
+
+    def __init__(self, engine: GraphEngine, parent=None, show_extra_json=True):
+        super().__init__(parent)
+        self.engine = engine
+        self.show_extra_json = show_extra_json
+        self.layout = QFormLayout(self)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(6)
+        self._fields = []
+        self._widgets = {}
+        self._extra_props = {}
+        self.txt_extra_json = None
+        self._updating = False
+
+    def set_type_and_values(self, node_type: str, properties: Optional[Dict[str, Any]] = None, use_defaults: bool = False):
+        self._updating = True
+        # Clear existing layout items
+        while self.layout.count() > 0:
+            item = self.layout.takeAt(0)
+            w = item.widget()
+            if w:
+                w.deleteLater()
+        self._widgets.clear()
+        self._extra_props.clear()
+
+        if properties is None:
+            properties = {}
+        if use_defaults and not properties:
+            properties = self.engine.get_type_template_properties(node_type)
+
+        fields = self.engine.get_type_fields(node_type)
+        if not fields:
+            fmt = self.engine.get_type_format_string(node_type)
+            if fmt:
+                import re
+                vars_found = re.findall(r'\$([a-zA-Z0-9_]+)', fmt)
+                if vars_found:
+                    fields = [{'name': v, 'type': 'String', 'required': False} for v in vars_found]
+            if not fields:
+                fields = [{'name': 'name', 'type': 'String', 'required': True}]
+
+        self._fields = fields
+        declared_names = set()
+
+        for f in fields:
+            fname = f['name']
+            ftype = f.get('type', 'String')
+            req = f.get('required', False)
+            declared_names.add(fname)
+            val = properties.get(fname, None)
+
+            lbl_text = fname.replace('_', ' ').title()
+            if req:
+                lbl_text += ' *'
+            lbl = QLabel(lbl_text + ':')
+            lbl.setStyleSheet('color: #E5E7EB; font-size: 11px; font-weight: 500;')
+
+            if ftype == 'Boolean':
+                chk = QCheckBox()
+                chk.setChecked(bool(val) if val is not None else False)
+                chk.stateChanged.connect(self._on_field_changed)
+                self._widgets[fname] = ('bool', chk)
+                self.layout.addRow(lbl, chk)
+            else:
+                edit = QLineEdit()
+                edit.setStyleSheet('font-size: 11px; padding: 4px;')
+                if val is not None:
+                    if isinstance(val, (dict, list)):
+                        edit.setText(json.dumps(val))
+                    else:
+                        edit.setText(str(val))
+                if ftype == 'DateTime':
+                    edit.setPlaceholderText('YYYY-MM-DD or ISO 8601')
+                elif ftype == 'Integer':
+                    edit.setPlaceholderText('Integer number (e.g. 42)')
+                elif ftype == 'Float':
+                    edit.setPlaceholderText('Decimal number (e.g. 3.14)')
+                elif ftype in ('GeoPoint', 'Money', 'TimeRange'):
+                    edit.setPlaceholderText(f'{ftype} object or JSON')
+                edit.textChanged.connect(self._on_field_changed)
+                self._widgets[fname] = (ftype, edit)
+                self.layout.addRow(lbl, edit)
+
+        # Undeclared extra properties
+        extra = {k: v for k, v in properties.items() if k not in declared_names}
+        if self.show_extra_json:
+            self.txt_extra_json = QTextEdit()
+            self.txt_extra_json.setMaximumHeight(55)
+            self.txt_extra_json.setStyleSheet('font-family: monospace; font-size: 10px; background-color: #111827; color: #9CA3AF;')
+            if extra:
+                self.txt_extra_json.setText(json.dumps(extra, indent=2))
+            else:
+                self.txt_extra_json.setText('{}')
+            self.txt_extra_json.textChanged.connect(self._on_field_changed)
+            lbl_extra = QLabel('Extra JSON:')
+            lbl_extra.setStyleSheet('color: #9CA3AF; font-size: 10px;')
+            self.layout.addRow(lbl_extra, self.txt_extra_json)
+        else:
+            self._extra_props = extra
+
+        self._updating = False
+
+    def _on_field_changed(self, *args):
+        if not self._updating:
+            self.changed.emit()
+
+    def get_properties(self) -> Dict[str, Any]:
+        props = {}
+        for fname, (wtype, widget) in self._widgets.items():
+            if wtype == 'bool':
+                props[fname] = widget.isChecked()
+            else:
+                text = widget.text().strip()
+                if text:
+                    if wtype == 'Integer':
+                        try:
+                            props[fname] = int(text)
+                            continue
+                        except ValueError:
+                            pass
+                    elif wtype == 'Float':
+                        try:
+                            props[fname] = float(text)
+                            continue
+                        except ValueError:
+                            pass
+                    if (text.startswith('{') and text.endswith('}')) or (text.startswith('[') and text.endswith(']')):
+                        try:
+                            props[fname] = json.loads(text)
+                            continue
+                        except Exception:
+                            pass
+                    props[fname] = text
+        if self.show_extra_json and self.txt_extra_json:
+            try:
+                extra = json.loads(self.txt_extra_json.toPlainText().strip() or '{}')
+                if isinstance(extra, dict):
+                    props.update(extra)
+            except Exception:
+                pass
+        elif self._extra_props:
+            props.update(self._extra_props)
+        return props
+
+
 class GraphExplorerApp(QMainWindow):
     """Main Application Window with Interactive Graph Editing."""
     
@@ -1139,22 +1291,16 @@ class GraphExplorerApp(QMainWindow):
         
         self.edit_node_type = QComboBox()
         self.edit_node_type.addItems(self.engine.get_schema_vocabulary()["node_types"])
-        self.edit_node_type.currentTextChanged.connect(self._update_node_preview)
+        self.edit_node_type.currentTextChanged.connect(self._on_inspector_type_changed)
         f_node.addRow("Type:", self.edit_node_type)
         
         self.lbl_node_format_rule = QLabel("")
         self.lbl_node_format_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
         f_node.addRow("Format Rule:", self.lbl_node_format_rule)
         
-        self.lbl_node_declared_fields = QLabel("(None)")
-        self.lbl_node_declared_fields.setStyleSheet("color: #34D399; font-size: 11px;")
-        self.lbl_node_declared_fields.setWordWrap(True)
-        f_node.addRow("Schema Fields:", self.lbl_node_declared_fields)
-        
-        self.edit_node_props = QTextEdit()
-        self.edit_node_props.setMaximumHeight(130)
-        self.edit_node_props.textChanged.connect(self._update_node_preview)
-        f_node.addRow("JSON Props:", self.edit_node_props)
+        self.form_node_props = SchemaPropertyForm(self.engine, show_extra_json=True)
+        self.form_node_props.changed.connect(self._update_node_preview)
+        f_node.addRow(self.form_node_props)
         
         self.lbl_node_cluster_info = QLabel("")
         self.lbl_node_cluster_info.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
@@ -1230,6 +1376,18 @@ class GraphExplorerApp(QMainWindow):
         
         return widget
 
+    def _on_inspector_type_changed(self, new_type: str):
+        if not self.selected_node_item or self.edit_node_type.signalsBlocked():
+            return
+        new_type = new_type.strip()
+        if not new_type:
+            return
+        fmt = self.engine.get_type_format_string(new_type)
+        self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+        current_props = self.form_node_props.get_properties()
+        self.form_node_props.set_type_and_values(new_type, current_props, use_defaults=False)
+        self._update_node_preview()
+
     def _update_node_preview(self):
         if not self.selected_node_item:
             return
@@ -1237,7 +1395,7 @@ class GraphExplorerApp(QMainWindow):
         fmt = self.engine.get_type_format_string(node_type)
         self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
         try:
-            props = json.loads(self.edit_node_props.toPlainText().strip() or "{}")
+            props = self.form_node_props.get_properties()
             computed = self.engine.format_node_label(node_type, props, node_id=self.edit_node_id.text())
             self.lbl_node_display_title.setText(computed)
         except Exception:
@@ -1428,10 +1586,9 @@ class GraphExplorerApp(QMainWindow):
         self.lbl_add_format_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
         f1.addRow("Format Rule:", self.lbl_add_format_rule)
         
-        self.in_node_props = QTextEdit("{}")
-        self.in_node_props.setMaximumHeight(110)
-        self.in_node_props.textChanged.connect(self._update_add_tab_preview)
-        f1.addRow("Properties (JSON):", self.in_node_props)
+        self.form_add_props = SchemaPropertyForm(self.engine, show_extra_json=True)
+        self.form_add_props.changed.connect(self._update_add_tab_preview)
+        f1.addRow(self.form_add_props)
         
         self.lbl_add_preview = QLabel("Preview: ")
         self.lbl_add_preview.setStyleSheet("color: #60A5FA; font-weight: bold;")
@@ -1447,24 +1604,20 @@ class GraphExplorerApp(QMainWindow):
         return widget
 
     def _update_add_tab_preview(self):
-        ntype = self.in_node_type.currentText()
+        ntype = self.in_node_type.currentText().strip()
         fmt = self.engine.get_type_format_string(ntype)
         self.lbl_add_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
         
-        # Pre-fill starter JSON properties based on schema definition
         if not hasattr(self, "_last_add_type") or self._last_add_type != ntype:
             self._last_add_type = ntype
-            template = self.engine.get_type_template_properties(ntype)
-            self.in_node_props.blockSignals(True)
-            self.in_node_props.setText(json.dumps(template, indent=2))
-            self.in_node_props.blockSignals(False)
+            self.form_add_props.set_type_and_values(ntype, use_defaults=True)
             
         try:
-            props = json.loads(self.in_node_props.toPlainText().strip() or "{}")
+            props = self.form_add_props.get_properties()
             computed = self.engine.format_node_label(ntype, props)
             self.lbl_add_preview.setText(f"Preview: {computed}")
         except Exception:
-            self.lbl_add_preview.setText("Preview: (Invalid JSON)")
+            self.lbl_add_preview.setText("Preview: (Invalid values)")
 
     def _current_mode(self) -> str:
         modes = ["data", "schema", "all"]
@@ -1930,28 +2083,19 @@ class GraphExplorerApp(QMainWindow):
                 self.lbl_node_cluster_info.setText("Active (1 connection)")
                 self.btn_toggle_cluster.setVisible(False)
         
+        self.edit_node_type.blockSignals(True)
         idx = self.edit_node_type.findText(node_item.node_type)
         if idx >= 0:
             self.edit_node_type.setCurrentIndex(idx)
         else:
             self.edit_node_type.setEditText(node_item.node_type)
+        self.edit_node_type.blockSignals(False)
             
         fmt = self.engine.get_type_format_string(node_item.node_type)
         self.lbl_node_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
         
-        # Populate Declared Schema Fields
-        lookup_type = node_item.name if node_item.node_type in ("NodeType", "ValueType") else node_item.node_type
-        fields = self.engine.get_type_fields(lookup_type)
-        if fields:
-            field_strs = [f"{f['name']}: {f['type']}{' *' if f['required'] else ''}" for f in fields]
-            self.lbl_node_declared_fields.setText(", ".join(field_strs))
-        else:
-            self.lbl_node_declared_fields.setText("(None declared)")
-        
-        formatted_json = json.dumps(node_item.properties, indent=2)
-        self.edit_node_props.blockSignals(True)
-        self.edit_node_props.setText(formatted_json)
-        self.edit_node_props.blockSignals(False)
+        # Populate dynamic schema-driven form for node properties
+        self.form_node_props.set_type_and_values(node_item.node_type, node_item.properties)
         
         # Populate ALL Neighbors (visible on canvas as well as collapsed in memory/clusters)
         self.list_neighbors.clear()
@@ -2044,13 +2188,7 @@ class GraphExplorerApp(QMainWindow):
             return
         node_id = self.edit_node_id.text().strip()
         node_type = self.edit_node_type.currentText().strip()
-        props_str = self.edit_node_props.toPlainText().strip() or "{}"
-        
-        try:
-            props = json.loads(props_str)
-        except Exception as e:
-            QMessageBox.warning(self, "JSON Error", f"Invalid JSON properties:\n{e}")
-            return
+        props = self.form_node_props.get_properties()
             
         computed_name = self.engine.format_node_label(node_type, props, node_id=node_id)
         self.engine.upsert_node(node_id=node_id, node_type=node_type, name=computed_name, properties=props)
@@ -2219,76 +2357,28 @@ class GraphExplorerApp(QMainWindow):
         lbl_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
         form.addRow("Format Rule:", lbl_rule)
         
-        props_container = QWidget()
-        props_layout = QFormLayout(props_container)
-        props_layout.setContentsMargins(0, 0, 0, 0)
-        form.addRow(props_container)
-        
-        in_field1 = QLineEdit()
-        in_field2 = QLineEdit()
-        lbl_field1 = QLabel("First Name:")
-        lbl_field2 = QLabel("Last Name:")
-        props_layout.addRow(lbl_field1, in_field1)
-        props_layout.addRow(lbl_field2, in_field2)
-        
-        in_extra_props = QTextEdit("{}")
-        in_extra_props.setMaximumHeight(70)
-        form.addRow("Extra JSON Props:", in_extra_props)
+        form_props = SchemaPropertyForm(self.engine, parent=dialog, show_extra_json=True)
+        form.addRow(form_props)
         
         lbl_preview = QLabel("Preview: ")
         lbl_preview.setStyleSheet("color: #60A5FA; font-weight: bold;")
         form.addRow("Live Label:", lbl_preview)
         
         def _update_dialog_fields():
-            ntype = in_type.currentText()
+            ntype = in_type.currentText().strip()
             fmt = self.engine.get_type_format_string(ntype)
             lbl_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
-            template = self.engine.get_type_template_properties(ntype)
-            in_extra_props.setText(json.dumps(template, indent=2))
-            if ntype == "Person":
-                lbl_field1.setText("First Name:")
-                lbl_field2.setText("Last Name:")
-                lbl_field2.setVisible(True)
-                in_field2.setVisible(True)
-                in_field1.setText(str(template.get("first_name", "Alex")))
-                in_field2.setText(str(template.get("last_name", "Smith")))
-            elif ntype in ("Event", "Document", "ChatSession"):
-                lbl_field1.setText("Title:")
-                lbl_field2.setVisible(False)
-                in_field2.setVisible(False)
-                in_field1.setText(str(template.get("title", f"Sample {ntype}")))
-            else:
-                lbl_field1.setText("Name:")
-                lbl_field2.setVisible(False)
-                in_field2.setVisible(False)
-                in_field1.setText(str(template.get("name", f"Sample {ntype}")))
+            form_props.set_type_and_values(ntype, use_defaults=True)
             _update_dialog_preview()
             
         def _update_dialog_preview():
-            ntype = in_type.currentText()
-            try:
-                props = json.loads(in_extra_props.toPlainText().strip() or "{}")
-            except Exception:
-                props = {}
-            if ntype == "Person":
-                if in_field1.text().strip():
-                    props["first_name"] = in_field1.text().strip()
-                if in_field2.text().strip():
-                    props["last_name"] = in_field2.text().strip()
-            elif ntype in ("Event", "Document", "ChatSession"):
-                if in_field1.text().strip():
-                    props["title"] = in_field1.text().strip()
-            else:
-                if in_field1.text().strip():
-                    props["name"] = in_field1.text().strip()
-                    
+            ntype = in_type.currentText().strip()
+            props = form_props.get_properties()
             computed = self.engine.format_node_label(ntype, props)
             lbl_preview.setText(f"Preview: {computed}")
             
         in_type.currentTextChanged.connect(_update_dialog_fields)
-        in_field1.textChanged.connect(_update_dialog_preview)
-        in_field2.textChanged.connect(_update_dialog_preview)
-        in_extra_props.textChanged.connect(_update_dialog_preview)
+        form_props.changed.connect(_update_dialog_preview)
         
         _update_dialog_fields()
         
@@ -2299,23 +2389,7 @@ class GraphExplorerApp(QMainWindow):
         
         if dialog.exec() == QDialog.Accepted:
             ntype = in_type.currentText().strip()
-            try:
-                props = json.loads(in_extra_props.toPlainText().strip() or "{}")
-            except Exception:
-                props = {}
-                
-            if ntype == "Person":
-                if in_field1.text().strip():
-                    props["first_name"] = in_field1.text().strip()
-                if in_field2.text().strip():
-                    props["last_name"] = in_field2.text().strip()
-            elif ntype in ("Event", "Document", "ChatSession"):
-                if in_field1.text().strip():
-                    props["title"] = in_field1.text().strip()
-            else:
-                if in_field1.text().strip():
-                    props["name"] = in_field1.text().strip()
-                    
+            props = form_props.get_properties()
             nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
             self.engine.conn.commit()
             self.load_graph_data(mode=self._current_mode())
@@ -2548,14 +2622,8 @@ class GraphExplorerApp(QMainWindow):
             self.list_macros.addItem(f":{name}  -->  {m['expansion']}")
 
     def _on_insert_node(self):
-        ntype = self.in_node_type.currentText()
-        props_str = self.in_node_props.toPlainText().strip() or "{}"
-        
-        try:
-            props = json.loads(props_str)
-        except Exception as e:
-            QMessageBox.warning(self, "JSON Error", f"Properties must be valid JSON:\n{e}")
-            return
+        ntype = self.in_node_type.currentText().strip()
+        props = self.form_add_props.get_properties()
             
         nid = self.engine.upsert_node(node_id=None, node_type=ntype, properties=props)
         self.engine.conn.commit()
