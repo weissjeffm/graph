@@ -395,6 +395,18 @@ class TestGraphEngine(unittest.TestCase):
         self.assertGreater(len(res_unwind.rows), 0)
         self.assertEqual(res_unwind.rows[0]["msg.time"], "14:02")
 
+        # 13. Test querying OUT of a nested value into graph node traversal
+        q_bridge = """
+        MATCH (c:ChatSession), (p:Person)-[:spouse_of]-(wife:Person)
+        UNWIND c.messages AS msg
+        WHERE msg.text CONTAINS 'Serena' AND (p.first_name = msg.sender OR p.name CONTAINS msg.sender)
+        RETURN msg.sender, p.name AS husband, wife.name AS wife
+        """
+        res_bridge = self.engine.execute_cypher(q_bridge)
+        self.assertGreater(len(res_bridge.rows), 0)
+        self.assertEqual(res_bridge.rows[0]["husband"], "Jeff Weiss")
+        self.assertEqual(res_bridge.rows[0]["wife"], "Sarah Weiss")
+
 
 if __name__ == "__main__":
     unittest.main()

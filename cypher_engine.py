@@ -493,26 +493,26 @@ class CypherCompiler:
     def _translate_where(self, where_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
         s = where_str
         
-        # Replace CONTAINS: a.b CONTAINS 'foo' -> a.b LIKE ('%' || 'foo' || '%')
+        # Replace CONTAINS: a.b CONTAINS 'foo' or a.b CONTAINS c.d
         def repl_contains(match):
             left = match.group(1).strip()
             right = match.group(2).strip()
             return f"{left} LIKE ('%' || {right} || '%')"
-        s = re.sub(r"([a-zA-Z_]\w*\.[a-zA-Z_]\w*)\s+CONTAINS\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")", repl_contains, s, flags=re.IGNORECASE)
+        s = re.sub(r"([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)\s+CONTAINS\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|[a-zA-Z_]\w*\.[a-zA-Z_]\w*)", repl_contains, s, flags=re.IGNORECASE)
 
-        # Replace STARTS WITH: a.b STARTS WITH 'foo' -> a.b LIKE ('foo' || '%')
+        # Replace STARTS WITH
         def repl_starts(match):
             left = match.group(1).strip()
             right = match.group(2).strip()
             return f"{left} LIKE ({right} || '%')"
-        s = re.sub(r"([a-zA-Z_]\w*\.[a-zA-Z_]\w*)\s+STARTS\s+WITH\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")", repl_starts, s, flags=re.IGNORECASE)
+        s = re.sub(r"([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)\s+STARTS\s+WITH\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|[a-zA-Z_]\w*\.[a-zA-Z_]\w*)", repl_starts, s, flags=re.IGNORECASE)
 
-        # Replace ENDS WITH: a.b ENDS WITH 'foo' -> a.b LIKE ('%' || 'foo')
+        # Replace ENDS WITH
         def repl_ends(match):
             left = match.group(1).strip()
             right = match.group(2).strip()
             return f"{left} LIKE ('%' || {right})"
-        s = re.sub(r"([a-zA-Z_]\w*\.[a-zA-Z_]\w*)\s+ENDS\s+WITH\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")", repl_ends, s, flags=re.IGNORECASE)
+        s = re.sub(r"([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)\s+ENDS\s+WITH\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|[a-zA-Z_]\w*\.[a-zA-Z_]\w*)", repl_ends, s, flags=re.IGNORECASE)
 
         # Replace boolean literals true/false
         s = re.sub(r"\btrue\b", "1", s, flags=re.IGNORECASE)
