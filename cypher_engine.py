@@ -19,7 +19,8 @@ class NodePattern:
 
 class EdgePattern:
     def __init__(self, var: Optional[str], relation: Optional[str], direction: str, props: Dict[str, Any],
-                 is_var_length: bool = False, min_hops: int = 1, max_hops: Optional[int] = 1):
+                 is_var_length: bool = False, min_hops: int = 1, max_hops: Optional[int] = 1,
+                 is_shortest: bool = True):
         self.var = var
         self.relation = relation
         self.direction = direction  # '->', '<-', or '-'
@@ -27,6 +28,7 @@ class EdgePattern:
         self.is_var_length = is_var_length
         self.min_hops = min_hops
         self.max_hops = max_hops
+        self.is_shortest = is_shortest
 
     def __repr__(self):
         hop_str = f"*{self.min_hops}..{self.max_hops}" if self.is_var_length else ""
@@ -223,8 +225,22 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
         if kw == "MATCH":
             paths_raw = split_top_level_commas(content)
             for p_raw in paths_raw:
+                p_raw = p_raw.strip()
+                is_shortest = True  # Default to shortest path for variable-length traversal
+                m_sp = re.match(r"^(?:([a-zA-Z_]\w*)\s*=\s*)?(?:shortestPath|allShortestPaths)\s*\((.*)\)$", p_raw, re.IGNORECASE | re.DOTALL)
+                m_ap = re.match(r"^(?:([a-zA-Z_]\w*)\s*=\s*)?allPaths\s*\((.*)\)$", p_raw, re.IGNORECASE | re.DOTALL)
+                if m_sp:
+                    is_shortest = True
+                    p_raw = m_sp.group(2).strip()
+                elif m_ap:
+                    is_shortest = False
+                    p_raw = m_ap.group(2).strip()
+
                 elems = parse_path_pattern(p_raw)
                 if elems:
+                    for elem in elems:
+                        if isinstance(elem, EdgePattern) and elem.is_var_length:
+                            elem.is_shortest = is_shortest
                     query.paths.append(elems)
         elif kw == "UNWIND":
             as_parts = re.split(r"\s+AS\s+", content, flags=re.IGNORECASE)
@@ -431,14 +447,27 @@ class CypherCompiler:
                     cte_sql += f"\nUNION ALL\n{rec_step}\n)"
                     ctes.append(cte_sql)
 
+                    target_cte = cte_name
+                    if edge.is_shortest:
+                        shortest_cte_name = f"_shortest_{edge.var}"
+                        shortest_cte_sql = (
+                            f"{shortest_cte_name}(start_id, end_id, depth, path_nodes, path_edges) AS (\n"
+                            f"    SELECT start_id, end_id, MIN(depth) AS depth, path_nodes, path_edges\n"
+                            f"    FROM {cte_name}\n"
+                            f"    GROUP BY start_id, end_id\n"
+                            f")"
+                        )
+                        ctes.append(shortest_cte_sql)
+                        target_cte = shortest_cte_name
+
                     if next_node.var in joined_nodes:
                         join_clauses.append(
-                            f"JOIN {cte_name} AS vp_{edge.var} ON vp_{edge.var}.start_id = n_{curr_node.var}.id "
+                            f"JOIN {target_cte} AS vp_{edge.var} ON vp_{edge.var}.start_id = n_{curr_node.var}.id "
                             f"AND vp_{edge.var}.end_id = n_{next_node.var}.id AND vp_{edge.var}.depth >= {edge.min_hops}"
                         )
                     else:
                         join_clauses.append(
-                            f"JOIN {cte_name} AS vp_{edge.var} ON vp_{edge.var}.start_id = n_{curr_node.var}.id "
+                            f"JOIN {target_cte} AS vp_{edge.var} ON vp_{edge.var}.start_id = n_{curr_node.var}.id "
                             f"AND vp_{edge.var}.depth >= {edge.min_hops}"
                         )
                         join_clauses.append(

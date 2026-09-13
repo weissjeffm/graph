@@ -582,6 +582,18 @@ class TestGraphEngine(unittest.TestCase):
         self.assertEqual(res3.rows[0]["rel.name"], "Lisa Weiss")
         self.assertEqual(res3.rows[0]["r.depth"], 2)
 
+        # 5. Verify shortest path deduplication (spouse is depth 1, not duplicated via children)
+        q4 = "MATCH (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' RETURN rel.name, r.depth"
+        res4 = self.engine.execute_cypher(q4)
+        self.assertEqual(len(res4.rows), 5) # Exactly 1 row per relative
+        sarah_hops = [r["r.depth"] for r in res4.rows if r["rel.name"] == "Sarah Weiss"]
+        self.assertEqual(sarah_hops, [1])
+
+        # 6. Verify allPaths(...) wrapper returns all alternate combinatorial paths
+        q5 = "MATCH allPaths((me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person)) WHERE me.first_name = 'Jeff' RETURN rel.name, r.depth"
+        res5 = self.engine.execute_cypher(q5)
+        self.assertGreater(len(res5.rows), 5) # Multiple paths to same relative
+
 
 if __name__ == "__main__":
     unittest.main()
