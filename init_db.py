@@ -12,8 +12,10 @@ DB_FILE = sys.argv[1] if len(sys.argv) > 1 else "graph.db"
 
 def main():
     print(f"Initializing Property Graph database: {DB_FILE}...")
-    if os.path.exists(DB_FILE):
-        os.remove(DB_FILE)
+    for suffix in ["", "-wal", "-shm"]:
+        f = DB_FILE + suffix
+        if os.path.exists(f):
+            os.remove(f)
     engine = GraphEngine(DB_FILE)
     engine.init_schema()
     print("✓ Schema initialized (tables: nodes, edges, nodes_fts).")

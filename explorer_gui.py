@@ -103,16 +103,29 @@ class NodeItem(QGraphicsItem):
 
         # 2. Main Node Body
         base_color = TYPE_COLORS.get(self.node_type, DEFAULT_NODE_COLOR)
+        is_dash_border = False
+        border_color = QColor("#1F2937")
+
         if self.node_type == "ValueType":
-            if self.properties.get("primitive") is True:
+            if self.properties.get("is_generic") is True:
+                base_color = QColor("#7C3AED") # Deep Violet for generic constructors (List, Set, Map)
+                is_dash_border = True
+                border_color = QColor("#DDD6FE")
+            elif "<" in self.name and ">" in self.name:
+                base_color = QColor("#8B5CF6") # Purple for parameterized generic instances (List<Message>, List<String>)
+                is_dash_border = True
+                border_color = QColor("#C4B5FD")
+            elif self.properties.get("primitive") is True:
                 base_color = QColor("#4B5563") # Slate for primitives
             else:
                 base_color = QColor("#D97706") # Rich Amber for composite Value Objects
+                is_dash_border = True
+                border_color = QColor("#FDE68A")
 
         if self.isSelected() or self.is_highlighted:
             pen = QPen(QColor("#FFFFFF"), 3.5, Qt.SolidLine)
-        elif self.node_type == "ValueType" and not self.properties.get("primitive"):
-            pen = QPen(QColor("#FDE68A"), 2.2, Qt.DashLine)
+        elif is_dash_border:
+            pen = QPen(border_color, 2.2, Qt.DashLine)
         else:
             pen = QPen(QColor("#1F2937"), 1.8, Qt.SolidLine)
 
@@ -178,6 +191,13 @@ class EdgeItem(QGraphicsLineItem):
             field_name = self.properties.get("name", "field")
             symbol = f"──[.{field_name}]──►"
             self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}")
+        elif self.relation == "type_param":
+            param = self.properties.get("param", "Item")
+            symbol = f"──[<{param}>]──►"
+            self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}")
+        elif self.relation == "instance_of_generic":
+            symbol = "──[:instance_of_generic]──►"
+            self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}")
         else:
             symbol = f"◄──[:{self.relation}]──►" if self.is_symmetric else f"──[:{self.relation}]──►"
             status_suffix = "" if self.is_registered else " [⚠️ Ad-hoc Unregistered]"
@@ -213,12 +233,20 @@ class EdgeItem(QGraphicsLineItem):
         painter.setRenderHint(QPainter.Antialiasing)
         
         is_field = (self.relation == "has_field")
+        is_type_param = (self.relation == "type_param")
+        is_generic_inst = (self.relation == "instance_of_generic")
         
         # 1. Color, Width & Pen Style based on selection & registration
         if self.isSelected():
             line_color = QColor("#60A5FA") # Selected Cyan
-            pen_style = Qt.DashLine if is_field else (Qt.DashLine if not self.is_registered else Qt.SolidLine)
+            pen_style = Qt.DashLine if (is_field or is_type_param or is_generic_inst) else (Qt.DashLine if not self.is_registered else Qt.SolidLine)
             pen = QPen(line_color, 3.2, pen_style, Qt.RoundCap, Qt.RoundJoin)
+        elif is_type_param:
+            line_color = QColor("#A78BFA") # Soft purple for type_param
+            pen = QPen(line_color, 2.0, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin)
+        elif is_generic_inst:
+            line_color = QColor("#7C3AED") # Violet for instance_of_generic
+            pen = QPen(line_color, 1.8, Qt.DotLine, Qt.RoundCap, Qt.RoundJoin)
         elif is_field:
             line_color = QColor("#64748B") # Muted Slate Blue for has_field composition
             pen = QPen(line_color, 1.8, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin)
@@ -233,7 +261,7 @@ class EdgeItem(QGraphicsLineItem):
         painter.drawLine(line)
 
         # 2. Draw Arrow Head at Target (and at Source if symmetric)
-        arrow_size = 10.0 if is_field else 11.0
+        arrow_size = 10.0 if (is_field or is_type_param or is_generic_inst) else 11.0
         angle = math.atan2(-line.dy(), line.dx())
         dest_p = line.p2()
         
@@ -245,7 +273,7 @@ class EdgeItem(QGraphicsLineItem):
         painter.setPen(Qt.NoPen)
         painter.drawPolygon(arrow_head)
 
-        if self.is_symmetric and not is_field:
+        if self.is_symmetric and not (is_field or is_type_param or is_generic_inst):
             # Draw reverse arrow head at source for symmetric relationships
             src_p = line.p1()
             src_arrow_p1 = src_p + QPointF(math.sin(angle + math.pi / 3) * arrow_size, math.cos(angle + math.pi / 3) * arrow_size)
@@ -268,6 +296,19 @@ class EdgeItem(QGraphicsLineItem):
             bg_color = QColor(15, 23, 42, 220)
             border_color = QColor("#475569")
             text_color = QColor("#93C5FD")
+        elif is_type_param:
+            param_name = self.properties.get("param", "Item")
+            badge_text = f"<{param_name}>"
+            label_rect = QRectF(mid_point.x() - 40, mid_point.y() - 9, 80, 18)
+            bg_color = QColor(46, 16, 101, 230)
+            border_color = QColor("#8B5CF6")
+            text_color = QColor("#E9D5FF")
+        elif is_generic_inst:
+            badge_text = ":generic_of"
+            label_rect = QRectF(mid_point.x() - 45, mid_point.y() - 9, 90, 18)
+            bg_color = QColor(30, 27, 75, 230)
+            border_color = QColor("#6D28D9")
+            text_color = QColor("#C4B5FD")
         elif not self.is_registered:
             badge_text = f"⚠️ :{self.relation}"
             label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)

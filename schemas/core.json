@@ -62,6 +62,68 @@
       }
     },
     {
+      "id": "rel_type_param",
+      "type": "RelationType",
+      "name": "type_param",
+      "properties": {
+        "description": "Links a parameterized generic type to its concrete type argument (e.g. List<Message> -> Message with param 'Item').",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_instance_of_generic",
+      "type": "RelationType",
+      "name": "instance_of_generic",
+      "properties": {
+        "description": "Links a parameterized generic type to its generic base constructor (e.g. List<Message> -> List).",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_list",
+      "type": "ValueType",
+      "name": "List",
+      "properties": {
+        "is_generic": true,
+        "type_params": ["Item"],
+        "description": "Generic ordered sequence container of Item elements.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_set",
+      "type": "ValueType",
+      "name": "Set",
+      "properties": {
+        "is_generic": true,
+        "type_params": ["Item"],
+        "description": "Generic unique collection container of Item elements.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_map",
+      "type": "ValueType",
+      "name": "Map",
+      "properties": {
+        "is_generic": true,
+        "type_params": ["Key", "Value"],
+        "description": "Generic key-value associative mapping container.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_list_string",
+      "type": "ValueType",
+      "name": "List<String>",
+      "properties": {
+        "generic_base": "List",
+        "primitive": false,
+        "description": "Ordered sequence of text strings.",
+        "is_core": true
+      }
+    },
+    {
       "id": "val_string",
       "type": "ValueType",
       "name": "String",
@@ -321,6 +383,20 @@
       "properties": {
         "name": "format",
         "required": false
+      }
+    },
+    {
+      "source_id": "val_list_string",
+      "target_id": "val_list",
+      "relation": "instance_of_generic",
+      "properties": {}
+    },
+    {
+      "source_id": "val_list_string",
+      "target_id": "val_string",
+      "relation": "type_param",
+      "properties": {
+        "param": "Item"
       }
     }
   ]

@@ -42,6 +42,28 @@
         "inverse": "part_of",
         "is_core": true
       }
+    },
+    {
+      "id": "val_message",
+      "type": "ValueType",
+      "name": "Message",
+      "properties": {
+        "primitive": false,
+        "description": "An individual chat message or communication entry.",
+        "format_string": "[$time] $sender: $text",
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_list_message",
+      "type": "ValueType",
+      "name": "List<Message>",
+      "properties": {
+        "generic_base": "List",
+        "primitive": false,
+        "description": "Ordered sequence of Message objects.",
+        "is_core": true
+      }
     }
   ],
   "edges": [
@@ -93,6 +115,57 @@
       "relation": "has_field",
       "properties": {
         "name": "started_at",
+        "required": false
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "val_list_message",
+      "relation": "has_field",
+      "properties": {
+        "name": "messages",
+        "required": false,
+        "description": "Ordered message stream"
+      }
+    },
+    {
+      "source_id": "val_list_message",
+      "target_id": "val_list",
+      "relation": "instance_of_generic",
+      "properties": {}
+    },
+    {
+      "source_id": "val_list_message",
+      "target_id": "val_message",
+      "relation": "type_param",
+      "properties": {
+        "param": "Item"
+      }
+    },
+    {
+      "source_id": "val_message",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "sender",
+        "required": true
+      }
+    },
+    {
+      "source_id": "val_message",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "text",
+        "required": true
+      }
+    },
+    {
+      "source_id": "val_message",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "time",
         "required": false
       }
     }

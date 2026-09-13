@@ -352,6 +352,42 @@ class GraphEngine:
         except Exception:
             return []
 
+    def get_generic_type_info(self, type_name_or_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Returns generic parameterization info for a ValueType (e.g. List<Message> -> generic_base: List, type_params: [Message]).
+        """
+        sql = """
+        SELECT n.id, n.name, n.properties as node_props, 
+               e.properties as edge_props, v.id as param_target_id, v.name as param_target_name
+        FROM nodes n
+        LEFT JOIN edges e ON n.id = e.source_id AND e.relation = 'type_param'
+        LEFT JOIN nodes v ON e.target_id = v.id
+        WHERE (n.name = ? OR n.id = ?) AND n.type = 'ValueType';
+        """
+        try:
+            rows = self.conn.execute(sql, (type_name_or_id, type_name_or_id)).fetchall()
+            if not rows:
+                return None
+            node_props = json.loads(rows[0]["node_props"] or "{}")
+            params = []
+            for r in rows:
+                if r["param_target_id"]:
+                    eprops = json.loads(r["edge_props"] or "{}")
+                    params.append({
+                        "param": eprops.get("param", "Item"),
+                        "target_id": r["param_target_id"],
+                        "target_name": r["param_target_name"]
+                    })
+            return {
+                "id": rows[0]["id"],
+                "name": rows[0]["name"],
+                "is_generic": node_props.get("is_generic", False),
+                "generic_base": node_props.get("generic_base"),
+                "params": params
+            }
+        except Exception:
+            return None
+
     def generate_node_id(self, node_type: str = "node") -> str:
         """Generates a collision-resistant clean node ID, e.g. 'person_3f8a9b2c'."""
         clean_type = re.sub(r'[^a-zA-Z0-9]', '', node_type or "node").lower()

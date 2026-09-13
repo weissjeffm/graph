@@ -275,6 +275,43 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("Money", composite_names)
         self.assertNotIn("String", composite_names)
 
+    def test_12_generic_types_and_parameterization(self):
+        vocab = self.engine.get_schema_vocabulary()
+        # Generic constructors
+        self.assertIn("List", vocab["value_types"])
+        self.assertIn("Set", vocab["value_types"])
+        self.assertIn("Map", vocab["value_types"])
+
+        # Parameterized types
+        self.assertIn("List<Message>", vocab["value_types"])
+        self.assertIn("List<String>", vocab["value_types"])
+        self.assertIn("Message", vocab["value_types"])
+
+        # Generic relations
+        self.assertIn("type_param", vocab["edge_relations"])
+        self.assertIn("instance_of_generic", vocab["edge_relations"])
+
+        # Introspect List<Message>
+        info = self.engine.get_generic_type_info("List<Message>")
+        self.assertIsNotNone(info)
+        self.assertEqual(info["generic_base"], "List")
+        self.assertEqual(len(info["params"]), 1)
+        self.assertEqual(info["params"][0]["param"], "Item")
+        self.assertEqual(info["params"][0]["target_name"], "Message")
+
+        # Check ChatSession declared fields
+        cs_fields = self.engine.get_type_fields("ChatSession")
+        cs_field_types = {f["name"]: f["type"] for f in cs_fields}
+        self.assertIn("messages", cs_field_types)
+        self.assertEqual(cs_field_types["messages"], "List<Message>")
+
+        # Check subfields on Message ValueType
+        msg_fields = self.engine.get_type_fields("Message")
+        msg_field_names = [f["name"] for f in msg_fields]
+        self.assertIn("sender", msg_field_names)
+        self.assertIn("text", msg_field_names)
+        self.assertIn("time", msg_field_names)
+
 
 if __name__ == "__main__":
     unittest.main()

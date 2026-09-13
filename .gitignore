@@ -4,4 +4,5 @@ __pycache__/
 *.db-journal
 *.db-wal
 *.db-shm
+graph.db
 test_graph.db
