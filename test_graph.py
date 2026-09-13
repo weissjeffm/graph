@@ -614,6 +614,21 @@ class TestGraphEngine(unittest.TestCase):
         self.assertEqual(p_val["steps"], "parent (David Weiss) -> child (Lisa Weiss)")
         self.assertEqual(p_val["nodes"], ["Jeff Weiss", "David Weiss", "Lisa Weiss"])
 
+    def test_18_type_template_properties(self):
+        # Verify schema-based starter properties template generation for node creation
+        p_template = self.engine.get_type_template_properties("Person")
+        self.assertIn("first_name", p_template)
+        self.assertIn("last_name", p_template)
+
+        org_template = self.engine.get_type_template_properties("Organization")
+        self.assertIn("name", org_template)
+        self.assertIn("sport", org_template)
+
+        evt_template = self.engine.get_type_template_properties("Event")
+        self.assertIn("title", evt_template)
+        self.assertIn("time_range", evt_template)
+        self.assertIn("ticket_price", evt_template)
+
 
 if __name__ == "__main__":
     unittest.main()

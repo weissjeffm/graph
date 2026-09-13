@@ -323,10 +323,10 @@ class GraphEngine:
         FROM edges e
         JOIN nodes n ON e.source_id = n.id
         JOIN nodes v ON e.target_id = v.id
-        WHERE (n.name = ? OR n.id = ?) AND e.relation = 'has_field';
+        WHERE (n.name = ? OR n.id = ? OR n.id = ('node_' || lower(?))) AND e.relation = 'has_field';
         """
         try:
-            rows = self.conn.execute(sql, (type_name_or_id, type_name_or_id)).fetchall()
+            rows = self.conn.execute(sql, (type_name_or_id, type_name_or_id, type_name_or_id)).fetchall()
             fields = []
             for r in rows:
                 eprops = json.loads(r["edge_props"] or "{}")
@@ -341,6 +341,66 @@ class GraphEngine:
             return fields
         except Exception:
             return []
+
+    def get_type_template_properties(self, type_name_or_id: str) -> Dict[str, Any]:
+        """
+        Returns a dictionary of dummy/starter properties for a NodeType based on schema declarations.
+        """
+        fields = self.get_type_fields(type_name_or_id)
+        if not fields:
+            # Fallback: check if node has format_string or field declarations in properties
+            fmt = self.get_type_format_string(type_name_or_id)
+            if fmt:
+                import re
+                vars_found = re.findall(r'\$([a-zA-Z0-9_]+)', fmt)
+                if vars_found:
+                    return {v: "Sample" if v == "name" else f"Sample {v}" for v in vars_found}
+            return {"name": f"Sample {type_name_or_id}"}
+
+        def _dummy_val(fn: str, ft: str) -> Any:
+            fn_l = fn.lower()
+            if ft == "String":
+                if "first" in fn_l: return "Alex"
+                if "last" in fn_l: return "Smith"
+                if "email" in fn_l: return "alex@example.com"
+                if "phone" in fn_l or "line_number" in fn_l: return "+1-555-0100"
+                if "code" in fn_l: return "123"
+                if "address" in fn_l: return "123 Main St"
+                if "filename" in fn_l: return "file.pdf"
+                if "mime" in fn_l: return "text/plain"
+                if "text" in fn_l: return "Sample text"
+                if "gender" in fn_l: return "female"
+                if "sport" in fn_l: return "Soccer"
+                if "season" in fn_l: return "2026"
+                if "title" in fn_l: return f"Sample {type_name_or_id}"
+                if "name" in fn_l: return f"Sample {type_name_or_id}"
+                if "summary" in fn_l: return "Brief summary"
+                if "description" in fn_l: return f"{type_name_or_id} description"
+                return f"Sample {fn}"
+            elif ft == "Integer":
+                return 0
+            elif ft == "Float":
+                return 0.0
+            elif ft == "Boolean":
+                return True
+            elif ft == "DateTime":
+                return "2026-09-13T12:00:00Z"
+            elif ft == "GeoPoint":
+                return {"lat": 40.7128, "lng": -74.0060}
+            elif ft == "Money":
+                return {"amount": 25.0, "currency": "USD"}
+            elif ft == "TimeRange":
+                return {"start": "2026-09-13T10:00:00Z", "end": "2026-09-13T12:00:00Z", "timezone": "UTC"}
+            elif "List" in ft or "Set" in ft:
+                return []
+            elif ft in ("Map", "JSON"):
+                return {}
+            return ""
+
+        template = {}
+        for f in fields:
+            template[f["name"]] = _dummy_val(f["name"], f["type"])
+        return template
 
     def get_value_types(self, include_primitives: bool = True) -> List[Dict[str, Any]]:
         """Returns all registered ValueTypes in the schema."""

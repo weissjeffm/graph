@@ -1031,8 +1031,8 @@ class GraphExplorerApp(QMainWindow):
 
         btn_collapse_all = QPushButton("📦 Collapse")
         btn_collapse_all.setObjectName("secondaryBtn")
-        btn_collapse_all.setToolTip("Collapse all high-degree hub nodes into single cluster nodes")
-        btn_collapse_all.clicked.connect(self.collapse_all_hubs)
+        btn_collapse_all.setToolTip("Collapse selected node, or collapse all hubs with >= threshold neighbors")
+        btn_collapse_all.clicked.connect(self.handle_collapse_button)
         row2.addWidget(btn_collapse_all)
 
         btn_expand_all = QPushButton("🌐 Expand All")
@@ -1179,24 +1179,6 @@ class GraphExplorerApp(QMainWindow):
         
         layout.addWidget(self.group_node_editor)
         
-        # --- Connect Selected Node to Target Group ---
-        self.group_connect = QGroupBox("Connect to Another Node")
-        f_conn = QFormLayout(self.group_connect)
-        
-        self.combo_conn_relation = QComboBox()
-        self.combo_conn_relation.setEditable(True)
-        self.combo_conn_relation.addItems(self.engine.get_registered_relations())
-        f_conn.addRow("Relation:", self.combo_conn_relation)
-        
-        self.combo_conn_target = QComboBox()
-        self.combo_conn_target.setEditable(True)
-        f_conn.addRow("Target Node:", self.combo_conn_target)
-        
-        self.btn_add_edge_quick = QPushButton("🔗 Add Edge Connection")
-        self.btn_add_edge_quick.clicked.connect(self._quick_connect_from_selected)
-        f_conn.addRow(self.btn_add_edge_quick)
-        layout.addWidget(self.group_connect)
-        
         # --- Edge Editor Group ---
         self.group_edge_editor = QGroupBox("Edge Properties")
         f_edge = QFormLayout(self.group_edge_editor)
@@ -1244,7 +1226,6 @@ class GraphExplorerApp(QMainWindow):
         # Default state: hide edge group
         self.group_edge_editor.setVisible(False)
         self.group_node_editor.setVisible(False)
-        self.group_connect.setVisible(False)
         self.group_neighbors.setVisible(False)
         
         return widget
@@ -1447,7 +1428,7 @@ class GraphExplorerApp(QMainWindow):
         self.lbl_add_format_rule.setStyleSheet("color: #A78BFA; font-size: 11px;")
         f1.addRow("Format Rule:", self.lbl_add_format_rule)
         
-        self.in_node_props = QTextEdit('{"first_name": "Alex", "last_name": "Smith"}')
+        self.in_node_props = QTextEdit("{}")
         self.in_node_props.setMaximumHeight(110)
         self.in_node_props.textChanged.connect(self._update_add_tab_preview)
         f1.addRow("Properties (JSON):", self.in_node_props)
@@ -1469,6 +1450,15 @@ class GraphExplorerApp(QMainWindow):
         ntype = self.in_node_type.currentText()
         fmt = self.engine.get_type_format_string(ntype)
         self.lbl_add_format_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+        
+        # Pre-fill starter JSON properties based on schema definition
+        if not hasattr(self, "_last_add_type") or self._last_add_type != ntype:
+            self._last_add_type = ntype
+            template = self.engine.get_type_template_properties(ntype)
+            self.in_node_props.blockSignals(True)
+            self.in_node_props.setText(json.dumps(template, indent=2))
+            self.in_node_props.blockSignals(False)
+            
         try:
             props = json.loads(self.in_node_props.toPlainText().strip() or "{}")
             computed = self.engine.format_node_label(ntype, props)
@@ -1489,7 +1479,6 @@ class GraphExplorerApp(QMainWindow):
         self.scene.clear()
         self.node_items_map.clear()
         self.list_anchor_select.clear()
-        self.combo_conn_target.clear()
         self.collapsed_clusters.clear()
         
         # 1. Fetch raw node rows
@@ -1649,7 +1638,6 @@ class GraphExplorerApp(QMainWindow):
             item_widget = QListWidgetItem(f"[{r['type']}] {computed_name}{disp_badge} ({r['id']})")
             item_widget.setData(Qt.UserRole, r["id"])
             self.list_anchor_select.addItem(item_widget)
-            self.combo_conn_target.addItem(f"[{r['type']}] {computed_name}{disp_badge}", r["id"])
 
         for r in self.all_edge_rows:
             src = self.node_items_map.get(r["source_id"])
@@ -1868,11 +1856,21 @@ class GraphExplorerApp(QMainWindow):
     def collapse_all_hubs(self):
         """Collapses all high-degree hubs on the canvas according to threshold."""
         thresh = self.spin_collapse_thresh.value() if hasattr(self, "spin_collapse_thresh") else 10
-        candidates = [n for n in list(self.node_items_map.values()) if len(n.edges) > thresh and not n.is_collapsed]
+        candidates = [n for n in list(self.node_items_map.values()) if len(n.edges) >= thresh and not n.is_collapsed]
         candidates.sort(key=lambda n: len(n.edges), reverse=True)
         for n in candidates:
             if n.node_id in self.node_items_map:
                 self.collapse_node(n.node_id)
+
+    def handle_collapse_button(self):
+        """Toolbar collapse button: collapses selected node if any; otherwise collapses all candidate hubs on canvas."""
+        if self.selected_node_item:
+            if not self.selected_node_item.is_collapsed:
+                self.collapse_node(self.selected_node_item.node_id)
+            else:
+                self.expand_node(self.selected_node_item.node_id)
+            return
+        self.collapse_all_hubs()
 
     def expand_all_nodes(self):
         """Expands all currently collapsed clusters on the canvas."""
@@ -1904,13 +1902,11 @@ class GraphExplorerApp(QMainWindow):
         
         if not node_item:
             self.group_node_editor.setVisible(False)
-            self.group_connect.setVisible(False)
             self.group_edge_editor.setVisible(False)
             self.group_neighbors.setVisible(False)
             return
 
         self.group_node_editor.setVisible(True)
-        self.group_connect.setVisible(True)
         self.group_neighbors.setVisible(True)
         self.group_edge_editor.setVisible(False)
         self.right_panel.setCurrentIndex(0)
@@ -1957,28 +1953,45 @@ class GraphExplorerApp(QMainWindow):
         self.edit_node_props.setText(formatted_json)
         self.edit_node_props.blockSignals(False)
         
-        # Populate Neighbors
+        # Populate ALL Neighbors (visible on canvas as well as collapsed in memory/clusters)
         self.list_neighbors.clear()
-        for edge in node_item.edges:
-            if edge.source_node == node_item:
-                arrow = "◄──►" if edge.is_symmetric else "──►"
-                text = f"{arrow}[:{edge.relation}] [{edge.target_node.node_type}] {edge.target_node.name}"
-                target_id = edge.target_node.node_id
+        nid = node_item.node_id
+        db_edges = self.engine.conn.execute("""
+            SELECT e.id, e.source_id, e.target_id, e.relation, e.properties as edge_props,
+                   src.name as src_name, src.type as src_type, src.properties as src_props,
+                   tgt.name as tgt_name, tgt.type as tgt_type, tgt.properties as tgt_props
+            FROM edges e
+            JOIN nodes src ON src.id = e.source_id
+            JOIN nodes tgt ON tgt.id = e.target_id
+            WHERE e.source_id = ? OR e.target_id = ?
+            ORDER BY e.relation, tgt.name, src.name
+        """, (nid, nid)).fetchall()
+        
+        for e in db_edges:
+            rel = e["relation"]
+            is_sym = self.engine.is_symmetric_relation(rel)
+            if e["source_id"] == nid:
+                other_id = e["target_id"]
+                other_type = e["tgt_type"]
+                other_props = json.loads(e["tgt_props"] or "{}")
+                other_name = self.engine.format_node_label(other_type, other_props, fallback_name=e["tgt_name"], node_id=other_id)
+                arrow = "◄──►" if is_sym else "──►"
             else:
-                arrow = "◄──►" if edge.is_symmetric else "◄──"
-                text = f"{arrow}[:{edge.relation}] [{edge.source_node.node_type}] {edge.source_node.name}"
-                target_id = edge.source_node.node_id
+                other_id = e["source_id"]
+                other_type = e["src_type"]
+                other_props = json.loads(e["src_props"] or "{}")
+                other_name = self.engine.format_node_label(other_type, other_props, fallback_name=e["src_name"], node_id=other_id)
+                arrow = "◄──►" if is_sym else "◄──"
                 
+            is_on_canvas = other_id in self.node_items_map
+            status_tag = "" if is_on_canvas else "  [📦 collapsed]"
+            text = f"{arrow} [:{rel}] [{other_type}] {other_name}{status_tag}"
+            
             item = QListWidgetItem(text)
-            item.setData(Qt.UserRole, target_id)
+            item.setData(Qt.UserRole, other_id)
+            if not is_on_canvas:
+                item.setForeground(QColor("#9CA3AF"))
             self.list_neighbors.addItem(item)
-
-        # Refresh connect dropdown relations
-        current_rel = self.combo_conn_relation.currentText()
-        self.combo_conn_relation.clear()
-        self.combo_conn_relation.addItems(self.engine.get_registered_relations())
-        if current_rel:
-            self.combo_conn_relation.setEditText(current_rel)
 
     def _on_edge_selected(self, edge_item: Optional[EdgeItem]):
         self.selected_edge_item = edge_item
@@ -1993,7 +2006,6 @@ class GraphExplorerApp(QMainWindow):
             
         self.group_edge_editor.setVisible(True)
         self.group_node_editor.setVisible(False)
-        self.group_connect.setVisible(False)
         self.group_neighbors.setVisible(False)
         self.right_panel.setCurrentIndex(0)
         
@@ -2231,19 +2243,25 @@ class GraphExplorerApp(QMainWindow):
             ntype = in_type.currentText()
             fmt = self.engine.get_type_format_string(ntype)
             lbl_rule.setText(f"Format: {fmt}" if fmt else "Format: default ($name)")
+            template = self.engine.get_type_template_properties(ntype)
+            in_extra_props.setText(json.dumps(template, indent=2))
             if ntype == "Person":
                 lbl_field1.setText("First Name:")
                 lbl_field2.setText("Last Name:")
                 lbl_field2.setVisible(True)
                 in_field2.setVisible(True)
+                in_field1.setText(str(template.get("first_name", "Alex")))
+                in_field2.setText(str(template.get("last_name", "Smith")))
             elif ntype in ("Event", "Document", "ChatSession"):
                 lbl_field1.setText("Title:")
                 lbl_field2.setVisible(False)
                 in_field2.setVisible(False)
+                in_field1.setText(str(template.get("title", f"Sample {ntype}")))
             else:
                 lbl_field1.setText("Name:")
                 lbl_field2.setVisible(False)
                 in_field2.setVisible(False)
+                in_field1.setText(str(template.get("name", f"Sample {ntype}")))
             _update_dialog_preview()
             
         def _update_dialog_preview():
@@ -2310,35 +2328,6 @@ class GraphExplorerApp(QMainWindow):
                 node_item.setSelected(True)
                 self._on_node_selected(node_item)
 
-    def _quick_connect_from_selected(self):
-        if not self.selected_node_item:
-            return
-        source_id = self.selected_node_item.node_id
-        relation = self.combo_conn_relation.currentText().strip()
-        target_id = self.combo_conn_target.currentData()
-        
-        if not relation or not target_id:
-            QMessageBox.warning(self, "Error", "Please select a valid Relation and Target Node.")
-            return
-        if source_id == target_id:
-            QMessageBox.warning(self, "Error", "Cannot connect a node to itself.")
-            return
-            
-        self.engine.upsert_edge(source_id, target_id, relation)
-        self.engine.conn.commit()
-        
-        self.load_graph_data(mode=self._current_mode())
-        
-        # Select the newly created edge in inspector
-        for item in self.scene.items():
-            if isinstance(item, EdgeItem):
-                if item.source_node.node_id == source_id and item.target_node.node_id == target_id and item.relation == relation:
-                    self.scene.clearSelection()
-                    item.setSelected(True)
-                    self._on_edge_selected(item)
-                    break
-        QMessageBox.information(self, "Connected", f"Edge {source_id} ──[:{relation}]──► {target_id} created.")
-
     def _on_neighbor_double_clicked(self, item: QListWidgetItem):
         target_id = item.data(Qt.UserRole)
         node = self.node_items_map.get(target_id)
@@ -2347,6 +2336,18 @@ class GraphExplorerApp(QMainWindow):
             node.setSelected(True)
             self._on_node_selected(node)
             self.view.centerOn(node)
+        else:
+            # If the neighbor is currently collapsed inside a cluster, expand that cluster and select the node
+            for hub_id, cluster_ids in list(self.collapsed_clusters.items()):
+                if target_id in cluster_ids:
+                    self.expand_node(hub_id)
+                    expanded_node = self.node_items_map.get(target_id)
+                    if expanded_node:
+                        self.scene.clearSelection()
+                        expanded_node.setSelected(True)
+                        self._on_node_selected(expanded_node)
+                        self.view.centerOn(expanded_node)
+                    break
 
     def _on_search(self):
         query = self.search_input.text().strip()
