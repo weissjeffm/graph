@@ -312,6 +312,80 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("text", msg_field_names)
         self.assertIn("time", msg_field_names)
 
+    def test_13_cypher_sql_expansion_and_execution(self):
+        # 1. Test Cypher query compilation to expected SQL
+        q1 = "MATCH (p:Person) RETURN p.first_name"
+        sql1 = self.engine.compile_cypher_to_sql(q1)
+        self.assertIn("FROM nodes AS n_p", sql1)
+        self.assertIn("WHERE n_p.type = 'Person'", sql1)
+        self.assertIn("json_extract(n_p.properties, '$.first_name') AS \"p.first_name\"", sql1)
+
+        # 2. Test Path Join SQL compilation
+        q2 = "MATCH (p:Person)-[:member_of]->(o:Organization) RETURN p.first_name, o.name"
+        sql2 = self.engine.compile_cypher_to_sql(q2)
+        self.assertIn("FROM nodes AS n_p", sql2)
+        self.assertIn("JOIN edges AS e__e1 ON e__e1.source_id = n_p.id AND e__e1.target_id = n_o.id AND e__e1.relation = 'member_of'", sql2)
+        self.assertIn("JOIN nodes AS n_o ON n_o.id = e__e1.target_id", sql2)
+        self.assertIn("WHERE n_p.type = 'Person' AND n_o.type = 'Organization'", sql2)
+
+        # 3. Test Cypher Macro expansion to expected SQL (:daughter_of -> :child_of + female)
+        q3 = "MATCH (s)-[:daughter_of]->(p) WHERE p.first_name = 'Jeff' RETURN s.first_name, p.first_name"
+        sql3 = self.engine.compile_cypher_to_sql(q3)
+        self.assertIn("e__e1.relation = 'child_of'", sql3)
+        self.assertIn("n_s.type = 'Person'", sql3)
+        self.assertIn("json_extract(n_s.properties, '$.gender') = 'female'", sql3)
+        self.assertIn("n_p.type = 'Person'", sql3)
+        self.assertIn("json_extract(n_p.properties, '$.first_name') = 'Jeff'", sql3)
+
+        # 4. Test Undirected Edge SQL compilation
+        q4 = "MATCH (p:Person)-[:spouse_of]-(s:Person) RETURN p.first_name, s.first_name"
+        sql4 = self.engine.compile_cypher_to_sql(q4)
+        self.assertIn("e__e1.relation = 'spouse_of'", sql4)
+        self.assertIn("CASE WHEN e__e1.source_id = n_p.id THEN e__e1.target_id ELSE e__e1.source_id END", sql4)
+
+        # 5. Test WHERE predicates (CONTAINS, comparison)
+        q5 = "MATCH (p:Person) WHERE p.name CONTAINS 'Serena' AND p.gender = 'female' RETURN p.name"
+        sql5 = self.engine.compile_cypher_to_sql(q5)
+        self.assertIn("LIKE ('%' || 'Serena' || '%')", sql5)
+        self.assertIn("json_extract(n_p.properties, '$.gender') = 'female'", sql5)
+
+        # 6. Insert test data for execution verification
+        self.engine.upsert_node("person_me", "Person", "Jeff Weiss", {"first_name": "Jeff", "last_name": "Weiss", "gender": "male"})
+        self.engine.upsert_node("person_sarah", "Person", "Sarah Weiss", {"first_name": "Sarah", "last_name": "Weiss", "gender": "female"})
+        self.engine.upsert_edge("person_serena", "person_me", "child_of")
+        self.engine.upsert_edge("person_me", "person_sarah", "spouse_of")
+
+        # 7. Test Query Execution against graph data
+        res_org = self.engine.execute_cypher("MATCH (p:Person)-[:member_of]->(o:Organization) RETURN p.name, o.name")
+        self.assertGreater(len(res_org.rows), 0)
+        names = [r["p.name"] for r in res_org.rows]
+        self.assertIn("Serena Weiss", names)
+        self.assertIn("person_serena", res_org.matched_node_ids)
+
+        # 8. Test Macro Query Execution (:daughter_of expanded to :child_of + female)
+        res_macro = self.engine.execute_cypher("MATCH (s)-[:daughter_of]->(p) WHERE p.name CONTAINS 'Jeff' RETURN s.name, p.name")
+        self.assertEqual(len(res_macro.rows), 1)
+        self.assertEqual(res_macro.rows[0]["s.name"], "Serena Weiss")
+        self.assertEqual(res_macro.rows[0]["p.name"], "Jeff Weiss")
+
+        # 9. Test Undirected Query Execution (:spouse_of)
+        res_spouse = self.engine.execute_cypher("MATCH (p:Person)-[:spouse_of]-(s:Person) RETURN p.first_name, s.first_name")
+        self.assertEqual(len(res_spouse.rows), 2)
+
+        # 10. Test Entity Return
+        res_entity = self.engine.execute_cypher("MATCH (p:Person {gender: 'female'}) RETURN p")
+        self.assertGreater(len(res_entity.rows), 0)
+        found_serena = next((r["p"] for r in res_entity.rows if r["p"]["id"] == "person_serena"), None)
+        self.assertIsNotNone(found_serena)
+        self.assertEqual(found_serena["type"], "Person")
+        self.assertEqual(found_serena["properties"]["gender"], "female")
+
+        # 11. Test ORDER BY and LIMIT
+        res_sorted = self.engine.execute_cypher("MATCH (p:Person) RETURN p.name ORDER BY p.name DESC LIMIT 2")
+        self.assertEqual(len(res_sorted.rows), 2)
+        self.assertGreater(res_sorted.rows[0]["p.name"], res_sorted.rows[1]["p.name"])
+
 
 if __name__ == "__main__":
     unittest.main()
+

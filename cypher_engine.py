@@ -1,0 +1,584 @@
+#!/usr/bin/env python3
+import re
+import json
+import sqlite3
+import time
+from typing import Dict, List, Any, Optional, Tuple, Set
+
+class CypherParseError(Exception):
+    pass
+
+class NodePattern:
+    def __init__(self, var: Optional[str], label: Optional[str], props: Dict[str, Any]):
+        self.var = var
+        self.label = label
+        self.props = props
+
+    def __repr__(self):
+        return f"NodePattern({self.var}:{self.label} {self.props})"
+
+class EdgePattern:
+    def __init__(self, var: Optional[str], relation: Optional[str], direction: str, props: Dict[str, Any]):
+        self.var = var
+        self.relation = relation
+        self.direction = direction  # '->', '<-', or '-'
+        self.props = props
+
+    def __repr__(self):
+        return f"EdgePattern({self.direction[0]}[{self.var}:{self.relation} {self.props}]{self.direction[1:]})"
+
+def parse_props_dict(props_str: str) -> Dict[str, Any]:
+    if not props_str:
+        return {}
+    props_str = props_str.strip()
+    if props_str.startswith("{") and props_str.endswith("}"):
+        props_str = props_str[1:-1].strip()
+    if not props_str:
+        return {}
+    
+    props = {}
+    pattern = r"([a-zA-Z_][a-zA-Z0-9_]*|'[^']*'|\"[^\"]*\")\s*:\s*('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|-?\d+(?:\.\d+)?|true|false|null)"
+    for m in re.finditer(pattern, props_str):
+        k = m.group(1).strip("'\"")
+        raw_val = m.group(2)
+        if raw_val.startswith("'") or raw_val.startswith('"'):
+            val = raw_val[1:-1]
+        elif raw_val == "true":
+            val = True
+        elif raw_val == "false":
+            val = False
+        elif raw_val == "null":
+            val = None
+        elif "." in raw_val:
+            val = float(raw_val)
+        else:
+            val = int(raw_val)
+        props[k] = val
+    return props
+
+def parse_node_pattern(chunk: str) -> NodePattern:
+    chunk = chunk.strip()
+    if chunk.startswith("(") and chunk.endswith(")"):
+        chunk = chunk[1:-1].strip()
+    
+    props = {}
+    props_match = re.search(r"\{([^}]*)\}", chunk)
+    if props_match:
+        props = parse_props_dict(props_match.group(0))
+        chunk = chunk[:props_match.start()].strip()
+    
+    var = None
+    label = None
+    if ":" in chunk:
+        parts = chunk.split(":", 1)
+        var = parts[0].strip() or None
+        label = parts[1].strip() or None
+    else:
+        var = chunk.strip() or None
+    return NodePattern(var, label, props)
+
+def parse_edge_pattern(chunk: str) -> EdgePattern:
+    direction = "->"
+    if chunk.startswith("<-") and chunk.endswith("-"):
+        direction = "<-"
+    elif chunk.startswith("-") and chunk.endswith("->"):
+        direction = "->"
+    elif chunk.startswith("-") and chunk.endswith("-"):
+        direction = "-"
+    
+    inner_match = re.search(r"\[([^\]]*)\]", chunk)
+    if not inner_match:
+        return EdgePattern(None, None, direction, {})
+    
+    inner = inner_match.group(1).strip()
+    props = {}
+    props_match = re.search(r"\{([^}]*)\}", inner)
+    if props_match:
+        props = parse_props_dict(props_match.group(0))
+        inner = inner[:props_match.start()].strip()
+    
+    var = None
+    rel = None
+    if ":" in inner:
+        parts = inner.split(":", 1)
+        var = parts[0].strip() or None
+        rel = parts[1].strip() or None
+    else:
+        var = inner.strip() or None
+    return EdgePattern(var, rel, direction, props)
+
+def parse_path_pattern(path_str: str) -> List[Any]:
+    elements = []
+    token_regex = r"(\([^\)]*\))|(<-\[[^\]]*\]-|<--|-\[[^\]]*\]->|-->|-\[[^\]]*\]-|--)"
+    for m in re.finditer(token_regex, path_str):
+        tok = m.group(0)
+        if tok.startswith("("):
+            elements.append(parse_node_pattern(tok))
+        else:
+            elements.append(parse_edge_pattern(tok))
+    return elements
+
+def split_top_level_commas(text: str) -> List[str]:
+    items = []
+    current = []
+    depth_paren = 0
+    depth_bracket = 0
+    depth_brace = 0
+    in_single_quote = False
+    in_double_quote = False
+    
+    for ch in text:
+        if ch == "'" and not in_double_quote:
+            in_single_quote = not in_single_quote
+            current.append(ch)
+        elif ch == '"' and not in_single_quote:
+            in_double_quote = not in_double_quote
+            current.append(ch)
+        elif in_single_quote or in_double_quote:
+            current.append(ch)
+        elif ch == '(':
+            depth_paren += 1
+            current.append(ch)
+        elif ch == ')':
+            depth_paren -= 1
+            current.append(ch)
+        elif ch == '[':
+            depth_bracket += 1
+            current.append(ch)
+        elif ch == ']':
+            depth_bracket -= 1
+            current.append(ch)
+        elif ch == '{':
+            depth_brace += 1
+            current.append(ch)
+        elif ch == '}':
+            depth_brace -= 1
+            current.append(ch)
+        elif ch == ',' and depth_paren == 0 and depth_bracket == 0 and depth_brace == 0:
+            items.append("".join(current).strip())
+            current = []
+        else:
+            current.append(ch)
+    if current:
+        items.append("".join(current).strip())
+    return [item for item in items if item]
+
+class CypherQuery:
+    def __init__(self):
+        self.paths: List[List[Any]] = []
+        self.where_clause: Optional[str] = None
+        self.return_items: List[str] = []
+        self.distinct: bool = False
+        self.order_by: Optional[str] = None
+        self.limit: Optional[int] = None
+        self.skip: Optional[int] = None
+
+def parse_cypher(cypher_query: str) -> CypherQuery:
+    query = CypherQuery()
+    q = cypher_query.strip()
+    
+    clause_regex = r"\b(MATCH|WHERE|RETURN|ORDER\s+BY|LIMIT|SKIP|OFFSET)\b"
+    matches = list(re.finditer(clause_regex, q, re.IGNORECASE))
+    if not matches:
+        raise CypherParseError("No valid Cypher clauses found (must contain at least MATCH and RETURN)")
+    
+    sections = []
+    for i, m in enumerate(matches):
+        kw = m.group(1).upper()
+        start = m.end()
+        end = matches[i+1].start() if i + 1 < len(matches) else len(q)
+        content = q[start:end].strip()
+        sections.append((kw, content))
+    
+    for kw, content in sections:
+        if kw == "MATCH":
+            paths_raw = split_top_level_commas(content)
+            for p_raw in paths_raw:
+                elems = parse_path_pattern(p_raw)
+                if elems:
+                    query.paths.append(elems)
+        elif kw == "WHERE":
+            query.where_clause = content
+        elif kw == "RETURN":
+            if content.upper().startswith("DISTINCT "):
+                query.distinct = True
+                content = content[9:].strip()
+            query.return_items = split_top_level_commas(content)
+        elif kw.startswith("ORDER"):
+            query.order_by = content
+        elif kw == "LIMIT":
+            query.limit = int(content.strip())
+        elif kw in ("SKIP", "OFFSET"):
+            query.skip = int(content.strip())
+            
+    if not query.paths:
+        raise CypherParseError("MATCH clause missing or empty")
+    if not query.return_items:
+        raise CypherParseError("RETURN clause missing or empty")
+    return query
+
+class CypherResult:
+    def __init__(self, columns: List[str], rows: List[Dict[str, Any]],
+                 matched_node_ids: Set[str], matched_edge_ids: Set[int],
+                 execution_time_ms: float, compiled_sql: str,
+                 expanded_cypher: str = ""):
+        self.columns = columns
+        self.rows = rows
+        self.matched_node_ids = matched_node_ids
+        self.matched_edge_ids = matched_edge_ids
+        self.execution_time_ms = execution_time_ms
+        self.compiled_sql = compiled_sql
+        self.expanded_cypher = expanded_cypher
+
+    def __repr__(self):
+        return f"<CypherResult columns={self.columns} count={len(self.rows)} time={self.execution_time_ms:.2f}ms>"
+
+class CypherCompiler:
+    def __init__(self):
+        self.node_var_count = 0
+        self.edge_var_count = 0
+
+    def compile(self, query: CypherQuery) -> Tuple[str, Dict[str, Any]]:
+        node_map: Dict[str, NodePattern] = {}
+        edge_map: Dict[str, EdgePattern] = {}
+        
+        # 1. Assign variables and register patterns
+        for path in query.paths:
+            for elem in path:
+                if isinstance(elem, NodePattern):
+                    if not elem.var:
+                        self.node_var_count += 1
+                        elem.var = f"_n{self.node_var_count}"
+                    if elem.var not in node_map:
+                        node_map[elem.var] = elem
+                elif isinstance(elem, EdgePattern):
+                    if not elem.var:
+                        self.edge_var_count += 1
+                        elem.var = f"_e{self.edge_var_count}"
+                    if elem.var not in edge_map:
+                        edge_map[elem.var] = elem
+        
+        # 2. Build FROM and JOIN clauses
+        from_clause = ""
+        join_clauses = []
+        joined_nodes = set()
+        
+        # Start with the first node in the first path
+        first_node = query.paths[0][0]
+        from_clause = f"FROM nodes AS n_{first_node.var}"
+        joined_nodes.add(first_node.var)
+        
+        for path in query.paths:
+            # path is [Node, Edge, Node, Edge, Node, ...]
+            # If path has only 1 node, it is handled by from_clause or cross-join
+            if len(path) == 1:
+                single_n = path[0]
+                if single_n.var not in joined_nodes:
+                    join_clauses.append(f"JOIN nodes AS n_{single_n.var}")
+                    joined_nodes.add(single_n.var)
+                continue
+                
+            for i in range(1, len(path), 2):
+                curr_node: NodePattern = path[i - 1]
+                edge: EdgePattern = path[i]
+                next_node: NodePattern = path[i + 1]
+                
+                # Check if curr_node is joined
+                if curr_node.var not in joined_nodes:
+                    join_clauses.append(f"JOIN nodes AS n_{curr_node.var}")
+                    joined_nodes.add(curr_node.var)
+                
+                # Edge join conditions
+                edge_conds = []
+                if edge.direction == "->":
+                    edge_conds.append(f"e_{edge.var}.source_id = n_{curr_node.var}.id")
+                    edge_conds.append(f"e_{edge.var}.target_id = n_{next_node.var}.id")
+                elif edge.direction == "<-":
+                    edge_conds.append(f"e_{edge.var}.target_id = n_{curr_node.var}.id")
+                    edge_conds.append(f"e_{edge.var}.source_id = n_{next_node.var}.id")
+                else: # undirected '-'
+                    if next_node.var in joined_nodes:
+                        edge_conds.append(
+                            f"((e_{edge.var}.source_id = n_{curr_node.var}.id AND e_{edge.var}.target_id = n_{next_node.var}.id) "
+                            f"OR (e_{edge.var}.source_id = n_{next_node.var}.id AND e_{edge.var}.target_id = n_{curr_node.var}.id))"
+                        )
+                    else:
+                        edge_conds.append(
+                            f"((e_{edge.var}.source_id = n_{curr_node.var}.id) OR (e_{edge.var}.target_id = n_{curr_node.var}.id))"
+                        )
+                
+                if edge.relation:
+                    edge_conds.append(f"e_{edge.var}.relation = '{edge.relation}'")
+                
+                # Join edge table
+                join_clauses.append(f"JOIN edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")
+                
+                # Join next node table if not yet joined
+                if next_node.var not in joined_nodes:
+                    if edge.direction == "->":
+                        join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.target_id")
+                    elif edge.direction == "<-":
+                        join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = e_{edge.var}.source_id")
+                    else: # undirected '-'
+                        join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = (CASE WHEN e_{edge.var}.source_id = n_{curr_node.var}.id THEN e_{edge.var}.target_id ELSE e_{edge.var}.source_id END)")
+                    joined_nodes.add(next_node.var)
+
+        # 3. Build WHERE conditions
+        where_conds = []
+        
+        # Inline node labels and properties
+        for var, node in node_map.items():
+            if node.label:
+                where_conds.append(f"n_{var}.type = '{node.label}'")
+            for prop_k, prop_v in node.props.items():
+                where_conds.append(f"{self._format_node_prop(var, prop_k)} = {self._format_literal(prop_v)}")
+        
+        # Inline edge properties
+        for var, edge in edge_map.items():
+            for prop_k, prop_v in edge.props.items():
+                where_conds.append(f"{self._format_edge_prop(var, prop_k)} = {self._format_literal(prop_v)}")
+                
+        # Explicit WHERE clause
+        if query.where_clause:
+            translated_where = self._translate_where(query.where_clause, node_map, edge_map)
+            if translated_where:
+                where_conds.append(f"({translated_where})")
+                
+        where_clause = ""
+        if where_conds:
+            where_clause = "WHERE " + " AND ".join(where_conds)
+
+        # 4. Build SELECT expressions
+        select_exprs = []
+        return_meta = []
+        
+        for item in query.return_items:
+            as_parts = re.split(r"\s+AS\s+", item, flags=re.IGNORECASE)
+            expr = as_parts[0].strip()
+            alias = as_parts[1].strip() if len(as_parts) > 1 else expr
+            
+            # Check if expr is a whole node entity
+            if expr in node_map:
+                var = expr
+                select_exprs.append(f"n_{var}.id AS \"{alias}.__id\"")
+                select_exprs.append(f"n_{var}.type AS \"{alias}.__type\"")
+                select_exprs.append(f"n_{var}.name AS \"{alias}.__name\"")
+                select_exprs.append(f"n_{var}.properties AS \"{alias}.__properties\"")
+                return_meta.append({"type": "node_entity", "var": var, "alias": alias})
+            # Check if expr is a whole edge entity
+            elif expr in edge_map:
+                var = expr
+                select_exprs.append(f"e_{var}.id AS \"{alias}.__id\"")
+                select_exprs.append(f"e_{var}.source_id AS \"{alias}.__source_id\"")
+                select_exprs.append(f"e_{var}.target_id AS \"{alias}.__target_id\"")
+                select_exprs.append(f"e_{var}.relation AS \"{alias}.__relation\"")
+                select_exprs.append(f"e_{var}.properties AS \"{alias}.__properties\"")
+                return_meta.append({"type": "edge_entity", "var": var, "alias": alias})
+            else:
+                # Property or aggregate expression
+                sql_expr = self._translate_expr(expr, node_map, edge_map)
+                select_exprs.append(f"{sql_expr} AS \"{alias}\"")
+                return_meta.append({"type": "scalar", "alias": alias})
+
+        # Also add hidden helper columns for tracking all matched nodes & edges on canvas
+        for var in node_map:
+            select_exprs.append(f"n_{var}.id AS \"__nid_{var}\"")
+        for var in edge_map:
+            select_exprs.append(f"e_{var}.id AS \"__eid_{var}\"")
+
+        distinct_kw = "DISTINCT " if query.distinct else ""
+        select_clause = f"SELECT {distinct_kw}" + ", ".join(select_exprs)
+        
+        # 5. Order By, Limit, Skip
+        order_clause = ""
+        if query.order_by:
+            translated_order = self._translate_order_by(query.order_by, node_map, edge_map)
+            order_clause = f"ORDER BY {translated_order}"
+            
+        limit_clause = ""
+        if query.limit is not None:
+            limit_clause = f"LIMIT {query.limit}"
+            if query.skip is not None:
+                limit_clause += f" OFFSET {query.skip}"
+        elif query.skip is not None:
+            limit_clause = f"LIMIT -1 OFFSET {query.skip}"
+
+        # Combine SQL parts
+        sql_parts = [select_clause, from_clause]
+        if join_clauses:
+            sql_parts.extend(join_clauses)
+        if where_clause:
+            sql_parts.append(where_clause)
+        if order_clause:
+            sql_parts.append(order_clause)
+        if limit_clause:
+            sql_parts.append(limit_clause)
+            
+        compiled_sql = "\n".join(sql_parts) + ";"
+        meta = {
+            "node_map": node_map,
+            "edge_map": edge_map,
+            "return_meta": return_meta
+        }
+        return compiled_sql, meta
+
+    def _format_node_prop(self, var: str, prop: str) -> str:
+        if prop == "id":
+            return f"n_{var}.id"
+        elif prop == "type":
+            return f"n_{var}.type"
+        elif prop == "name":
+            return f"COALESCE(NULLIF(n_{var}.name, ''), json_extract(n_{var}.properties, '$.name'))"
+        else:
+            return f"json_extract(n_{var}.properties, '$.{prop}')"
+
+    def _format_edge_prop(self, var: str, prop: str) -> str:
+        if prop == "id":
+            return f"e_{var}.id"
+        elif prop == "relation":
+            return f"e_{var}.relation"
+        elif prop == "source_id":
+            return f"e_{var}.source_id"
+        elif prop == "target_id":
+            return f"e_{var}.target_id"
+        else:
+            return f"json_extract(e_{var}.properties, '$.{prop}')"
+
+    def _format_literal(self, val: Any) -> str:
+        if val is None:
+            return "NULL"
+        elif isinstance(val, bool):
+            return "1" if val else "0"
+        elif isinstance(val, (int, float)):
+            return str(val)
+        else:
+            escaped = str(val).replace("'", "''")
+            return f"'{escaped}'"
+
+    def _translate_expr(self, expr: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern]) -> str:
+        def repl(match):
+            v = match.group(1)
+            p = match.group(2)
+            if v in node_map:
+                return self._format_node_prop(v, p)
+            elif v in edge_map:
+                return self._format_edge_prop(v, p)
+            return match.group(0)
+            
+        # Replace count(var) -> count(n_var.id)
+        expr = re.sub(r"\bcount\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"COUNT(n_{m.group(1)}.id)" if m.group(1) in node_map else m.group(0), expr, flags=re.IGNORECASE)
+        return re.sub(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", repl, expr)
+
+    def _translate_where(self, where_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern]) -> str:
+        s = where_str
+        
+        # Replace CONTAINS: a.b CONTAINS 'foo' -> a.b LIKE ('%' || 'foo' || '%')
+        def repl_contains(match):
+            left = match.group(1).strip()
+            right = match.group(2).strip()
+            return f"{left} LIKE ('%' || {right} || '%')"
+        s = re.sub(r"([a-zA-Z_]\w*\.[a-zA-Z_]\w*)\s+CONTAINS\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")", repl_contains, s, flags=re.IGNORECASE)
+
+        # Replace STARTS WITH: a.b STARTS WITH 'foo' -> a.b LIKE ('foo' || '%')
+        def repl_starts(match):
+            left = match.group(1).strip()
+            right = match.group(2).strip()
+            return f"{left} LIKE ({right} || '%')"
+        s = re.sub(r"([a-zA-Z_]\w*\.[a-zA-Z_]\w*)\s+STARTS\s+WITH\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")", repl_starts, s, flags=re.IGNORECASE)
+
+        # Replace ENDS WITH: a.b ENDS WITH 'foo' -> a.b LIKE ('%' || 'foo')
+        def repl_ends(match):
+            left = match.group(1).strip()
+            right = match.group(2).strip()
+            return f"{left} LIKE ('%' || {right})"
+        s = re.sub(r"([a-zA-Z_]\w*\.[a-zA-Z_]\w*)\s+ENDS\s+WITH\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")", repl_ends, s, flags=re.IGNORECASE)
+
+        # Replace boolean literals true/false
+        s = re.sub(r"\btrue\b", "1", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bfalse\b", "0", s, flags=re.IGNORECASE)
+        
+        # Replace variable property lookups
+        return self._translate_expr(s, node_map, edge_map)
+
+    def _translate_order_by(self, order_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern]) -> str:
+        return self._translate_expr(order_str, node_map, edge_map)
+
+def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional[dict] = None, macro_expander=None) -> CypherResult:
+    start_time = time.perf_counter()
+    
+    # 1. Expand macros if available
+    expanded = cypher_query
+    if macro_expander:
+        expanded = macro_expander(cypher_query)
+        
+    # 2. Parse & Compile
+    ast = parse_cypher(expanded)
+    compiler = CypherCompiler()
+    sql, meta = compiler.compile(ast)
+    
+    # 3. Execute
+    conn.row_factory = sqlite3.Row
+    cursor = conn.execute(sql)
+    raw_rows = cursor.fetchall()
+    duration_ms = (time.perf_counter() - start_time) * 1000.0
+    
+    # 4. Format results
+    return_meta = meta["return_meta"]
+    columns = [rm["alias"] for rm in return_meta]
+    
+    formatted_rows = []
+    matched_node_ids = set()
+    matched_edge_ids = set()
+    
+    for r in raw_rows:
+        row_dict = {}
+        for rm in return_meta:
+            alias = rm["alias"]
+            if rm["type"] == "node_entity":
+                row_dict[alias] = {
+                    "id": r[f"{alias}.__id"],
+                    "type": r[f"{alias}.__type"],
+                    "name": r[f"{alias}.__name"],
+                    "properties": json.loads(r[f"{alias}.__properties"] or "{}")
+                }
+            elif rm["type"] == "edge_entity":
+                row_dict[alias] = {
+                    "id": r[f"{alias}.__id"],
+                    "source_id": r[f"{alias}.__source_id"],
+                    "target_id": r[f"{alias}.__target_id"],
+                    "relation": r[f"{alias}.__relation"],
+                    "properties": json.loads(r[f"{alias}.__properties"] or "{}")
+                }
+            else:
+                row_dict[alias] = r[alias]
+        
+        # Collect matched nodes and edges
+        for k in r.keys():
+            if k.startswith("__nid_") and r[k]:
+                matched_node_ids.add(r[k])
+            elif k.startswith("__eid_") and r[k]:
+                matched_edge_ids.add(r[k])
+                
+        formatted_rows.append(row_dict)
+        
+    return CypherResult(
+        columns=columns,
+        rows=formatted_rows,
+        matched_node_ids=matched_node_ids,
+        matched_edge_ids=matched_edge_ids,
+        execution_time_ms=duration_ms,
+        compiled_sql=sql,
+        expanded_cypher=expanded
+    )
+
+
+def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None) -> str:
+    """Compiles a Cypher query string into an executable SQLite SQL string."""
+    expanded = cypher_query
+    if expand_macros and macro_expander:
+        expanded = macro_expander(cypher_query)
+    ast = parse_cypher(expanded)
+    compiler = CypherCompiler()
+    sql, _ = compiler.compile(ast)
+    return sql
+

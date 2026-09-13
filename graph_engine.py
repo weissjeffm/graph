@@ -561,6 +561,26 @@ class GraphEngine:
                 expanded = re.sub(macro["regex"], macro["expansion"], expanded)
         return expanded
 
+    def compile_cypher_to_sql(self, cypher_query: str, expand_macros: bool = True) -> str:
+        """Compiles an openCypher query to an executable SQLite SQL string."""
+        import cypher_engine
+        return cypher_engine.compile_cypher_to_sql(
+            cypher_query,
+            expand_macros=expand_macros,
+            macro_expander=self.expand_cypher_macros
+        )
+
+    def execute_cypher(self, cypher_query: str, params: Optional[dict] = None):
+        """Executes an openCypher query with automatic macro expansion against SQLite."""
+        import cypher_engine
+        return cypher_engine.execute_cypher(
+            self.conn,
+            cypher_query,
+            params=params,
+            macro_expander=self.expand_cypher_macros
+        )
+
+
     def get_schema_vocabulary(self) -> Dict[str, List[str]]:
         """Returns the dynamic vocabulary of all schema types, relations, value types, and property keys."""
         # 1. Registered Schema NodeTypes and MetaTypes

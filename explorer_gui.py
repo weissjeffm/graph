@@ -29,7 +29,7 @@ from PySide6.QtGui import (
     QPainterPath, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QFrame, QGestureEvent, QGraphicsItem, QGraphicsLineItem,
     QGraphicsScene, QGraphicsView, QGroupBox, QHBoxLayout, QHeaderView,
     QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -726,9 +726,9 @@ class GraphExplorerApp(QMainWindow):
         self.tab_activation = self._build_activation_tab()
         self.right_panel.addTab(self.tab_activation, "Spreading Activation")
         
-        # Tab 3: Cypher Macros
+        # Tab 3: Cypher Studio
         self.tab_cypher = self._build_cypher_tab()
-        self.right_panel.addTab(self.tab_cypher, "Cypher Macros")
+        self.right_panel.addTab(self.tab_cypher, "Cypher Studio")
         
         # Tab 4: Add Entity
         self.tab_add = self._build_add_data_tab()
@@ -942,30 +942,86 @@ class GraphExplorerApp(QMainWindow):
     def _build_cypher_tab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
+        layout.setContentsMargins(6, 6, 6, 6)
         
-        layout.addWidget(QLabel("Type a Cypher query using virtual edges (e.g. :daughter_of, :coach_of):"))
+        # 1. Preset Template Selector
+        f_top = QHBoxLayout()
+        f_top.addWidget(QLabel("Templates:"))
+        self.combo_cypher_templates = QComboBox()
+        self.combo_cypher_templates.addItem("--- Select a Query Template ---", "")
+        self.combo_cypher_templates.addItem("1. Athletes in Organizations", "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p.first_name, p.last_name, o.name")
+        self.combo_cypher_templates.addItem("2. Family Daughters (Macro)", "MATCH (s)-[:daughter_of]->(p)\nWHERE p.name CONTAINS 'Jeff'\nRETURN s.name, p.name")
+        self.combo_cypher_templates.addItem("3. Spouses (Undirected)", "MATCH (p:Person)-[:spouse_of]-(s:Person)\nRETURN p.first_name, s.first_name")
+        self.combo_cypher_templates.addItem("4. Events & Facilities", "MATCH (o:Organization)-[:occurs_at]->(e:Event)-[:located_at]->(l:Place)\nRETURN o.name, e.name, l.name")
+        self.combo_cypher_templates.addItem("5. Return Full Entities", "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p, o")
+        self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
+        f_top.addWidget(self.combo_cypher_templates)
+        layout.addLayout(f_top)
+        
+        # 2. Query Editor
+        layout.addWidget(QLabel("Cypher Query:"))
         self.txt_cypher_input = QTextEdit()
         self.txt_cypher_input.setMaximumHeight(90)
-        self.txt_cypher_input.setText("MATCH (s)-[:daughter_of]->(p)\nWHERE p.name = 'Jeff'\nRETURN s.name")
+        self.txt_cypher_input.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;")
+        self.txt_cypher_input.setText("MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p.first_name, p.last_name, o.name")
         layout.addWidget(self.txt_cypher_input)
         
-        btn_expand = QPushButton("Expand Cypher Macros")
-        btn_expand.clicked.connect(self._on_expand_cypher)
-        layout.addWidget(btn_expand)
+        # 3. Action Buttons
+        btn_bar = QHBoxLayout()
+        self.btn_run_cypher = QPushButton("▶ Run Query")
+        self.btn_run_cypher.setStyleSheet("background-color: #059669; color: white; font-weight: bold; padding: 5px 12px;")
+        self.btn_run_cypher.clicked.connect(self._on_run_cypher)
+        btn_bar.addWidget(self.btn_run_cypher)
         
-        layout.addWidget(QLabel("Expanded Concrete Base Cypher:"))
-        self.txt_cypher_output = QTextEdit()
-        self.txt_cypher_output.setReadOnly(True)
-        self.txt_cypher_output.setMaximumHeight(110)
-        layout.addWidget(self.txt_cypher_output)
+        self.btn_expand_cypher = QPushButton("Expand Macros")
+        self.btn_expand_cypher.setObjectName("secondaryBtn")
+        self.btn_expand_cypher.clicked.connect(self._on_expand_cypher)
+        btn_bar.addWidget(self.btn_expand_cypher)
         
-        group_macros = QGroupBox("Active DerivedRelation Macros")
-        box_m = QVBoxLayout(group_macros)
+        self.chk_cypher_highlight = QCheckBox("Highlight on Graph")
+        self.chk_cypher_highlight.setChecked(True)
+        self.chk_cypher_highlight.setStyleSheet("color: #D1D5DB; font-size: 11px;")
+        btn_bar.addWidget(self.chk_cypher_highlight)
+        
+        btn_clear = QPushButton("Reset Graph")
+        btn_clear.setObjectName("secondaryBtn")
+        btn_clear.clicked.connect(self._clear_cypher_highlight)
+        btn_bar.addWidget(btn_clear)
+        layout.addLayout(btn_bar)
+        
+        # 4. Status Bar
+        self.lbl_cypher_status = QLabel("Ready to execute query.")
+        self.lbl_cypher_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        layout.addWidget(self.lbl_cypher_status)
+        
+        # 5. Output Tabs: Results / Compiled SQL / Macros
+        self.tabs_cypher_out = QTabWidget()
+        
+        # Tab A: Results Table
+        self.table_cypher_results = QTableWidget()
+        self.table_cypher_results.setAlternatingRowColors(True)
+        self.table_cypher_results.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table_cypher_results.itemSelectionChanged.connect(self._on_cypher_row_selected)
+        self.tabs_cypher_out.addTab(self.table_cypher_results, "Results")
+        
+        # Tab B: Compiled SQL & Expanded Cypher
+        self.txt_cypher_sql = QTextEdit()
+        self.txt_cypher_sql.setReadOnly(True)
+        self.txt_cypher_sql.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #93C5FD;")
+        self.tabs_cypher_out.addTab(self.txt_cypher_sql, "Compiled SQL")
+        
+        # Tab C: Active Macros
+        widget_macros = QWidget()
+        box_m = QVBoxLayout(widget_macros)
+        box_m.setContentsMargins(4, 4, 4, 4)
         self.list_macros = QListWidget()
         box_m.addWidget(self.list_macros)
-        layout.addWidget(group_macros)
+        self.tabs_cypher_out.addTab(widget_macros, "Active Macros")
+        
+        layout.addWidget(self.tabs_cypher_out)
         
         self._refresh_macros_list()
+        self._last_cypher_result = None
         return widget
 
     def _build_add_data_tab(self) -> QWidget:
@@ -1578,10 +1634,124 @@ class GraphExplorerApp(QMainWindow):
             node.set_energy(0.0)
         self.table_activation.setRowCount(0)
 
+    def _on_template_selected(self, index):
+        query = self.combo_cypher_templates.itemData(index)
+        if query:
+            self.txt_cypher_input.setText(query)
+
+    def _on_run_cypher(self):
+        query = self.txt_cypher_input.toPlainText().strip()
+        if not query:
+            return
+            
+        try:
+            res = self.engine.execute_cypher(query)
+            self._last_cypher_result = res
+            
+            # Update Compiled SQL tab
+            self.txt_cypher_sql.setText(f"-- Expanded Cypher:\n// {res.expanded_cypher}\n\n-- Compiled SQLite SQL:\n{res.compiled_sql}")
+            
+            # Populate Results Table
+            cols = res.columns
+            self.table_cypher_results.clear()
+            self.table_cypher_results.setColumnCount(len(cols))
+            self.table_cypher_results.setHorizontalHeaderLabels(cols)
+            self.table_cypher_results.setRowCount(len(res.rows))
+            
+            for row_idx, row in enumerate(res.rows):
+                for col_idx, col_name in enumerate(cols):
+                    val = row.get(col_name)
+                    if isinstance(val, dict):
+                        display_str = f"[{val.get('type', '')}] {val.get('name', val.get('id', ''))}"
+                    elif val is None:
+                        display_str = "null"
+                    else:
+                        display_str = str(val)
+                    item = QTableWidgetItem(display_str)
+                    self.table_cypher_results.setItem(row_idx, col_idx, item)
+            
+            self.table_cypher_results.resizeColumnsToContents()
+            self.lbl_cypher_status.setText(f"✓ {len(res.rows)} rows returned in {res.execution_time_ms:.2f}ms")
+            self.lbl_cypher_status.setStyleSheet("color: #34D399; font-weight: bold; font-size: 11px;")
+            self.tabs_cypher_out.setCurrentIndex(0) # switch to Results table
+            
+            # Highlight on canvas
+            if self.chk_cypher_highlight.isChecked() and (res.matched_node_ids or res.matched_edge_ids):
+                self._apply_cypher_highlight(res.matched_node_ids, res.matched_edge_ids)
+            else:
+                self._clear_cypher_highlight()
+                
+        except Exception as e:
+            self.lbl_cypher_status.setText(f"✕ Query Error: {e}")
+            self.lbl_cypher_status.setStyleSheet("color: #EF4444; font-weight: bold; font-size: 11px;")
+            self.txt_cypher_sql.setText(f"Query Execution Error:\n{e}")
+            self.tabs_cypher_out.setCurrentIndex(1) # switch to SQL tab to show error
+
+    def _apply_cypher_highlight(self, matched_node_ids: Set[str], matched_edge_ids: Set[int]):
+        for nid, node_item in self.node_items_map.items():
+            if nid in matched_node_ids:
+                node_item.set_energy(1.0)
+                node_item.setOpacity(1.0)
+            else:
+                node_item.set_energy(0.0)
+                node_item.setOpacity(0.2)
+                
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                src_id = item.source_node.node_id
+                tgt_id = item.target_node.node_id
+                edge_id = item.properties.get("id")
+                if edge_id in matched_edge_ids or (src_id in matched_node_ids and tgt_id in matched_node_ids):
+                    item.setOpacity(1.0)
+                else:
+                    item.setOpacity(0.12)
+        self.scene.update()
+
+    def _clear_cypher_highlight(self):
+        for node_item in self.node_items_map.values():
+            node_item.set_energy(0.0)
+            node_item.setOpacity(1.0)
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.setOpacity(1.0)
+        self.scene.update()
+        self.lbl_cypher_status.setText("View reset. All nodes and edges visible.")
+        self.lbl_cypher_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+
+    def _on_cypher_row_selected(self):
+        selected_rows = self.table_cypher_results.selectionModel().selectedRows()
+        if not selected_rows or not self._last_cypher_result:
+            return
+        row_idx = selected_rows[0].row()
+        if row_idx < len(self._last_cypher_result.rows):
+            row_data = self._last_cypher_result.rows[row_idx]
+            focus_item = None
+            for col_val in row_data.values():
+                if isinstance(col_val, dict) and "id" in col_val:
+                    nitem = self.node_items_map.get(col_val["id"])
+                    if nitem:
+                        focus_item = nitem
+                        break
+            if not focus_item:
+                for col_val in row_data.values():
+                    if isinstance(col_val, str) and col_val in self.node_items_map:
+                        focus_item = self.node_items_map[col_val]
+                        break
+            if focus_item:
+                self.view.centerOn(focus_item)
+                focus_item.setSelected(True)
+
     def _on_expand_cypher(self):
         query = self.txt_cypher_input.toPlainText().strip()
         expanded = self.engine.expand_cypher_macros(query)
-        self.txt_cypher_output.setText(expanded)
+        try:
+            sql = self.engine.compile_cypher_to_sql(query)
+            self.txt_cypher_sql.setText(f"-- Expanded Cypher:\n{expanded}\n\n-- Compiled SQLite SQL:\n{sql}")
+        except Exception as e:
+            self.txt_cypher_sql.setText(f"-- Expanded Cypher:\n{expanded}\n\n-- SQL Compilation Error:\n{e}")
+        self.tabs_cypher_out.setCurrentIndex(1)
+        self.lbl_cypher_status.setText("✓ Cypher macros expanded & compiled.")
+        self.lbl_cypher_status.setStyleSheet("color: #60A5FA; font-size: 11px;")
 
     def _refresh_macros_list(self):
         self.list_macros.clear()
