@@ -1,0 +1,73 @@
+{
+  "name": "Communication & Document Reference Schema",
+  "description": "Entity schemas and relationship types for conversations, chat sessions, documents, and topical references.",
+  "nodes": [
+    {
+      "id": "node_chat_session",
+      "type": "NodeType",
+      "name": "ChatSession",
+      "properties": {
+        "aliases": ["Conversation", "Thread", "MessageHistory"],
+        "description": "A communication thread (e.g. WhatsApp, iMessage, email chain) holding ordered messages.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (optional)",
+          "name": "string (optional)",
+          "channel": "string (optional)",
+          "date": "date (optional)",
+          "messages": "list[map] (optional)",
+          "summary": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_references",
+      "type": "RelationType",
+      "name": "references",
+      "properties": {
+        "aliases": ["mentions", "relates_to", "about", "cites"],
+        "description": "Generic topical, informational, or conversational association.",
+        "inverse": "referenced_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_contains",
+      "type": "RelationType",
+      "name": "contains",
+      "properties": {
+        "aliases": ["includes", "has_part"],
+        "description": "Structural, compositional, or spatial containment.",
+        "inverse": "part_of",
+        "is_core": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_document",
+      "target_id": "node_person",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Document mentions Person"
+      }
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "node_organization",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Document mentions Organization"
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_person",
+      "relation": "participant",
+      "properties": {
+        "description": "Schema template: Person participant in ChatSession"
+      }
+    }
+  ]
+}

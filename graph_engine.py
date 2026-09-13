@@ -13,7 +13,7 @@ import os
 import re
 import sqlite3
 import uuid
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 
 class GraphEngine:
@@ -58,23 +58,121 @@ class GraphEngine:
             self.conn.executescript(f.read())
         self.conn.commit()
 
-    def load_bootstrap_ontology(self, ontology_file: Optional[str] = None):
-        """Loads seed types, relations, and derived macros from JSON."""
-        if ontology_file is None:
-            ontology_file = os.path.join(os.path.dirname(__file__), "bootstrap_ontology.json")
-        with open(ontology_file, "r") as f:
-            data = json.load(f)
+    def load_json(self, source: Union[str, dict]) -> Dict[str, int]:
+        """
+        Unified importer for schemas and datasets in standard JSON format.
+        Source can be a file path (str) or a parsed dictionary.
+        Returns count of inserted nodes and edges: {'nodes': int, 'edges': int}.
+        """
+        if isinstance(source, str):
+            with open(source, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        elif isinstance(source, dict):
+            data = source
+        else:
+            raise ValueError(f"Expected file path or dict, got {type(source)}")
 
+        nodes_count = 0
+        edges_count = 0
+
+        # Phase 1: Nodes
         for n in data.get("nodes", []):
-            self.upsert_node(n["id"], n["type"], n.get("name"), n.get("properties", {}))
+            self.upsert_node(
+                node_id=n.get("id"),
+                node_type=n.get("type", "Concept"),
+                name=n.get("name"),
+                properties=n.get("properties", {})
+            )
+            nodes_count += 1
 
+        # Phase 2: Edges
         for e in data.get("edges", []):
-            self.upsert_edge(e["source_id"], e["target_id"], e["relation"], e.get("properties", {}))
+            self.upsert_edge(
+                source_id=e["source_id"],
+                target_id=e["target_id"],
+                relation=e["relation"],
+                properties=e.get("properties", {})
+            )
+            edges_count += 1
 
         self.conn.commit()
         self.refresh_macro_cache()
         self.refresh_format_cache()
         self.refresh_relation_cache()
+
+        return {"nodes": nodes_count, "edges": edges_count}
+
+    def load_directory(self, dir_path: str) -> Dict[str, int]:
+        """Imports all *.json schema or dataset files in a directory using two-phase node and edge loading."""
+        if not os.path.exists(dir_path):
+            raise FileNotFoundError(f"Directory not found: {dir_path}")
+
+        json_files = sorted([
+            os.path.join(dir_path, f) for f in os.listdir(dir_path)
+            if f.endswith(".json") and not f.startswith(".")
+        ])
+
+        payloads = []
+        for jf in json_files:
+            with open(jf, "r", encoding="utf-8") as f:
+                payloads.append(json.load(f))
+
+        nodes_count = 0
+        edges_count = 0
+
+        # Phase 1: Upsert all nodes across all files first
+        for data in payloads:
+            for n in data.get("nodes", []):
+                self.upsert_node(
+                    node_id=n.get("id"),
+                    node_type=n.get("type", "Concept"),
+                    name=n.get("name"),
+                    properties=n.get("properties", {})
+                )
+                nodes_count += 1
+
+        # Phase 2: Upsert all edges across all files
+        for data in payloads:
+            for e in data.get("edges", []):
+                self.upsert_edge(
+                    source_id=e["source_id"],
+                    target_id=e["target_id"],
+                    relation=e["relation"],
+                    properties=e.get("properties", {})
+                )
+                edges_count += 1
+
+        self.conn.commit()
+        self.refresh_macro_cache()
+        self.refresh_format_cache()
+        self.refresh_relation_cache()
+
+        return {"nodes": nodes_count, "edges": edges_count}
+
+    def load_bootstrap_ontology(self, schema_path: Optional[str] = None):
+        """Loads seed ontology modules from schemas/ directory (or fallback file)."""
+        if schema_path is None:
+            schema_path = os.path.join(os.path.dirname(__file__), "schemas")
+
+        if os.path.isdir(schema_path):
+            self.load_directory(schema_path)
+        elif os.path.isfile(schema_path):
+            self.load_json(schema_path)
+        else:
+            old_file = os.path.join(os.path.dirname(__file__), "bootstrap_ontology.json")
+            if os.path.isfile(old_file):
+                self.load_json(old_file)
+
+    def load_sample_data(self, dataset_path: Optional[str] = None) -> Dict[str, int]:
+        """Loads sample dataset modules from datasets/ directory (or fallback file)."""
+        if dataset_path is None:
+            dataset_path = os.path.join(os.path.dirname(__file__), "datasets")
+
+        if os.path.isdir(dataset_path):
+            return self.load_directory(dataset_path)
+        elif os.path.isfile(dataset_path):
+            return self.load_json(dataset_path)
+        return {"nodes": 0, "edges": 0}
 
     def refresh_relation_cache(self):
         """Caches registered RelationType names and symmetric flags."""

@@ -1,0 +1,102 @@
+{
+  "name": "Core Metamodel & Generic Schema Types",
+  "description": "Fundamental self-describing types for property graph schema and content containers.",
+  "nodes": [
+    {
+      "id": "type_type",
+      "type": "Type",
+      "name": "Type",
+      "properties": {
+        "description": "The root metatype of all types and relations.",
+        "expected_properties": {
+          "name": "string",
+          "aliases": "list[string]?",
+          "description": "string?",
+          "format_string": "string?",
+          "fields": "map[string, string]?"
+        },
+        "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
+      "id": "type_node_type",
+      "type": "Type",
+      "name": "NodeType",
+      "properties": {
+        "description": "Metatype that defines entity schemas and expected node properties.",
+        "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
+      "id": "type_relation_type",
+      "type": "Type",
+      "name": "RelationType",
+      "properties": {
+        "description": "Metatype that defines valid edge relations, symmetry, and inverses.",
+        "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
+      "id": "type_derived_relation",
+      "type": "Type",
+      "name": "DerivedRelation",
+      "properties": {
+        "description": "Metatype for virtual/derived edges defined via Cypher pattern macros.",
+        "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_concept",
+      "type": "NodeType",
+      "name": "Concept",
+      "properties": {
+        "aliases": ["Topic", "Category", "Tag", "Subject"],
+        "description": "An abstract classification, topic, or subject category.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_document",
+      "type": "NodeType",
+      "name": "Document",
+      "properties": {
+        "aliases": ["File", "PDF", "Form", "Note", "Article", "Receipt"],
+        "description": "A source artifact, file, or informational record.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (optional)",
+          "name": "string (optional)",
+          "mime_type": "string (optional)",
+          "summary": "string (optional)",
+          "precipitation": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_dataset",
+      "type": "NodeType",
+      "name": "Dataset",
+      "properties": {
+        "aliases": ["Table", "Spreadsheet", "Ledger"],
+        "description": "A tabular dataset container holding rows/records.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "format": "string (optional)"
+        },
+        "is_core": true
+      }
+    }
+  ],
+  "edges": []
+}

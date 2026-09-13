@@ -1,0 +1,137 @@
+{
+  "name": "People & Family Ontology Schema",
+  "description": "Entity schemas, relationship types, and virtual derived macros for individuals, places, and kinship networks.",
+  "nodes": [
+    {
+      "id": "node_person",
+      "type": "NodeType",
+      "name": "Person",
+      "properties": {
+        "aliases": ["Individual", "Human", "Contact", "Party"],
+        "description": "An individual human being.",
+        "format_string": "$first_name $last_name",
+        "fields": {
+          "first_name": "string (optional)",
+          "last_name": "string (optional)",
+          "name": "string (optional)",
+          "birthday": "date (optional)",
+          "gender": "string (optional)",
+          "phone": "string (optional)",
+          "email": "string (optional)",
+          "role": "string (optional)",
+          "allergy": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "node_place",
+      "type": "NodeType",
+      "name": "Place",
+      "properties": {
+        "aliases": ["Location", "Venue", "Facility", "Address"],
+        "description": "A physical or virtual location or dwelling.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "address": "string (optional)",
+          "type": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_child_of",
+      "type": "RelationType",
+      "name": "child_of",
+      "properties": {
+        "aliases": ["offspring_of", "son_of", "daughter_of"],
+        "description": "Biological or legal offspring relationship.",
+        "inverse": "parent_of",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_spouse_of",
+      "type": "RelationType",
+      "name": "spouse_of",
+      "properties": {
+        "aliases": ["married_to", "partner_of", "husband_of", "wife_of"],
+        "description": "Marital or romantic partner relationship.",
+        "symmetric": true,
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_lives_at",
+      "type": "RelationType",
+      "name": "lives_at",
+      "properties": {
+        "aliases": ["resides_at", "home_at"],
+        "description": "Indicates residence or domicile of a person.",
+        "inverse": "resident",
+        "is_core": true
+      }
+    },
+    {
+      "id": "macro_sibling_of",
+      "type": "DerivedRelation",
+      "name": "sibling_of",
+      "properties": {
+        "description": "Virtual edge connecting individuals who share a common parent.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:sibling_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>)-[:child_of]->(_gen_parent:Person)<-[:child_of]-(\\g<b>)",
+        "symmetric": true,
+        "is_core": true
+      }
+    },
+    {
+      "id": "macro_daughter_of",
+      "type": "DerivedRelation",
+      "name": "daughter_of",
+      "properties": {
+        "description": "Virtual edge for female offspring.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:daughter_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>:Person {gender: 'female'})-[:child_of]->(\\g<b>:Person)",
+        "is_core": true
+      }
+    },
+    {
+      "id": "macro_son_of",
+      "type": "DerivedRelation",
+      "name": "son_of",
+      "properties": {
+        "description": "Virtual edge for male offspring.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:son_of\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>:Person {gender: 'male'})-[:child_of]->(\\g<b>:Person)",
+        "is_core": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_person",
+      "target_id": "node_person",
+      "relation": "spouse_of",
+      "properties": {
+        "description": "Schema template: Person married to Person"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_person",
+      "relation": "child_of",
+      "properties": {
+        "description": "Schema template: Person is child of Person"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_place",
+      "relation": "lives_at",
+      "properties": {
+        "description": "Schema template: Person resides at Place"
+      }
+    }
+  ]
+}
