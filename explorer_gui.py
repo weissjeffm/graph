@@ -26,7 +26,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QAction, QBrush, QColor, QFont, QIcon, QKeySequence, QPainter,
-    QPainterPath, QPen, QPolygonF
+    QPainterPath, QPainterPathStroker, QPalette, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
@@ -95,6 +95,12 @@ class NodeItem(QGraphicsItem):
         extra_x = self.radius + 25.0
         extra_y = self.radius + glow_margin + 20.0
         return QRectF(-extra_x, -extra_y, 2 * extra_x, 2 * extra_y)
+
+    def shape(self) -> QPainterPath:
+        """Restricts click and drag hit-testing strictly to the circular disk of the node."""
+        path = QPainterPath()
+        path.addEllipse(QPointF(0, 0), self.radius, self.radius)
+        return path
 
     def paint(self, painter: QPainter, option, widget=None):
         painter.setRenderHint(QPainter.Antialiasing)
@@ -194,6 +200,8 @@ class EdgeItem(QGraphicsLineItem):
         
         self.setZValue(1)
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
+        self.setAcceptHoverEvents(True)
+        self.is_hovered = False
         if self.relation == "has_field":
             field_name = self.properties.get("name", "field")
             symbol = f"──[.{field_name}]──►"
@@ -211,6 +219,55 @@ class EdgeItem(QGraphicsLineItem):
             self.setToolTip(f"{self.source_node.name} {symbol} {self.target_node.name}{status_suffix}")
         self.adjust()
 
+    def hoverEnterEvent(self, event):
+        self.is_hovered = True
+        self.setZValue(5)
+        self.update()
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event):
+        self.is_hovered = False
+        self.setZValue(3 if self.isSelected() else 1)
+        self.update()
+        super().hoverLeaveEvent(event)
+
+    def _should_show_label(self) -> bool:
+        """Determines if the relation label badge should be rendered."""
+        if self.is_hovered or self.isSelected():
+            return True
+        if self.source_node and self.source_node.isSelected():
+            return True
+        if self.target_node and self.target_node.isSelected():
+            return True
+        scene = self.scene()
+        if scene and scene.views():
+            app = scene.views()[0].window()
+            active_node = getattr(app, 'selected_node_item', None)
+            if active_node and (active_node == self.source_node or active_node == self.target_node):
+                return True
+            active_edge = getattr(app, 'selected_edge_item', None)
+            if active_edge == self:
+                return True
+        return False
+
+    def shape(self) -> QPainterPath:
+        """Provides a generous 16px wide hitbox for effortless, non-pixel-perfect edge selection."""
+        line = self.line()
+        if line.length() == 0.0:
+            return QPainterPath()
+        path = QPainterPath()
+        path.moveTo(line.p1())
+        path.lineTo(line.p2())
+        stroker = QPainterPathStroker()
+        stroker.setWidth(16.0)
+        stroker.setCapStyle(Qt.RoundCap)
+        stroker.setJoinStyle(Qt.RoundJoin)
+        hit_path = stroker.createStroke(path)
+        if self._should_show_label():
+            mid_point = (line.p1() + line.p2()) / 2
+            hit_path.addRect(QRectF(mid_point.x() - 45, mid_point.y() - 10, 90, 20))
+        return hit_path
+
     def adjust(self):
         if not self.source_node or not self.target_node:
             return
@@ -227,7 +284,7 @@ class EdgeItem(QGraphicsLineItem):
         self.setLine(QLineF(p1, p2))
 
     def boundingRect(self) -> QRectF:
-        extra = 65.0
+        extra = 45.0
         return QRectF(self.line().p1(), self.line().p2()).normalized().adjusted(-extra, -extra, extra, extra)
 
     def paint(self, painter: QPainter, option, widget=None):
@@ -248,6 +305,9 @@ class EdgeItem(QGraphicsLineItem):
             line_color = QColor("#60A5FA") # Selected Cyan
             pen_style = Qt.DashLine if (is_field or is_type_param or is_generic_inst) else (Qt.DashLine if not self.is_registered else Qt.SolidLine)
             pen = QPen(line_color, 3.2, pen_style, Qt.RoundCap, Qt.RoundJoin)
+        elif self.is_hovered:
+            line_color = QColor("#93C5FD") # Hovered Light Cyan
+            pen = QPen(line_color, 2.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         elif is_type_param:
             line_color = QColor("#A78BFA") # Soft purple for type_param
             pen = QPen(line_color, 2.0, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin)
@@ -288,10 +348,14 @@ class EdgeItem(QGraphicsLineItem):
             src_arrow_head = QPolygonF([src_p, src_arrow_p1, src_arrow_p2])
             painter.drawPolygon(src_arrow_head)
 
-        # 3. Draw Relation Label with Background Box
+        # 3. Draw Relation Label with Background Box (Only if selected, hovered, or touching selected node)
+        if not self._should_show_label():
+            return
+
         mid_point = (line.p1() + line.p2()) / 2
-        font = QFont("Sans-Serif", 8, QFont.Bold)
+        font = QFont("Sans-Serif", 7, QFont.Bold)
         painter.setFont(font)
+        fm = painter.fontMetrics()
         
         if is_field:
             field_name = self.properties.get("name", "field")
@@ -299,45 +363,48 @@ class EdgeItem(QGraphicsLineItem):
             req = self.properties.get("required")
             if req:
                 badge_text += " *"
-            label_rect = QRectF(mid_point.x() - 48, mid_point.y() - 9, 96, 18)
-            bg_color = QColor(15, 23, 42, 220)
+            bg_color = QColor(15, 23, 42, 235)
             border_color = QColor("#475569")
             text_color = QColor("#93C5FD")
         elif is_type_param:
             param_name = self.properties.get("param", "Item")
             badge_text = f"<{param_name}>"
-            label_rect = QRectF(mid_point.x() - 40, mid_point.y() - 9, 80, 18)
-            bg_color = QColor(46, 16, 101, 230)
+            bg_color = QColor(46, 16, 101, 240)
             border_color = QColor("#8B5CF6")
             text_color = QColor("#E9D5FF")
         elif is_generic_inst:
             badge_text = ":generic_of"
-            label_rect = QRectF(mid_point.x() - 45, mid_point.y() - 9, 90, 18)
-            bg_color = QColor(30, 27, 75, 230)
+            bg_color = QColor(30, 27, 75, 240)
             border_color = QColor("#6D28D9")
             text_color = QColor("#C4B5FD")
         elif not self.is_registered:
             badge_text = f"⚠️ :{self.relation}"
-            label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
-            bg_color = QColor(127, 29, 29, 230) # Soft red pill background
+            bg_color = QColor(127, 29, 29, 240) # Soft red pill background
             border_color = QColor("#EF4444")
             text_color = QColor("#FECACA")
         elif self.isSelected():
             badge_text = f":{self.relation}"
-            label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
-            bg_color = QColor(30, 58, 138, 230)
+            bg_color = QColor(30, 58, 138, 240)
             border_color = QColor("#60A5FA")
+            text_color = QColor("#FFFFFF")
+        elif self.is_hovered:
+            badge_text = f":{self.relation}"
+            bg_color = QColor(30, 58, 138, 240)
+            border_color = QColor("#93C5FD")
             text_color = QColor("#FFFFFF")
         else:
             badge_text = f":{self.relation}"
-            label_rect = QRectF(mid_point.x() - 52, mid_point.y() - 10, 104, 20)
-            bg_color = QColor(17, 24, 39, 210)
-            border_color = QColor("#374151")
-            text_color = QColor("#D1D5DB")
+            bg_color = QColor(17, 24, 39, 220)
+            border_color = QColor("#4B5563")
+            text_color = QColor("#E5E7EB")
+            
+        text_w = fm.horizontalAdvance(badge_text) + 12
+        text_h = 16
+        label_rect = QRectF(mid_point.x() - text_w / 2, mid_point.y() - text_h / 2, text_w, text_h)
             
         painter.setPen(QPen(border_color, 1.0))
         painter.setBrush(QBrush(bg_color))
-        painter.drawRoundedRect(label_rect, 4, 4)
+        painter.drawRoundedRect(label_rect, 3, 3)
         
         painter.setPen(text_color)
         painter.drawText(label_rect, Qt.AlignCenter, badge_text)
@@ -641,8 +708,38 @@ class GraphExplorerApp(QMainWindow):
             QPushButton#secondaryBtn:hover { background-color: #4B5563; }
             QPushButton#dangerBtn { background-color: #DC2626; color: white; }
             QPushButton#dangerBtn:hover { background-color: #B91C1C; }
-            QTableWidget { background-color: #1F2937; gridline-color: #374151; border: 1px solid #374151; }
-            QHeaderView::section { background-color: #111827; color: #9CA3AF; padding: 4px; border: 1px solid #374151; }
+            QTableWidget { 
+                background-color: #0F172A; 
+                alternate-background-color: #1E293B; 
+                gridline-color: #334155; 
+                border: 1px solid #334155; 
+                color: #F8FAFC; 
+                selection-background-color: #2563EB; 
+                selection-color: #FFFFFF; 
+            }
+            QTableWidget::item { 
+                color: #F8FAFC; 
+                padding: 4px 6px; 
+            }
+            QTableWidget::item:alternate { 
+                background-color: #1E293B; 
+                color: #F8FAFC; 
+            }
+            QTableWidget::item:selected { 
+                background-color: #2563EB; 
+                color: #FFFFFF; 
+            }
+            QHeaderView::section { 
+                background-color: #1E293B; 
+                color: #94A3B8; 
+                padding: 6px; 
+                border: 1px solid #334155; 
+                font-weight: bold; 
+            }
+            QTableCornerButton::section {
+                background-color: #1E293B;
+                border: 1px solid #334155;
+            }
             QGroupBox { border: 1px solid #374151; border-radius: 6px; margin-top: 12px; padding-top: 10px; font-weight: bold; }
             QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: #60A5FA; }
         """)
@@ -700,8 +797,8 @@ class GraphExplorerApp(QMainWindow):
 
         self.chk_show_messages = QCheckBox("Show Messages")
         self.chk_show_messages.setStyleSheet("color: #D1D5DB; font-size: 12px;")
-        self.chk_show_messages.setChecked(False)
-        self.chk_show_messages.setToolTip("In Data View, toggle display of individual Message nodes (disabled by default to prevent UI lag)")
+        self.chk_show_messages.setChecked(True)
+        self.chk_show_messages.setToolTip("In Data View, toggle display of individual Message nodes on the canvas")
         self.chk_show_messages.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
         self.chk_show_messages.setVisible(True)
         toolbar.addWidget(self.chk_show_messages)
@@ -740,6 +837,7 @@ class GraphExplorerApp(QMainWindow):
         
         self.scene = QGraphicsScene(self)
         self.scene.setSceneRect(-2000, -2000, 4000, 4000)
+        self.scene.selectionChanged.connect(self._on_scene_selection_changed)
         self.view = GraphView(self.scene)
         self.view.node_selected.connect(self._on_node_selected)
         self.view.edge_selected.connect(self._on_edge_selected)
@@ -967,8 +1065,16 @@ class GraphExplorerApp(QMainWindow):
         layout.addWidget(btn_reset)
         
         self.table_activation = QTableWidget(0, 3)
+        self.table_activation.setAlternatingRowColors(True)
         self.table_activation.setHorizontalHeaderLabels(["Node", "Type", "Score"])
         self.table_activation.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        palette_act = self.table_activation.palette()
+        palette_act.setColor(QPalette.Base, QColor("#0F172A"))
+        palette_act.setColor(QPalette.AlternateBase, QColor("#1E293B"))
+        palette_act.setColor(QPalette.Text, QColor("#F8FAFC"))
+        palette_act.setColor(QPalette.Highlight, QColor("#2563EB"))
+        palette_act.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
+        self.table_activation.setPalette(palette_act)
         layout.addWidget(self.table_activation)
         
         return widget
@@ -1046,6 +1152,13 @@ class GraphExplorerApp(QMainWindow):
         self.table_cypher_results = QTableWidget()
         self.table_cypher_results.setAlternatingRowColors(True)
         self.table_cypher_results.setSelectionBehavior(QAbstractItemView.SelectRows)
+        palette_cypher = self.table_cypher_results.palette()
+        palette_cypher.setColor(QPalette.Base, QColor("#0F172A"))
+        palette_cypher.setColor(QPalette.AlternateBase, QColor("#1E293B"))
+        palette_cypher.setColor(QPalette.Text, QColor("#F8FAFC"))
+        palette_cypher.setColor(QPalette.Highlight, QColor("#2563EB"))
+        palette_cypher.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
+        self.table_cypher_results.setPalette(palette_cypher)
         self.table_cypher_results.itemSelectionChanged.connect(self._on_cypher_row_selected)
         self.tabs_cypher_out.addTab(self.table_cypher_results, "Results")
         
@@ -1241,9 +1354,18 @@ class GraphExplorerApp(QMainWindow):
                 self.chk_show_messages.setVisible(current_m in ("data", "all"))
             self.load_graph_data(mode=current_m)
 
+    def _on_scene_selection_changed(self):
+        """Updates all edge items to show/hide labels based on currently selected nodes/edges."""
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.update()
+
     def _on_node_selected(self, node_item: Optional[NodeItem]):
         self.selected_node_item = node_item
         self.selected_edge_item = None
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.update()
         
         if not node_item:
             self.group_node_editor.setVisible(False)
@@ -1310,6 +1432,9 @@ class GraphExplorerApp(QMainWindow):
     def _on_edge_selected(self, edge_item: Optional[EdgeItem]):
         self.selected_edge_item = edge_item
         self.selected_node_item = None
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.update()
         
         if not edge_item:
             self.group_edge_editor.setVisible(False)
@@ -1710,9 +1835,15 @@ class GraphExplorerApp(QMainWindow):
             
         self.table_activation.setRowCount(len(hotspots))
         for row_idx, h in enumerate(hotspots):
-            self.table_activation.setItem(row_idx, 0, QTableWidgetItem(h["name"]))
-            self.table_activation.setItem(row_idx, 1, QTableWidgetItem(h["type"]))
-            self.table_activation.setItem(row_idx, 2, QTableWidgetItem(str(h["relevance_score"])))
+            item0 = QTableWidgetItem(h["name"])
+            item0.setForeground(QBrush(QColor("#F8FAFC")))
+            item1 = QTableWidgetItem(h["type"])
+            item1.setForeground(QBrush(QColor("#F8FAFC")))
+            item2 = QTableWidgetItem(str(h["relevance_score"]))
+            item2.setForeground(QBrush(QColor("#F8FAFC")))
+            self.table_activation.setItem(row_idx, 0, item0)
+            self.table_activation.setItem(row_idx, 1, item1)
+            self.table_activation.setItem(row_idx, 2, item2)
             
             node_item = self.node_items_map.get(h["id"])
             if node_item:
@@ -1757,6 +1888,7 @@ class GraphExplorerApp(QMainWindow):
                     else:
                         display_str = str(val)
                     item = QTableWidgetItem(display_str)
+                    item.setForeground(QBrush(QColor("#F8FAFC")))
                     self.table_cypher_results.setItem(row_idx, col_idx, item)
             
             self.table_cypher_results.resizeColumnsToContents()
