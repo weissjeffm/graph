@@ -906,6 +906,8 @@ class SchemaPropertyForm(QWidget):
             req = f.get('required', False)
             declared_names.add(fname)
             val = properties.get(fname, None)
+            if val is None and fname == 'birthday' and 'birth_date' in properties:
+                val = properties.get('birth_date')
             if fname == 'name' and (val is None or str(val).strip() == '') and node_name:
                 val = node_name
                 properties['name'] = val
@@ -944,6 +946,10 @@ class SchemaPropertyForm(QWidget):
 
         # Undeclared extra properties
         extra = {k: v for k, v in properties.items() if k not in declared_names}
+        if 'birthday' in declared_names and 'birth_date' in extra:
+            del extra['birth_date']
+        if node_type == 'Person' and 'name' in extra:
+            del extra['name']
         if self.show_extra_json:
             self.txt_extra_json = QTextEdit()
             self.txt_extra_json.setMinimumHeight(120)
