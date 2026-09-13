@@ -196,6 +196,7 @@ def split_top_level_commas(text: str) -> List[str]:
 class CypherQuery:
     def __init__(self):
         self.paths: List[List[Any]] = []
+        self.path_vars: Dict[str, List[Any]] = {}
         self.unwinds: List[Tuple[str, str]] = []
         self.where_clause: Optional[str] = None
         self.return_items: List[str] = []
@@ -227,14 +228,22 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
             for p_raw in paths_raw:
                 p_raw = p_raw.strip()
                 is_shortest = True  # Default to shortest path for variable-length traversal
-                m_sp = re.match(r"^(?:([a-zA-Z_]\w*)\s*=\s*)?(?:shortestPath|allShortestPaths)\s*\((.*)\)$", p_raw, re.IGNORECASE | re.DOTALL)
-                m_ap = re.match(r"^(?:([a-zA-Z_]\w*)\s*=\s*)?allPaths\s*\((.*)\)$", p_raw, re.IGNORECASE | re.DOTALL)
+                path_var = None
+
+                # Check for path variable assignment: p = ...
+                m_var = re.match(r"^([a-zA-Z_]\w*)\s*=\s*(.*)$", p_raw, re.DOTALL)
+                if m_var:
+                    path_var = m_var.group(1).strip()
+                    p_raw = m_var.group(2).strip()
+
+                m_sp = re.match(r"^(?:shortestPath|allShortestPaths)\s*\((.*)\)$", p_raw, re.IGNORECASE | re.DOTALL)
+                m_ap = re.match(r"^allPaths\s*\((.*)\)$", p_raw, re.IGNORECASE | re.DOTALL)
                 if m_sp:
                     is_shortest = True
-                    p_raw = m_sp.group(2).strip()
+                    p_raw = m_sp.group(1).strip()
                 elif m_ap:
                     is_shortest = False
-                    p_raw = m_ap.group(2).strip()
+                    p_raw = m_ap.group(1).strip()
 
                 elems = parse_path_pattern(p_raw)
                 if elems:
@@ -242,6 +251,8 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
                         if isinstance(elem, EdgePattern) and elem.is_var_length:
                             elem.is_shortest = is_shortest
                     query.paths.append(elems)
+                    if path_var:
+                        query.path_vars[path_var] = elems
         elif kw == "UNWIND":
             as_parts = re.split(r"\s+AS\s+", content, flags=re.IGNORECASE)
             if len(as_parts) == 2:
@@ -556,11 +567,58 @@ class CypherCompiler:
         select_exprs = []
         return_meta = []
         
+        # Build path variable lookup map: path_var -> edge_var
+        path_var_map = {}
+        for pv, p_elems in query.path_vars.items():
+            for elem in p_elems:
+                if isinstance(elem, EdgePattern):
+                    path_var_map[pv] = elem.var
+
         for item in query.return_items:
             as_parts = re.split(r"\s+AS\s+", item, flags=re.IGNORECASE)
             expr = as_parts[0].strip()
             alias = as_parts[1].strip() if len(as_parts) > 1 else expr
             
+            # Check if expr is a whole path variable (e.g. RETURN p)
+            if expr in query.path_vars:
+                p_var = expr
+                e_var = path_var_map.get(p_var)
+                if e_var and e_var in edge_map:
+                    edge = edge_map[e_var]
+                    if edge.is_var_length:
+                        select_exprs.append(f"vp_{e_var}.depth AS \"{alias}.__depth\"")
+                        select_exprs.append(f"vp_{e_var}.path_nodes AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"vp_{e_var}.path_edges AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_entity", "var": e_var, "alias": alias})
+                    else:
+                        select_exprs.append(f"1 AS \"{alias}.__depth\"")
+                        select_exprs.append(f"',' || e_{e_var}.source_id || ',' || e_{e_var}.target_id || ',' AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"',' || e_{e_var}.id || ',' AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_entity", "var": e_var, "alias": alias})
+                continue
+
+            # Check if expr is a path property (e.g. r.path, r.steps, p.path, p.steps)
+            if "." in expr:
+                v, prop = expr.split(".", 1)
+                e_var = None
+                if v in query.path_vars:
+                    e_var = path_var_map.get(v)
+                elif v in edge_map:
+                    e_var = v
+                if e_var and e_var in edge_map and prop in ("path", "steps", "nodes", "relationships"):
+                    edge = edge_map[e_var]
+                    if edge.is_var_length:
+                        select_exprs.append(f"vp_{e_var}.depth AS \"{alias}.__depth\"")
+                        select_exprs.append(f"vp_{e_var}.path_nodes AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"vp_{e_var}.path_edges AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_property", "prop": prop, "var": e_var, "alias": alias})
+                    else:
+                        select_exprs.append(f"1 AS \"{alias}.__depth\"")
+                        select_exprs.append(f"',' || e_{e_var}.source_id || ',' || e_{e_var}.target_id || ',' AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"',' || e_{e_var}.id || ',' AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_property", "prop": prop, "var": e_var, "alias": alias})
+                    continue
+
             # Check if expr is a whole node entity
             if expr in node_map:
                 var = expr
@@ -764,6 +822,70 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
     matched_node_ids = set()
     matched_edge_ids = set()
     seen_distinct_rows = set()
+
+    # Pre-fetch node names and edge relations for any path formatting requests
+    needed_node_ids = set()
+    needed_edge_ids = set()
+    for rm in return_meta:
+        if rm["type"] in ("var_edge_entity", "path_entity", "path_property"):
+            alias = rm["alias"]
+            for r in raw_rows:
+                p_nodes = r[f"{alias}.__path_nodes"] or ""
+                p_edges = r[f"{alias}.__path_edges"] or ""
+                needed_node_ids.update(x for x in p_nodes.split(",") if x)
+                needed_edge_ids.update(int(x) for x in p_edges.split(",") if x.isdigit())
+
+    node_name_cache = {}
+    edge_info_cache = {}
+    if needed_node_ids:
+        n_list = list(needed_node_ids)
+        q_marks = ",".join("?" for _ in n_list)
+        for row in conn.execute(f"SELECT id, name FROM nodes WHERE id IN ({q_marks})", n_list):
+            node_name_cache[row["id"]] = row["name"] or row["id"]
+    if needed_edge_ids:
+        e_list = list(needed_edge_ids)
+        q_marks = ",".join("?" for _ in e_list)
+        for row in conn.execute(f"SELECT id, source_id, target_id, relation FROM edges WHERE id IN ({q_marks})", e_list):
+            edge_info_cache[row["id"]] = dict(row)
+
+    def _format_path_details(n_ids, e_ids):
+        if not n_ids:
+            return "", "", [], []
+        parts = [node_name_cache.get(n_ids[0], n_ids[0])]
+        steps = []
+        node_names = [node_name_cache.get(nid, nid) for nid in n_ids]
+        rels = []
+        for i, eid in enumerate(e_ids):
+            if eid not in edge_info_cache or i + 1 >= len(n_ids):
+                continue
+            e = edge_info_cache[eid]
+            prev_nid = n_ids[i]
+            next_nid = n_ids[i+1]
+            next_name = node_name_cache.get(next_nid, next_nid)
+            rel = e["relation"]
+            rels.append(rel)
+            if e["source_id"] == prev_nid and e["target_id"] == next_nid:
+                arrow = f"-[:{rel}]->"
+                if rel == "child_of":
+                    step_semantic = f"parent ({next_name})"
+                elif rel == "parent_of":
+                    step_semantic = f"child ({next_name})"
+                else:
+                    step_semantic = f"{rel} ({next_name})"
+            else:
+                arrow = f"<-[:{rel}]-"
+                if rel == "child_of":
+                    step_semantic = f"child ({next_name})"
+                elif rel == "parent_of":
+                    step_semantic = f"parent ({next_name})"
+                else:
+                    step_semantic = f"{rel} ({next_name})"
+            parts.append(arrow)
+            parts.append(next_name)
+            steps.append(step_semantic)
+        path_str = " ".join(parts)
+        steps_str = " -> ".join(steps)
+        return path_str, steps_str, node_names, rels
     
     for r in raw_rows:
         row_dict = {}
@@ -787,11 +909,48 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
             elif rm["type"] == "var_edge_entity":
                 raw_nodes = r[f"{alias}.__path_nodes"] or ""
                 raw_edges = r[f"{alias}.__path_edges"] or ""
+                n_ids = [x for x in raw_nodes.split(",") if x]
+                e_ids = [int(x) for x in raw_edges.split(",") if x.isdigit()]
+                path_str, steps_str, n_names, rels = _format_path_details(n_ids, e_ids)
                 row_dict[alias] = {
                     "depth": r[f"{alias}.__depth"],
-                    "path_node_ids": [x for x in raw_nodes.split(",") if x],
-                    "path_edge_ids": [int(x) for x in raw_edges.split(",") if x.isdigit()]
+                    "path": path_str,
+                    "steps": steps_str,
+                    "nodes": n_names,
+                    "relationships": rels,
+                    "path_node_ids": n_ids,
+                    "path_edge_ids": e_ids
                 }
+            elif rm["type"] == "path_entity":
+                raw_nodes = r[f"{alias}.__path_nodes"] or ""
+                raw_edges = r[f"{alias}.__path_edges"] or ""
+                n_ids = [x for x in raw_nodes.split(",") if x]
+                e_ids = [int(x) for x in raw_edges.split(",") if x.isdigit()]
+                path_str, steps_str, n_names, rels = _format_path_details(n_ids, e_ids)
+                row_dict[alias] = {
+                    "length": r[f"{alias}.__depth"],
+                    "path": path_str,
+                    "steps": steps_str,
+                    "nodes": n_names,
+                    "relationships": rels
+                }
+            elif rm["type"] == "path_property":
+                raw_nodes = r[f"{alias}.__path_nodes"] or ""
+                raw_edges = r[f"{alias}.__path_edges"] or ""
+                n_ids = [x for x in raw_nodes.split(",") if x]
+                e_ids = [int(x) for x in raw_edges.split(",") if x.isdigit()]
+                path_str, steps_str, n_names, rels = _format_path_details(n_ids, e_ids)
+                prop = rm["prop"]
+                if prop == "path":
+                    row_dict[alias] = path_str
+                elif prop == "steps":
+                    row_dict[alias] = steps_str
+                elif prop == "nodes":
+                    row_dict[alias] = n_names
+                elif prop == "relationships":
+                    row_dict[alias] = rels
+                else:
+                    row_dict[alias] = path_str
             elif rm["type"] == "unwind_item":
                 val = r[alias]
                 if isinstance(val, str) and (val.startswith("{") or val.startswith("[")):

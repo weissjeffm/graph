@@ -1309,7 +1309,7 @@ class GraphExplorerApp(QMainWindow):
         self.combo_cypher_templates.addItem("10. Service Hosting: Chats on WhatsApp", "MATCH (c:ChatSession)-[:hosted_by]->(s:Service)\nRETURN c.name AS chat, s.name AS platform")
         self.combo_cypher_templates.addItem("11. Family Tree (Immediate Kinship)", "MATCH (p:Person)-[r:child_of|spouse_of]-(rel:Person)\nWHERE p.first_name = 'Jeff'\nRETURN p.first_name AS me, r.relation AS relation, rel.first_name AS relative")
         self.combo_cypher_templates.addItem("12. Siblings (Shared Parents)", "MATCH (p:Person)-[:child_of]->(parent:Person)<-[:child_of]-(sib:Person)\nWHERE p.first_name = 'Serena' AND sib.id <> p.id\nRETURN DISTINCT p.first_name AS person, sib.first_name AS sibling, parent.first_name AS parent")
-        self.combo_cypher_templates.addItem("13. All Reachable Kin (Variable Hops)", "MATCH (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person)\nWHERE me.first_name = 'Jeff'\nRETURN DISTINCT rel.name AS relative, rel.type AS type, r.depth AS hops")
+        self.combo_cypher_templates.addItem("13. All Reachable Kin (Variable Hops & Paths)", "MATCH p = (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person)\nWHERE me.first_name = 'Jeff'\nRETURN DISTINCT rel.name AS relative, r.depth AS hops, r.steps AS steps, r.path AS path")
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
         f_top.addWidget(self.combo_cypher_templates)
         layout.addLayout(f_top)

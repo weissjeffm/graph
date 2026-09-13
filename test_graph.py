@@ -594,6 +594,26 @@ class TestGraphEngine(unittest.TestCase):
         res5 = self.engine.execute_cypher(q5)
         self.assertGreater(len(res5.rows), 5) # Multiple paths to same relative
 
+        # 7. Verify path string, semantic steps, nodes, and relationships
+        q6 = "MATCH (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' AND rel.first_name = 'Lisa' RETURN rel.name, r.depth, r.path, r.steps, r.nodes, r.relationships"
+        res6 = self.engine.execute_cypher(q6)
+        self.assertEqual(len(res6.rows), 1)
+        row6 = res6.rows[0]
+        self.assertEqual(row6["r.path"], "Jeff Weiss -[:child_of]-> David Weiss <-[:child_of]- Lisa Weiss")
+        self.assertEqual(row6["r.steps"], "parent (David Weiss) -> child (Lisa Weiss)")
+        self.assertEqual(row6["r.nodes"], ["Jeff Weiss", "David Weiss", "Lisa Weiss"])
+        self.assertEqual(row6["r.relationships"], ["child_of", "child_of"])
+
+        # 8. Verify path assignment entity 'p' (MATCH p = ... RETURN p)
+        q7 = "MATCH p = (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' AND rel.first_name = 'Lisa' RETURN p"
+        res7 = self.engine.execute_cypher(q7)
+        self.assertEqual(len(res7.rows), 1)
+        p_val = res7.rows[0]["p"]
+        self.assertEqual(p_val["length"], 2)
+        self.assertEqual(p_val["path"], "Jeff Weiss -[:child_of]-> David Weiss <-[:child_of]- Lisa Weiss")
+        self.assertEqual(p_val["steps"], "parent (David Weiss) -> child (Lisa Weiss)")
+        self.assertEqual(p_val["nodes"], ["Jeff Weiss", "David Weiss", "Lisa Weiss"])
+
 
 if __name__ == "__main__":
     unittest.main()
