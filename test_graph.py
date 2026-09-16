@@ -1665,7 +1665,7 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("CalendarEvent", {item.node_type for item in win_cal.node_items_map.values()})
 
     def test_39_topological_auto_collapse(self):
-        """Verify topological pruning collapses high-volume leaf messages into hub badge without hardcoding."""
+        """Verify progressive hub collapse and chunked expansion."""
         from PySide6.QtWidgets import QApplication
 
         from explorer_gui import GraphExplorerApp
@@ -1674,17 +1674,40 @@ Here are the revised hitchhiker guide sections.
         win = GraphExplorerApp("graph.db")
         win.view.physics_timer.stop()
 
-        # chat_obra_casa hub has 319 messages with 0 external degree
+        # 1. chat_obra_casa hub starts collapsed with > 300 spokes in cluster badge
         self.assertIn("chat_obra_casa", win.node_items_map)
         hub = win.node_items_map["chat_obra_casa"]
         self.assertTrue(hub.is_collapsed)
         self.assertGreater(hub.total_cluster_count, 300)
+        initial_hidden = len(hub.collapsed_node_ids)
+        self.assertGreater(initial_hidden, 300)
 
-        # Multi-connected entities (CalendarEvent, EmailMessage, Person) are NOT collapsed
+        # 2. Initial visible entities include sampled spokes (e.g. 10 CalendarEvents, 10 EmailMessages)
         cal_events = [nid for nid, item in win.node_items_map.items() if item.node_type == "CalendarEvent"]
-        self.assertGreater(len(cal_events), 20)
+        self.assertGreaterEqual(len(cal_events), 10)
         emails = [nid for nid, item in win.node_items_map.items() if item.node_type == "EmailMessage"]
-        self.assertGreater(len(emails), 20)
+        self.assertGreaterEqual(len(emails), 10)
+
+        # 3. Progressive expansion on double-click / toggle: expands exactly 10 nodes
+        win._on_toggle_collapse("chat_obra_casa")
+        after_first_expand = len(hub.collapsed_node_ids)
+        self.assertEqual(initial_hidden - after_first_expand, 10)
+        self.assertTrue(hub.is_collapsed)
+
+        # 4. Expand second batch: expands 10 more nodes
+        win._on_toggle_collapse("chat_obra_casa")
+        after_second_expand = len(hub.collapsed_node_ids)
+        self.assertEqual(after_first_expand - after_second_expand, 10)
+
+        # 5. Expand all remaining nodes
+        win.expand_all_cluster("chat_obra_casa", confirm=False)
+        self.assertFalse(hub.is_collapsed)
+        self.assertNotIn("chat_obra_casa", win.collapsed_clusters)
+
+        # 6. Re-collapse all spokes
+        win.collapse_node("chat_obra_casa")
+        self.assertTrue(hub.is_collapsed)
+        self.assertGreater(len(hub.collapsed_node_ids), 300)
 
     def test_40_stream_dependency_edges_and_topological_sort(self):
         """Verify depends_on relation, stream dependency edges, and Kahn's topological sort."""

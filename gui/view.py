@@ -235,8 +235,23 @@ class GraphView(QGraphicsView):
 
             app = self.window()
             if item.is_collapsed:
-                act_expand = menu.addAction(f"▶️ Expand '{item.name}' ({item.total_cluster_count} nodes)")
-                act_expand.triggered.connect(lambda: self.toggle_collapse_requested.emit(item.node_id))
+                hidden_count = len(item.collapsed_node_ids)
+                next_batch = min(10, hidden_count)
+                act_expand_some = menu.addAction(f"➕ Expand Next {next_batch} Nodes (+{hidden_count} hidden)")
+                act_expand_some.triggered.connect(
+                    lambda checked=False, nid=item.node_id: (
+                        app.expand_node(nid, count=10) if hasattr(app, "expand_node") else None
+                    )
+                )
+
+                act_expand_all = menu.addAction(f"🌐 Expand All ({hidden_count} nodes)...")
+                act_expand_all.triggered.connect(
+                    lambda checked=False, nid=item.node_id: (
+                        app.expand_all_cluster(nid, confirm=True)
+                        if hasattr(app, "expand_all_cluster")
+                        else (app.expand_node(nid, count=None) if hasattr(app, "expand_node") else None)
+                    )
+                )
 
                 # Check if multiple types are collapsed in this cluster
                 if hasattr(app, "get_cluster_type_breakdown"):
@@ -251,12 +266,24 @@ class GraphView(QGraphicsView):
                                     nid, t
                                 )
                             )
+
+                menu.addSeparator()
+                act_recollapse = menu.addAction("📦 Collapse All Spokes")
+                act_recollapse.triggered.connect(
+                    lambda checked=False, nid=item.node_id: (
+                        app.collapse_node(nid) if hasattr(app, "collapse_node") else None
+                    )
+                )
             else:
                 if len(item.edges) > 1 or (
                     hasattr(app, "has_collapsible_neighbors") and app.has_collapsible_neighbors(item.node_id)
                 ):
-                    act_collapse = menu.addAction(f"◀️ Collapse '{item.name}' into 1 Node")
-                    act_collapse.triggered.connect(lambda: self.toggle_collapse_requested.emit(item.node_id))
+                    act_collapse = menu.addAction(f"📦 Collapse '{item.name}' ({len(item.edges)} spokes)")
+                    act_collapse.triggered.connect(
+                        lambda checked=False, nid=item.node_id: (
+                            app.collapse_node(nid) if hasattr(app, "collapse_node") else None
+                        )
+                    )
 
             act_edit = menu.addAction(f"✏️ Inspect & Edit '{item.name}'")
             act_edit.triggered.connect(lambda: self.node_selected.emit(item))

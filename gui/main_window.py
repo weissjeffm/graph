@@ -431,8 +431,9 @@ class GraphExplorerApp(
         elif self.collapsed_clusters:
             total_in_mem = len(self.all_node_rows)
             num_collapsed = len(self.collapsed_clusters)
+            total_hidden = sum(len(cids) for cids in self.collapsed_clusters.values())
             self.lbl_canvas_status.setText(
-                f"Showing {len(self.node_items_map)} nodes{stream_lbl} ({total_in_mem} in memory, {num_collapsed} hub cluster(s) collapsed). Double-click or Right-click to Expand."
+                f"Showing {len(self.node_items_map)} nodes{stream_lbl} ({total_in_mem} in memory, {total_hidden} hidden in {num_collapsed} hub cluster(s)). Double-click to expand 10."
             )
             self.lbl_canvas_status.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
         elif getattr(self, "_display_capped", False):
@@ -612,7 +613,7 @@ class GraphExplorerApp(
                 degree[s] += 1
                 degree[t] += 1
 
-        # 4. Smart Auto-Collapse (Pure Topological Pruning based on subordinate leaf degree)
+        # 4. Progressive Hub Auto-Collapse (Dense hubs with active degree > threshold collapse spokes)
         auto_col = (
             getattr(self, "chk_auto_collapse", None) is not None
             and self.chk_auto_collapse.isChecked()
@@ -632,23 +633,24 @@ class GraphExplorerApp(
                 if len(active_nbrs) <= thresh:
                     continue
 
+                # Group active neighbors by type to separate spokes from core entities (e.g. Person, Place, Organization)
                 type_groups = collections.defaultdict(list)
                 for nid in active_nbrs:
                     ntype = self.all_node_rows[nid].get("type", "")
                     type_groups[ntype].append(nid)
 
-                collapsed_for_this_hub = set()
-                # Subordinate groups: type groups (>= 5 nodes) whose only edges are to the hub and this local neighborhood
+                to_hide = set()
                 for ntype, nlist in type_groups.items():
-                    subordinate_nodes = [
-                        nid for nid in nlist if len([x for x in adj[nid] if x != hub_id and x not in active_nbrs]) == 0
-                    ]
-                    if len(subordinate_nodes) >= 5:
-                        collapsed_for_this_hub.update(subordinate_nodes)
+                    if ntype in ("Person", "Organization", "Place"):
+                        continue
+                    nlist.sort()
+                    initial_shown = 10
+                    if len(nlist) > initial_shown:
+                        to_hide.update(nlist[initial_shown:])
 
-                if collapsed_for_this_hub:
-                    self.collapsed_clusters[hub_id] = collapsed_for_this_hub
-                    hidden_node_ids.update(collapsed_for_this_hub)
+                if to_hide:
+                    self.collapsed_clusters[hub_id] = to_hide
+                    hidden_node_ids.update(to_hide)
 
         # 5. Determine visible nodes
         visible_node_ids = [nid for nid in self.all_node_rows.keys() if nid not in hidden_node_ids]
@@ -692,13 +694,13 @@ class GraphExplorerApp(
             if r["id"] in self.collapsed_clusters:
                 node_item.is_collapsed = True
                 node_item.collapsed_node_ids = set(self.collapsed_clusters[r["id"]])
-                node_item.total_cluster_count = 1 + len(node_item.collapsed_node_ids)
+                node_item.total_cluster_count = len(node_item.collapsed_node_ids)
                 node_item._update_tooltip()
 
             self.scene.addItem(node_item)
             self.node_items_map[r["id"]] = node_item
 
-            disp_badge = f" [📦 {node_item.total_cluster_count}]" if node_item.is_collapsed else ""
+            disp_badge = f" [📦 +{len(node_item.collapsed_node_ids)}]" if node_item.is_collapsed else ""
             item_widget = QListWidgetItem(f"[{r['type']}] {computed_name}{disp_badge} ({r['id']})")
             item_widget.setData(Qt.UserRole, r["id"])
             self.list_anchor_select.addItem(item_widget)

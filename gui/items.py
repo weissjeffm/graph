@@ -47,8 +47,9 @@ class NodeItem(QGraphicsItem):
     def _update_tooltip(self):
         tt = f"[{self.node_type}] {self.name}\nID: {self.node_id}"
         if self.is_collapsed:
-            tt += f"\n📦 Collapsed Cluster: {self.total_cluster_count} nodes"
-            tt += "\n(Double-click or Right-click to Expand)"
+            hidden_count = len(self.collapsed_node_ids)
+            tt += f"\n📦 Collapsed Cluster: {hidden_count} hidden"
+            tt += "\n(Double-click: expand 10 | Right-click: options)"
         else:
             if "timestamp" in self.properties:
                 tt += f"\nTime: {self.properties['timestamp']}"
@@ -160,7 +161,7 @@ class NodeItem(QGraphicsItem):
             painter.setPen(QColor("#FBBF24"))
             badge_font = QFont("Sans-Serif", 7, QFont.Bold)
             painter.setFont(badge_font)
-            badge_str = f"📦 {self.total_cluster_count} nodes"
+            badge_str = f"📦 +{len(self.collapsed_node_ids)} hidden"
             painter.drawText(badge_rect, Qt.AlignCenter, badge_str)
         elif self.energy > 0:
             painter.setPen(QColor("#FBBF24"))

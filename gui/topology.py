@@ -8,6 +8,8 @@ import math
 import random
 from typing import Dict, Optional
 
+from PySide6.QtWidgets import QMessageBox
+
 from .items import EdgeItem, NodeItem
 
 
@@ -32,9 +34,12 @@ class TopologyMixin:
         return len(node.edges) > 1
 
     def _on_toggle_collapse(self, node_id: str):
-        """Toggles collapse/expand for the specified node."""
+        """Toggles collapse/expand for the specified node.
+        Double-clicking a collapsed hub progressively expands the next batch (10 nodes).
+        Double-clicking an expanded node collapses all its spokes.
+        """
         if node_id in self.collapsed_clusters:
-            self.expand_node(node_id)
+            self.expand_node(node_id, count=10)
         else:
             self.collapse_node(node_id)
 
@@ -44,7 +49,9 @@ class TopologyMixin:
         self._on_toggle_collapse(self.selected_node_item.node_id)
 
     def collapse_node(self, node_id: str):
-        """Collapses neighbors of node_id into a single cluster node."""
+        """Collapses neighbors (spokes) of node_id into a single cluster node.
+        Hides all connected spokes and cleanly detaches their incident edges (including secondary edges).
+        """
         hub_item = self.node_items_map.get(node_id)
         if not hub_item:
             return
@@ -62,27 +69,10 @@ class TopologyMixin:
         if not nbr_items:
             return
 
-        type_groups = collections.defaultdict(list)
-        for nbr in nbr_items:
-            type_groups[nbr.node_type].append(nbr)
+        to_collapse_ids = {n.node_id for n in nbr_items}
 
-        has_high_volume = any(
-            ntype in ("Message", "MediaAttachment") or len(grp) >= 5 for ntype, grp in type_groups.items()
-        )
-        if has_high_volume:
-            to_collapse_nodes = []
-            for ntype, grp in type_groups.items():
-                if ntype in ("Message", "MediaAttachment") or len(grp) >= 5:
-                    to_collapse_nodes.extend(grp)
-        else:
-            to_collapse_nodes = nbr_items
-
-        to_collapse_ids = {n.node_id for n in to_collapse_nodes}
-        if not to_collapse_ids:
-            to_collapse_ids = {n.node_id for n in nbr_items}
-            to_collapse_nodes = nbr_items
-
-        for nitem in to_collapse_nodes:
+        # Detach and remove each spoke node and all its edges from canvas
+        for nitem in nbr_items:
             cid = nitem.node_id
             for edge in list(nitem.edges):
                 edge.detach()
@@ -97,36 +87,54 @@ class TopologyMixin:
 
         hub_item.is_collapsed = True
         hub_item.collapsed_node_ids = set(self.collapsed_clusters[node_id])
-        hub_item.total_cluster_count = 1 + len(hub_item.collapsed_node_ids)
+        hub_item.total_cluster_count = len(hub_item.collapsed_node_ids)
         hub_item.prepareGeometryChange()
         hub_item._update_tooltip()
         hub_item.update()
 
         self._on_node_selected(hub_item)
-        if hasattr(self, "lbl_canvas_status"):
+        if hasattr(self, "_update_status_banner"):
+            self._update_status_banner()
+        elif hasattr(self, "lbl_canvas_status"):
             num_collapsed = len(self.collapsed_clusters)
             self.lbl_canvas_status.setText(
                 f"Showing {len(self.node_items_map)} nodes ({len(self.all_node_rows)} in memory, {num_collapsed} hub cluster(s) collapsed)"
             )
         self.view.start_physics(steps=40)
 
-    def expand_node(self, node_id: str, filter_type: Optional[str] = None):
-        """Expands collapsed child nodes back onto the canvas."""
+    def expand_node(self, node_id: str, count: Optional[int] = None, filter_type: Optional[str] = None):
+        """Expands collapsed child nodes back onto the canvas.
+        If count is specified (e.g. 10), progressively expands the next batch of count nodes.
+        If count is None, expands all matching nodes in this cluster.
+        """
         hub_item = self.node_items_map.get(node_id)
         if not hub_item or node_id not in self.collapsed_clusters:
             return
 
         all_collapsed = set(self.collapsed_clusters[node_id])
         if filter_type:
-            to_expand = {cid for cid in all_collapsed if self.all_node_rows.get(cid, {}).get("type") == filter_type}
+            candidate_ids = [cid for cid in all_collapsed if self.all_node_rows.get(cid, {}).get("type") == filter_type]
         else:
-            to_expand = set(all_collapsed)
+            candidate_ids = list(all_collapsed)
 
-        if not to_expand:
+        if not candidate_ids:
             return
 
+        # Sort candidate IDs deterministically (by timestamp if present, then name or id)
+        def sort_key(cid):
+            r = self.all_node_rows.get(cid, {})
+            props = json.loads(r.get("properties") or "{}")
+            return (props.get("timestamp") or "", r.get("name") or cid)
+
+        candidate_ids.sort(key=sort_key)
+
+        if count is not None and count > 0 and count < len(candidate_ids):
+            to_expand = set(candidate_ids[:count])
+        else:
+            to_expand = set(candidate_ids)
+
         hx, hy = hub_item.x(), hub_item.y()
-        sorted_expand = sorted(list(to_expand))
+        sorted_expand = sorted(list(to_expand), key=sort_key)
         n_expand = len(sorted_expand)
 
         for i, cid in enumerate(sorted_expand):
@@ -142,7 +150,7 @@ class TopologyMixin:
             self.scene.addItem(node_item)
             self.node_items_map[r["id"]] = node_item
 
-        # Re-attach edges between all visible nodes
+        # Re-attach edges between all visible nodes (including any secondary edges to external nodes)
         for r in self.all_edge_rows:
             sid, tid = r["source_id"], r["target_id"]
             if sid in self.node_items_map and tid in self.node_items_map:
@@ -185,24 +193,48 @@ class TopologyMixin:
             self.collapsed_clusters[node_id] = remaining
             hub_item.is_collapsed = True
             hub_item.collapsed_node_ids = remaining
-            hub_item.total_cluster_count = 1 + len(remaining)
+            hub_item.total_cluster_count = len(remaining)
         else:
             del self.collapsed_clusters[node_id]
             hub_item.is_collapsed = False
             hub_item.collapsed_node_ids = set()
-            hub_item.total_cluster_count = 1
+            hub_item.total_cluster_count = 0
 
         hub_item.prepareGeometryChange()
         hub_item._update_tooltip()
         hub_item.update()
 
         self._on_node_selected(hub_item)
-        if hasattr(self, "lbl_canvas_status"):
+        if hasattr(self, "_update_status_banner"):
+            self._update_status_banner()
+        elif hasattr(self, "lbl_canvas_status"):
             num_collapsed = len(self.collapsed_clusters)
             self.lbl_canvas_status.setText(
                 f"Showing {len(self.node_items_map)} nodes ({len(self.all_node_rows)} in memory, {num_collapsed} hub cluster(s) collapsed)"
             )
         self.view.start_physics(steps=80)
+
+    def expand_all_cluster(self, node_id: str, confirm: bool = True):
+        """Expands all remaining collapsed nodes for this cluster, prompting confirmation if > 100 nodes."""
+        remaining_count = len(self.collapsed_clusters.get(node_id, []))
+        if remaining_count == 0:
+            return
+
+        if confirm and remaining_count > 100:
+            hub_item = self.node_items_map.get(node_id)
+            hub_name = hub_item.name if hub_item else node_id
+            reply = QMessageBox.question(
+                self,
+                "Expand Large Cluster?",
+                f"Expanding all {remaining_count} nodes for '{hub_name}' onto the canvas may cause visual clutter and physics slowdown.\n\n"
+                "Do you want to proceed?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return
+
+        self.expand_node(node_id, count=None)
 
     def collapse_all_hubs(self):
         """Collapses all high-degree hubs on the canvas according to threshold."""
@@ -219,11 +251,11 @@ class TopologyMixin:
             if not self.selected_node_item.is_collapsed:
                 self.collapse_node(self.selected_node_item.node_id)
             else:
-                self.expand_node(self.selected_node_item.node_id)
+                self.expand_node(self.selected_node_item.node_id, count=10)
             return
         self.collapse_all_hubs()
 
     def expand_all_nodes(self):
-        """Expands all currently collapsed clusters on the canvas."""
+        """Expands all currently collapsed clusters on the canvas completely."""
         for hub_id in list(self.collapsed_clusters.keys()):
-            self.expand_node(hub_id)
+            self.expand_node(hub_id, count=None)
