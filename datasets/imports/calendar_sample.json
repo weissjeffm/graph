@@ -2,6 +2,9 @@
   "name": "Primary Calendar Events",
   "description": "Imported calendar schedule (40 events) with time ranges, recurrence rules, reminders, and attendees.",
   "stream_id": "stream_data_calendar_v1",
+  "dependencies": [
+    "stream_schema_calendar_v1"
+  ],
   "nodes": [
     {
       "id": "calendar_primary_calendar",

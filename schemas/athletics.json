@@ -3,6 +3,10 @@
   "description": "Entity schemas, relationship types, and virtual macros for sports teams, coaching, events, and club memberships.",
   "stream_id": "stream_schema_athletics_v1",
   "icon": "🏅",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_people_and_family_v1"
+  ],
   "nodes": [
     {
       "id": "node_organization",

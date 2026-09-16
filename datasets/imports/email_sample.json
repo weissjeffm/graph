@@ -2,6 +2,9 @@
   "name": "Personal & Professional Emails",
   "description": "Imported email messages (40 items) with sender/recipient connections, mailboxes, threads, and domains.",
   "stream_id": "stream_data_email_v1",
+  "dependencies": [
+    "stream_schema_email_v1"
+  ],
   "nodes": [
     {
       "id": "mailbox_inbox",

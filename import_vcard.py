@@ -8,14 +8,13 @@ validates against the database schema, and imports into the SQLite graph databas
 """
 
 import argparse
-import hashlib
 import json
 import os
 import quopri
 import re
 import sys
-from typing import Any, Dict, List, Optional, Tuple
 import unicodedata
+from typing import Any, Dict, List, Optional
 
 from graph_engine import GraphEngine
 
@@ -49,16 +48,16 @@ def slugify(text: str) -> str:
     """Creates a clean ASCII snake_case identifier from arbitrary unicode strings."""
     if not text:
         return "unnamed"
-    norm = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode('ascii')
-    clean = re.sub(r'[^\w\s-]', '', norm).strip().lower()
-    slug = re.sub(r'[-\s]+', '_', clean)
+    norm = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    clean = re.sub(r"[^\w\s-]", "", norm).strip().lower()
+    slug = re.sub(r"[-\s]+", "_", clean)
     return slug or "unnamed"
 
 
 def parse_vcard_content(raw_text: str) -> List[Dict[str, Any]]:
     """Unfolds vCard lines, decodes quoted-printable values, and returns card dicts."""
-    unfolded = re.sub(r'\r?\n[ \t]', '', raw_text)
-    cards = re.split(r'BEGIN:VCARD', unfolded, flags=re.IGNORECASE)
+    unfolded = re.sub(r"\r?\n[ \t]", "", raw_text)
+    cards = re.split(r"BEGIN:VCARD", unfolded, flags=re.IGNORECASE)
     parsed_cards = []
 
     for chunk in cards[1:]:
@@ -72,7 +71,7 @@ def parse_vcard_content(raw_text: str) -> List[Dict[str, Any]]:
             "adrs": [],
             "org": "",
             "categories": [],
-            "notes": ""
+            "notes": "",
         }
 
         for line in lines:
@@ -137,7 +136,7 @@ def parse_vcard_content(raw_text: str) -> List[Dict[str, Any]]:
 
 def parse_phone_number(raw_phone: str) -> Dict[str, Optional[str]]:
     """Normalizes phone number and extracts country/area code if feasible."""
-    cleaned = re.sub(r'[\s\(\)\-\.]', '', raw_phone)
+    cleaned = re.sub(r"[\s\(\)\-\.]", "", raw_phone)
     country_code: Optional[str] = None
     area_code: Optional[str] = None
     line_number: str = raw_phone.strip()
@@ -164,7 +163,7 @@ def parse_phone_number(raw_phone: str) -> Dict[str, Optional[str]]:
         "country_code": country_code,
         "area_code": area_code,
         "line_number": line_number,
-        "e164": (country_code + area_code + line_number.replace("-", "")) if (country_code and area_code) else None
+        "e164": (country_code + area_code + line_number.replace("-", "")) if (country_code and area_code) else None,
     }
 
 
@@ -192,12 +191,7 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
             seen_edges.add(key)
             edge_props = props.copy() if props else {}
             edge_props["stream_id"] = STREAM_ID
-            edges.append({
-                "source_id": src,
-                "target_id": tgt,
-                "relation": rel,
-                "properties": edge_props
-            })
+            edges.append({"source_id": src, "target_id": tgt, "relation": rel, "properties": edge_props})
 
     for card in cards:
         full_name = card["fn"] or "Unknown Contact"
@@ -209,50 +203,37 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
         person_props: Dict[str, Any] = {
             "name": full_name,
             "first_name": card["first_name"] or full_name,
-            "last_name": card["last_name"] or ""
+            "last_name": card["last_name"] or "",
         }
-        add_node({
-            "id": person_id,
-            "type": "Person",
-            "name": full_name,
-            "properties": person_props
-        })
+        add_node({"id": person_id, "type": "Person", "name": full_name, "properties": person_props})
 
         # 1. Phone Numbers
         for idx, raw_tel in enumerate(card["tels"], start=1):
             parsed_phone = parse_phone_number(raw_tel)
             phone_id = f"phone_{slugify(full_name)}_{idx}"
-            add_node({
-                "id": phone_id,
-                "type": "PhoneNumber",
-                "name": parsed_phone["line_number"],
-                "properties": {
-                    "line_number": parsed_phone["line_number"],
-                    "e164": parsed_phone.get("e164") or raw_tel
+            add_node(
+                {
+                    "id": phone_id,
+                    "type": "PhoneNumber",
+                    "name": parsed_phone["line_number"],
+                    "properties": {
+                        "line_number": parsed_phone["line_number"],
+                        "e164": parsed_phone.get("e164") or raw_tel,
+                    },
                 }
-            })
+            )
             add_edge(person_id, phone_id, "reachable_by")
 
             if parsed_phone["country_code"]:
                 cc_code = parsed_phone["country_code"]
                 cc_id = f"cc_{slugify(cc_code)}"
-                add_node({
-                    "id": cc_id,
-                    "type": "CountryCode",
-                    "name": cc_code,
-                    "properties": {"code": cc_code}
-                })
+                add_node({"id": cc_id, "type": "CountryCode", "name": cc_code, "properties": {"code": cc_code}})
                 add_edge(phone_id, cc_id, "part_of")
 
             if parsed_phone["area_code"]:
                 area_code = parsed_phone["area_code"]
                 area_id = f"area_{slugify(area_code)}"
-                add_node({
-                    "id": area_id,
-                    "type": "AreaCode",
-                    "name": area_code,
-                    "properties": {"code": area_code}
-                })
+                add_node({"id": area_id, "type": "AreaCode", "name": area_code, "properties": {"code": area_code}})
                 add_edge(phone_id, area_id, "part_of")
 
         # 2. Email Addresses & Domains
@@ -262,41 +243,33 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
                 continue
             local_part, domain_part = email_clean.split("@", 1)
             email_id = f"email_{slugify(email_clean)}"
-            add_node({
-                "id": email_id,
-                "type": "EmailAddress",
-                "name": email_clean,
-                "properties": {
-                    "address": email_clean,
-                    "local_part": local_part,
-                    "display_name": full_name
+            add_node(
+                {
+                    "id": email_id,
+                    "type": "EmailAddress",
+                    "name": email_clean,
+                    "properties": {"address": email_clean, "local_part": local_part, "display_name": full_name},
                 }
-            })
+            )
             add_edge(person_id, email_id, "reachable_by")
 
             # Domain Name
             domain_id = f"domain_{slugify(domain_part)}"
-            add_node({
-                "id": domain_id,
-                "type": "DomainName",
-                "name": domain_part,
-                "properties": {
+            add_node(
+                {
+                    "id": domain_id,
+                    "type": "DomainName",
                     "name": domain_part,
-                    "is_subdomain": domain_part.count(".") > 1
+                    "properties": {"name": domain_part, "is_subdomain": domain_part.count(".") > 1},
                 }
-            })
+            )
             add_edge(email_id, domain_id, "part_of")
 
         # 3. Organization (Employer)
         if card["org"]:
             org_name = card["org"]
             org_id = f"org_{slugify(org_name)}"
-            add_node({
-                "id": org_id,
-                "type": "Organization",
-                "name": org_name,
-                "properties": {"name": org_name}
-            })
+            add_node({"id": org_id, "type": "Organization", "name": org_name, "properties": {"name": org_name}})
             add_edge(person_id, org_id, "employed_by")
 
         # 4. Contact Groups / Categories
@@ -305,12 +278,7 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
             if not cat_name:
                 continue
             group_id = f"group_{slugify(cat_name)}"
-            add_node({
-                "id": group_id,
-                "type": "ContactGroup",
-                "name": cat_name,
-                "properties": {"name": cat_name}
-            })
+            add_node({"id": group_id, "type": "ContactGroup", "name": cat_name, "properties": {"name": cat_name}})
             add_edge(person_id, group_id, "member_of")
 
         # 5. Postal Address & Geographic Decomposition
@@ -328,80 +296,72 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
 
             street_line = street or ext or pobox or "Address"
             addr_id = f"addr_{slugify(full_name)}_{a_idx}"
-            add_node({
-                "id": addr_id,
-                "type": "PostalAddress",
-                "name": f"{street_line}, {city}" if city else street_line,
-                "properties": {
-                    "street_line1": street_line,
-                    "street_line2": ext if street else "",
-                    "address_type": "home"
+            add_node(
+                {
+                    "id": addr_id,
+                    "type": "PostalAddress",
+                    "name": f"{street_line}, {city}" if city else street_line,
+                    "properties": {
+                        "street_line1": street_line,
+                        "street_line2": ext if street else "",
+                        "address_type": "home",
+                    },
                 }
-            })
+            )
             add_edge(person_id, addr_id, "has_address")
 
             # Street node
             if street_line:
                 street_id = f"street_{slugify(street_line)}"
-                add_node({
-                    "id": street_id,
-                    "type": "Street",
-                    "name": street_line,
-                    "properties": {"name": street_line}
-                })
+                add_node({"id": street_id, "type": "Street", "name": street_line, "properties": {"name": street_line}})
                 add_edge(addr_id, street_id, "composed_of")
 
             # City node
             if city:
                 city_id = f"city_{slugify(city)}"
-                add_node({
-                    "id": city_id,
-                    "type": "City",
-                    "name": city,
-                    "properties": {"name": city}
-                })
+                add_node({"id": city_id, "type": "City", "name": city, "properties": {"name": city}})
                 add_edge(addr_id, city_id, "composed_of")
 
                 # State / Province node
                 if state:
                     state_id = f"state_{slugify(state)}"
-                    add_node({
-                        "id": state_id,
-                        "type": "StateOrProvince",
-                        "name": state,
-                        "properties": {"name": state, "code": state}
-                    })
+                    add_node(
+                        {
+                            "id": state_id,
+                            "type": "StateOrProvince",
+                            "name": state,
+                            "properties": {"name": state, "code": state},
+                        }
+                    )
                     add_edge(city_id, state_id, "part_of")
 
                     # Country node
                     country_name = country or ("United States" if len(state) == 2 else "")
                     if country_name:
                         country_id = f"country_{slugify(country_name)}"
-                        add_node({
-                            "id": country_id,
-                            "type": "Country",
-                            "name": country_name,
-                            "properties": {"name": country_name}
-                        })
+                        add_node(
+                            {
+                                "id": country_id,
+                                "type": "Country",
+                                "name": country_name,
+                                "properties": {"name": country_name},
+                            }
+                        )
                         add_edge(state_id, country_id, "part_of")
 
             # Postal Code node
             if postal_code:
                 pc_id = f"postal_code_{slugify(postal_code)}"
-                add_node({
-                    "id": pc_id,
-                    "type": "PostalCode",
-                    "name": postal_code,
-                    "properties": {"code": postal_code}
-                })
+                add_node({"id": pc_id, "type": "PostalCode", "name": postal_code, "properties": {"code": postal_code}})
                 add_edge(addr_id, pc_id, "composed_of")
 
     dataset = {
         "name": "Personal Contacts & Decomposed Addresses",
         "description": f"Imported vCard contacts ({len(cards)} cards) with phone numbers, emails, organizations, and decomposed postal addresses.",
         "stream_id": STREAM_ID,
+        "dependencies": ["stream_schema_contacts_v1"],
         "nodes": nodes,
-        "edges": edges
+        "edges": edges,
     }
     return dataset
 
@@ -411,7 +371,9 @@ def main():
     parser.add_argument("--file", "-f", required=True, help="Path to vCard (.vcf) file")
     parser.add_argument("--output", "-o", default=DEFAULT_OUTPUT, help="Output JSON dataset filepath")
     parser.add_argument("--db", "-d", default=DEFAULT_DB, help="Path to SQLite Property Graph database")
-    parser.add_argument("--import-db", action="store_true", help="Directly import into SQLite database after validation")
+    parser.add_argument(
+        "--import-db", action="store_true", help="Directly import into SQLite database after validation"
+    )
     parser.add_argument("--check-only", action="store_true", help="Only validate against schema without writing files")
     parser.add_argument("--limit", "-l", type=int, default=None, help="Maximum number of vCards to import")
 

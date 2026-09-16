@@ -2,6 +2,9 @@
   "name": "Personal Contacts & Decomposed Addresses",
   "description": "Imported vCard contacts (65 cards) with phone numbers, emails, organizations, and decomposed postal addresses.",
   "stream_id": "stream_data_contacts_v1",
+  "dependencies": [
+    "stream_schema_contacts_v1"
+  ],
   "nodes": [
     {
       "id": "person_fauzia_khanani",

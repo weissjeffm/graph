@@ -3,6 +3,9 @@
   "description": "Entity schemas, relationship types, and virtual derived macros for individuals, places, and kinship networks.",
   "stream_id": "stream_schema_people_and_family_v1",
   "icon": "👥",
+  "dependencies": [
+    "stream_schema_core_v1"
+  ],
   "nodes": [
     {
       "id": "node_person",

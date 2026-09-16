@@ -84,14 +84,9 @@ class GraphEngine:
             stream_props = {
                 "stream_id": stream_id,
                 "description": data.get("description", ""),
-                "icon": data.get("icon", "📦")
+                "icon": data.get("icon", "📦"),
             }
-            self.upsert_node(
-                node_id=stream_id,
-                node_type="SchemaStream",
-                name=stream_name,
-                properties=stream_props
-            )
+            self.upsert_node(node_id=stream_id, node_type="SchemaStream", name=stream_name, properties=stream_props)
             nodes_count += 1
 
         for n in data.get("nodes", []):
@@ -99,7 +94,7 @@ class GraphEngine:
                 node_id=n.get("id"),
                 node_type=n.get("type", "Concept"),
                 name=n.get("name"),
-                properties=n.get("properties", {})
+                properties=n.get("properties", {}),
             )
             nodes_count += 1
 
@@ -112,7 +107,7 @@ class GraphEngine:
                         source_id=stream_id,
                         target_id=n.get("id"),
                         relation="defines_type",
-                        properties={"stream_id": stream_id}
+                        properties={"stream_id": stream_id},
                     )
                     edges_count += 1
                 elif ntype in ("RelationType", "DerivedRelation"):
@@ -120,16 +115,22 @@ class GraphEngine:
                         source_id=stream_id,
                         target_id=n.get("id"),
                         relation="defines_relation",
-                        properties={"stream_id": stream_id}
+                        properties={"stream_id": stream_id},
                     )
                     edges_count += 1
+
+            for dep_id in data.get("dependencies", []):
+                self.upsert_edge(
+                    source_id=stream_id, target_id=dep_id, relation="depends_on", properties={"stream_id": stream_id}
+                )
+                edges_count += 1
 
         for e in data.get("edges", []):
             self.upsert_edge(
                 source_id=e["source_id"],
                 target_id=e["target_id"],
                 relation=e["relation"],
-                properties=e.get("properties", {})
+                properties=e.get("properties", {}),
             )
             edges_count += 1
 
@@ -145,10 +146,9 @@ class GraphEngine:
         if not os.path.exists(dir_path):
             raise FileNotFoundError(f"Directory not found: {dir_path}")
 
-        json_files = sorted([
-            os.path.join(dir_path, f) for f in os.listdir(dir_path)
-            if f.endswith(".json") and not f.startswith(".")
-        ])
+        json_files = sorted(
+            [os.path.join(dir_path, f) for f in os.listdir(dir_path) if f.endswith(".json") and not f.startswith(".")]
+        )
 
         payloads = []
         for jf in json_files:
@@ -166,14 +166,9 @@ class GraphEngine:
                 stream_props = {
                     "stream_id": stream_id,
                     "description": data.get("description", ""),
-                    "icon": data.get("icon", "📦")
+                    "icon": data.get("icon", "📦"),
                 }
-                self.upsert_node(
-                    node_id=stream_id,
-                    node_type="SchemaStream",
-                    name=stream_name,
-                    properties=stream_props
-                )
+                self.upsert_node(node_id=stream_id, node_type="SchemaStream", name=stream_name, properties=stream_props)
                 nodes_count += 1
 
             for n in data.get("nodes", []):
@@ -181,7 +176,7 @@ class GraphEngine:
                     node_id=n.get("id"),
                     node_type=n.get("type", "Concept"),
                     name=n.get("name"),
-                    properties=n.get("properties", {})
+                    properties=n.get("properties", {}),
                 )
                 nodes_count += 1
 
@@ -196,7 +191,7 @@ class GraphEngine:
                             source_id=stream_id,
                             target_id=n.get("id"),
                             relation="defines_type",
-                            properties={"stream_id": stream_id}
+                            properties={"stream_id": stream_id},
                         )
                         edges_count += 1
                     elif ntype in ("RelationType", "DerivedRelation"):
@@ -204,16 +199,25 @@ class GraphEngine:
                             source_id=stream_id,
                             target_id=n.get("id"),
                             relation="defines_relation",
-                            properties={"stream_id": stream_id}
+                            properties={"stream_id": stream_id},
                         )
                         edges_count += 1
+
+                for dep_id in data.get("dependencies", []):
+                    self.upsert_edge(
+                        source_id=stream_id,
+                        target_id=dep_id,
+                        relation="depends_on",
+                        properties={"stream_id": stream_id},
+                    )
+                    edges_count += 1
 
             for e in data.get("edges", []):
                 self.upsert_edge(
                     source_id=e["source_id"],
                     target_id=e["target_id"],
                     relation=e["relation"],
-                    properties=e.get("properties", {})
+                    properties=e.get("properties", {}),
                 )
                 edges_count += 1
 
@@ -301,7 +305,7 @@ class GraphEngine:
 
     def register_relation_type(self, name: str, properties: Optional[Dict[str, Any]] = None) -> str:
         """Dynamically registers an ad-hoc relation as a formal RelationType."""
-        clean_name = re.sub(r'[^a-zA-Z0-9_]', '', name.strip())
+        clean_name = re.sub(r"[^a-zA-Z0-9_]", "", name.strip())
         rel_id = f"rel_{clean_name.lower()}"
         props = properties or {}
         self.upsert_node(node_id=rel_id, node_type="RelationType", name=clean_name, properties=props)
@@ -332,7 +336,7 @@ class GraphEngine:
         try:
             row = self.conn.execute(
                 "SELECT properties FROM nodes WHERE name = ? AND type IN ('NodeType', 'Type', 'ValueType') LIMIT 1;",
-                (node_type,)
+                (node_type,),
             ).fetchone()
             if row:
                 props = json.loads(row["properties"] or "{}")
@@ -349,7 +353,7 @@ class GraphEngine:
         node_type: str,
         properties: Optional[Dict[str, Any]] = None,
         fallback_name: Optional[str] = None,
-        node_id: Optional[str] = None
+        node_id: Optional[str] = None,
     ) -> str:
         """
         Computes the human-readable display label for a node based on its Type's format_string
@@ -360,6 +364,7 @@ class GraphEngine:
         props = properties or {}
         fmt = self.get_type_format_string(node_type)
         if fmt:
+
             def _repl(match):
                 key = match.group(1) or match.group(2)
                 val = props.get(key)
@@ -377,8 +382,9 @@ class GraphEngine:
                         return f"{val['amount']} {curr}"
                     return json.dumps(val)
                 return str(val)
-            formatted = re.sub(r'\$\{([a-zA-Z0-9_]+)\}|\$([a-zA-Z0-9_]+)', _repl, fmt)
-            formatted = re.sub(r'\s+', ' ', formatted).strip()
+
+            formatted = re.sub(r"\$\{([a-zA-Z0-9_]+)\}|\$([a-zA-Z0-9_]+)", _repl, fmt)
+            formatted = re.sub(r"\s+", " ", formatted).strip()
             if formatted:
                 return formatted
 
@@ -407,23 +413,27 @@ class GraphEngine:
         WHERE (n.name = ? OR n.id = ? OR n.id = ('node_' || lower(?)) OR n.id = ('val_' || lower(?)) OR n.id = ('val_' || replace(lower(?), ' ', '_'))) AND e.relation = 'has_field';
         """
         try:
-            rows = self.conn.execute(sql, (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id)).fetchall()
+            rows = self.conn.execute(
+                sql, (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id)
+            ).fetchall()
             fields = []
             for r in rows:
                 eprops = json.loads(r["edge_props"] or "{}")
                 vprops = json.loads(r["target_props"] or "{}")
-                fields.append({
-                    "name": eprops.get("name", "unnamed"),
-                    "type": r["target_type"],
-                    "required": eprops.get("required", False),
-                    "primitive": vprops.get("primitive", False),
-                    "description": eprops.get("description") or vprops.get("description", "")
-                })
+                fields.append(
+                    {
+                        "name": eprops.get("name", "unnamed"),
+                        "type": r["target_type"],
+                        "required": eprops.get("required", False),
+                        "primitive": vprops.get("primitive", False),
+                        "description": eprops.get("description") or vprops.get("description", ""),
+                    }
+                )
             if not fields:
                 # Fallback: check schema node's properties for a declared 'fields' dictionary
                 node_row = self.conn.execute(
                     "SELECT properties FROM nodes WHERE (name = ? OR id = ? OR id = ('node_' || lower(?)) OR id = ('val_' || lower(?)) OR id = ('val_' || replace(lower(?), ' ', '_'))) AND type IN ('NodeType', 'Type', 'ValueType') LIMIT 1;",
-                    (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id)
+                    (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id),
                 ).fetchone()
                 if node_row and node_row["properties"]:
                     p = json.loads(node_row["properties"])
@@ -432,13 +442,15 @@ class GraphEngine:
                             fdef_str = str(fdef).strip()
                             fdef_l = fdef_str.lower()
                             req = "required" in fdef_l
-                            m = re.match(r'^([a-zA-Z0-9_<>]+)', fdef_str)
+                            m = re.match(r"^([a-zA-Z0-9_<>]+)", fdef_str)
                             token = m.group(1).lower() if m else fdef_l
                             if token in ("geopoint", "geo_point") or "geopoint" in fdef_l or "geo_point" in fdef_l:
                                 ftype = "GeoPoint"
                             elif token in ("money", "currency") or "money" in fdef_l:
                                 ftype = "Money"
-                            elif token in ("timerange", "time_range") or "timerange" in fdef_l or "time_range" in fdef_l:
+                            elif (
+                                token in ("timerange", "time_range") or "timerange" in fdef_l or "time_range" in fdef_l
+                            ):
                                 ftype = "TimeRange"
                             elif token in ("int", "integer"):
                                 ftype = "Integer"
@@ -462,13 +474,15 @@ class GraphEngine:
                                 ftype = "JSON"
                             else:
                                 ftype = "String"
-                            fields.append({
-                                "name": fname,
-                                "type": ftype,
-                                "required": req,
-                                "primitive": ftype in ("String", "Integer", "Float", "Boolean", "DateTime", "JSON"),
-                                "description": str(fdef)
-                            })
+                            fields.append(
+                                {
+                                    "name": fname,
+                                    "type": ftype,
+                                    "required": req,
+                                    "primitive": ftype in ("String", "Integer", "Float", "Boolean", "DateTime", "JSON"),
+                                    "description": str(fdef),
+                                }
+                            )
             return fields
         except Exception:
             return []
@@ -483,11 +497,7 @@ class GraphEngine:
                 "description": "A motorized passenger vehicle",
                 "format_string": "$make $model ($year)",
                 "aliases": "Car, Automobile",
-                "fields": {
-                    "make": "string (required)",
-                    "model": "string (required)",
-                    "year": "integer (optional)"
-                }
+                "fields": {"make": "string (required)", "model": "string (required)", "year": "integer (optional)"},
             }
         elif type_name_or_id == "RelationType":
             return {
@@ -495,14 +505,14 @@ class GraphEngine:
                 "description": "Indicates ownership of an asset",
                 "inverse": "owned_by",
                 "symmetric": False,
-                "aliases": "possesses, holds"
+                "aliases": "possesses, holds",
             }
         elif type_name_or_id == "ValueType":
             return {
                 "name": "Rating",
                 "description": "Star rating score from 1 to 5",
                 "primitive": True,
-                "format_string": "$score"
+                "format_string": "$score",
             }
 
         fields = self.get_type_fields(type_name_or_id)
@@ -511,7 +521,8 @@ class GraphEngine:
             fmt = self.get_type_format_string(type_name_or_id)
             if fmt:
                 import re
-                vars_found = re.findall(r'\$([a-zA-Z0-9_]+)', fmt)
+
+                vars_found = re.findall(r"\$([a-zA-Z0-9_]+)", fmt)
                 if vars_found:
                     return {v: "Sample" if v == "name" else f"Sample {v}" for v in vars_found}
             return {"name": f"Sample {type_name_or_id}"}
@@ -519,23 +530,40 @@ class GraphEngine:
         def _dummy_val(fn: str, ft: str) -> Any:
             fn_l = fn.lower()
             if ft == "String":
-                if "first" in fn_l: return "Alex"
-                if "last" in fn_l: return "Smith"
-                if "place" in fn_l or "city" in fn_l: return "New York, NY"
-                if "email" in fn_l: return "alex@example.com"
-                if "phone" in fn_l or "line_number" in fn_l: return "+1-555-0100"
-                if "code" in fn_l: return "123"
-                if "address" in fn_l: return "123 Main St"
-                if "filename" in fn_l: return "file.pdf"
-                if "mime" in fn_l: return "text/plain"
-                if "text" in fn_l: return "Sample text"
-                if "gender" in fn_l: return "female"
-                if "sport" in fn_l: return "Soccer"
-                if "season" in fn_l: return "2026"
-                if "title" in fn_l: return f"Sample {type_name_or_id}"
-                if "name" in fn_l: return f"Sample {type_name_or_id}"
-                if "summary" in fn_l: return "Brief summary"
-                if "description" in fn_l: return f"{type_name_or_id} description"
+                if "first" in fn_l:
+                    return "Alex"
+                if "last" in fn_l:
+                    return "Smith"
+                if "place" in fn_l or "city" in fn_l:
+                    return "New York, NY"
+                if "email" in fn_l:
+                    return "alex@example.com"
+                if "phone" in fn_l or "line_number" in fn_l:
+                    return "+1-555-0100"
+                if "code" in fn_l:
+                    return "123"
+                if "address" in fn_l:
+                    return "123 Main St"
+                if "filename" in fn_l:
+                    return "file.pdf"
+                if "mime" in fn_l:
+                    return "text/plain"
+                if "text" in fn_l:
+                    return "Sample text"
+                if "gender" in fn_l:
+                    return "female"
+                if "sport" in fn_l:
+                    return "Soccer"
+                if "season" in fn_l:
+                    return "2026"
+                if "title" in fn_l:
+                    return f"Sample {type_name_or_id}"
+                if "name" in fn_l:
+                    return f"Sample {type_name_or_id}"
+                if "summary" in fn_l:
+                    return "Brief summary"
+                if "description" in fn_l:
+                    return f"{type_name_or_id} description"
                 return f"Sample {fn}"
             elif ft == "Integer":
                 return 0
@@ -544,8 +572,10 @@ class GraphEngine:
             elif ft == "Boolean":
                 return True
             elif ft == "DateTime":
-                if "birth" in fn_l: return "1990-01-01"
-                if "death" in fn_l: return ""
+                if "birth" in fn_l:
+                    return "1990-01-01"
+                if "death" in fn_l:
+                    return ""
                 return "2026-09-13T12:00:00Z"
             elif ft == "GeoPoint":
                 return {"lat": 0.0, "lng": 0.0}
@@ -574,13 +604,15 @@ class GraphEngine:
                 is_prim = props.get("primitive", False)
                 if not include_primitives and is_prim:
                     continue
-                results.append({
-                    "id": r["id"],
-                    "name": r["name"],
-                    "primitive": is_prim,
-                    "description": props.get("description", ""),
-                    "format_string": props.get("format_string")
-                })
+                results.append(
+                    {
+                        "id": r["id"],
+                        "name": r["name"],
+                        "primitive": is_prim,
+                        "description": props.get("description", ""),
+                        "format_string": props.get("format_string"),
+                    }
+                )
             return results
         except Exception:
             return []
@@ -590,7 +622,7 @@ class GraphEngine:
         Returns generic parameterization info for a ValueType (e.g. List<Message> -> generic_base: List, type_params: [Message]).
         """
         sql = """
-        SELECT n.id, n.name, n.properties as node_props, 
+        SELECT n.id, n.name, n.properties as node_props,
                e.properties as edge_props, v.id as param_target_id, v.name as param_target_name
         FROM nodes n
         LEFT JOIN edges e ON n.id = e.source_id AND e.relation = 'type_param'
@@ -606,24 +638,26 @@ class GraphEngine:
             for r in rows:
                 if r["param_target_id"]:
                     eprops = json.loads(r["edge_props"] or "{}")
-                    params.append({
-                        "param": eprops.get("param", "Item"),
-                        "target_id": r["param_target_id"],
-                        "target_name": r["param_target_name"]
-                    })
+                    params.append(
+                        {
+                            "param": eprops.get("param", "Item"),
+                            "target_id": r["param_target_id"],
+                            "target_name": r["param_target_name"],
+                        }
+                    )
             return {
                 "id": rows[0]["id"],
                 "name": rows[0]["name"],
                 "is_generic": node_props.get("is_generic", False),
                 "generic_base": node_props.get("generic_base"),
-                "params": params
+                "params": params,
             }
         except Exception:
             return None
 
     def generate_node_id(self, node_type: str = "node") -> str:
         """Generates a collision-resistant clean node ID, e.g. 'person_3f8a9b2c'."""
-        clean_type = re.sub(r'[^a-zA-Z0-9]', '', node_type or "node").lower()
+        clean_type = re.sub(r"[^a-zA-Z0-9]", "", node_type or "node").lower()
         uid = uuid.uuid4().hex[:8]
         return f"{clean_type}_{uid}"
 
@@ -632,7 +666,7 @@ class GraphEngine:
         node_id: Optional[str] = None,
         node_type: str = "Concept",
         name: Optional[str] = None,
-        properties: Optional[Dict[str, Any]] = None
+        properties: Optional[Dict[str, Any]] = None,
     ) -> str:
         """
         Inserts or updates a node.
@@ -646,20 +680,20 @@ class GraphEngine:
         if not node_id:
             raw_name = name or properties.get("name", "")
             if node_type == "NodeType" and raw_name:
-                cname = re.sub(r'[^a-zA-Z0-9_]', '', str(raw_name).lower())
+                cname = re.sub(r"[^a-zA-Z0-9_]", "", str(raw_name).lower())
                 node_id = f"node_{cname}" if cname else self.generate_node_id(node_type)
             elif node_type == "RelationType" and raw_name:
-                cname = re.sub(r'[^a-zA-Z0-9_]', '', str(raw_name).lower())
+                cname = re.sub(r"[^a-zA-Z0-9_]", "", str(raw_name).lower())
                 node_id = f"rel_{cname}" if cname else self.generate_node_id(node_type)
             elif node_type == "ValueType" and raw_name:
-                cname = re.sub(r'[^a-zA-Z0-9_]', '', str(raw_name).lower())
+                cname = re.sub(r"[^a-zA-Z0-9_]", "", str(raw_name).lower())
                 node_id = f"val_{cname}" if cname else self.generate_node_id(node_type)
             else:
                 node_id = self.generate_node_id(node_type)
 
         if not name:
             name = self.format_node_label(node_type, properties, fallback_name="", node_id=node_id)
-            
+
         props_json = json.dumps(properties)
         sql = """
         INSERT INTO nodes (id, type, name, properties, updated_at)
@@ -685,7 +719,7 @@ class GraphEngine:
                     f_raw = str(ftype_val).strip()
                     f_clean = f_raw.lower()
                     req = "required" in f_clean
-                    m = re.match(r'^([a-zA-Z0-9_<>]+)', f_raw)
+                    m = re.match(r"^([a-zA-Z0-9_<>]+)", f_raw)
                     token = m.group(1).lower() if m else f_clean
 
                     target_val = "val_string"
@@ -724,11 +758,12 @@ class GraphEngine:
                     target_exists = self.conn.execute("SELECT 1 FROM nodes WHERE id = ?;", (target_val,)).fetchone()
                     if target_exists:
                         try:
-                            self.upsert_edge(node_id, target_val, "has_field", {
-                                "name": fname,
-                                "required": req,
-                                "description": str(ftype_val)
-                            })
+                            self.upsert_edge(
+                                node_id,
+                                target_val,
+                                "has_field",
+                                {"name": fname, "required": req, "description": str(ftype_val)},
+                            )
                         except Exception:
                             pass
 
@@ -743,39 +778,33 @@ class GraphEngine:
         props = properties or {}
         props_json = json.dumps(props)
         field_name = props.get("name")
-        
+
         if relation == "has_field" and field_name:
             existing = self.conn.execute(
                 "SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.name') = ? LIMIT 1;",
-                (source_id, target_id, relation, field_name)
+                (source_id, target_id, relation, field_name),
             ).fetchone()
             if existing:
-                self.conn.execute(
-                    "UPDATE edges SET properties = ? WHERE id = ?;",
-                    (props_json, existing["id"])
-                )
+                self.conn.execute("UPDATE edges SET properties = ? WHERE id = ?;", (props_json, existing["id"]))
                 return
             else:
                 self.conn.execute(
                     "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
-                    (source_id, target_id, relation, props_json)
+                    (source_id, target_id, relation, props_json),
                 )
                 return
 
         # For regular domain edges, match on (source_id, target_id, relation)
         existing = self.conn.execute(
             "SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? LIMIT 1;",
-            (source_id, target_id, relation)
+            (source_id, target_id, relation),
         ).fetchone()
         if existing:
-            self.conn.execute(
-                "UPDATE edges SET properties = ? WHERE id = ?;",
-                (props_json, existing["id"])
-            )
+            self.conn.execute("UPDATE edges SET properties = ? WHERE id = ?;", (props_json, existing["id"]))
         else:
             self.conn.execute(
                 "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
-                (source_id, target_id, relation, props_json)
+                (source_id, target_id, relation, props_json),
             )
 
     def search_fts(self, query_text: str, limit: int = 5) -> List[Dict[str, Any]]:
@@ -803,7 +832,7 @@ class GraphEngine:
         max_depth: int = 3,
         decay: float = 0.5,
         energy_cutoff: float = 0.12,
-        limit: int = 15
+        limit: int = 15,
     ) -> List[Dict[str, Any]]:
         """
         Executes multi-source spreading activation in <2ms using SQLite recursive CTE.
@@ -813,14 +842,14 @@ class GraphEngine:
             return []
 
         anchor_selects = " UNION ALL ".join(["SELECT ? AS node_id, 1.0 AS energy, 0 AS depth" for _ in anchor_ids])
-        
+
         sql = f"""
         WITH RECURSIVE activation(node_id, energy, depth) AS (
             {anchor_selects}
-            
+
             UNION ALL
-            
-            SELECT 
+
+            SELECT
                 CASE WHEN e.source_id = a.node_id THEN e.target_id ELSE e.source_id END,
                 a.energy * ?,
                 a.depth + 1
@@ -828,10 +857,10 @@ class GraphEngine:
             JOIN edges e ON (e.source_id = a.node_id OR e.target_id = a.node_id)
             WHERE a.depth < ? AND a.energy > ?
         )
-        SELECT 
-            n.id, 
-            n.type, 
-            n.name, 
+        SELECT
+            n.id,
+            n.type,
+            n.name,
             n.properties,
             ROUND(SUM(a.energy), 2) AS relevance_score
         FROM activation a
@@ -842,7 +871,7 @@ class GraphEngine:
         """
         params = list(anchor_ids) + [decay, max_depth, energy_cutoff, limit]
         rows = self.conn.execute(sql, params).fetchall()
-        
+
         results = []
         for r in rows:
             d = dict(r)
@@ -858,10 +887,7 @@ class GraphEngine:
         for r in rows:
             props = json.loads(r["properties"])
             if "macro_regex" in props and "macro_expansion" in props:
-                self._macro_cache[r["name"]] = {
-                    "regex": props["macro_regex"],
-                    "expansion": props["macro_expansion"]
-                }
+                self._macro_cache[r["name"]] = {"regex": props["macro_regex"], "expansion": props["macro_expansion"]}
 
     def expand_cypher_macros(self, cypher_query: str) -> str:
         """Expands virtual derived edges into concrete base paths in Cypher."""
@@ -882,24 +908,25 @@ class GraphEngine:
     def compile_cypher_to_sql(self, cypher_query: str, expand_macros: bool = True) -> str:
         """Compiles an openCypher query to an executable SQLite SQL string."""
         import cypher_engine
+
         return cypher_engine.compile_cypher_to_sql(
             cypher_query,
             expand_macros=expand_macros,
             macro_expander=self.expand_cypher_macros,
-            inverses_map=self.get_inverses_map()
+            inverses_map=self.get_inverses_map(),
         )
 
     def execute_cypher(self, cypher_query: str, params: Optional[dict] = None):
         """Executes an openCypher query with automatic macro expansion against SQLite."""
         import cypher_engine
+
         return cypher_engine.execute_cypher(
             self.conn,
             cypher_query,
             params=params,
             macro_expander=self.expand_cypher_macros,
-            inverses_map=self.get_inverses_map()
+            inverses_map=self.get_inverses_map(),
         )
-
 
     def get_schema_vocabulary(self) -> Dict[str, List[str]]:
         """Returns the dynamic vocabulary of all schema types, relations, value types, and property keys."""
@@ -907,24 +934,35 @@ class GraphEngine:
         value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]
 
         # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType instances)
-        meta_types = [r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type != 'ValueType';").fetchall()]
-        seed_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()]
+        meta_types = [
+            r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type != 'ValueType';").fetchall()
+        ]
+        seed_types = [
+            r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()
+        ]
         node_types = sorted(list((set(meta_types) | set(seed_types)) - set(value_types)))
-            
+
         # 3. Registered Schema RelationTypes, Inverses & DerivedRelations
-        relations = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');").fetchall()]
+        relations = [
+            r[0]
+            for r in self.conn.execute(
+                "SELECT name FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');"
+            ).fetchall()
+        ]
         inverses = list(self.get_inverses_map().keys())
         edge_instances = [r[0] for r in self.conn.execute("SELECT DISTINCT relation FROM edges;").fetchall()]
         all_relations = sorted(list(set(relations + inverses + edge_instances)))
 
         # 4. Property keys across all nodes
-        keys = [r[0] for r in self.conn.execute("SELECT DISTINCT key FROM nodes, json_each(nodes.properties);").fetchall()]
-        
+        keys = [
+            r[0] for r in self.conn.execute("SELECT DISTINCT key FROM nodes, json_each(nodes.properties);").fetchall()
+        ]
+
         return {
             "node_types": sorted(node_types),
             "edge_relations": all_relations,
             "value_types": sorted(value_types),
-            "property_keys": sorted(keys)
+            "property_keys": sorted(keys),
         }
 
     def get_schema_streams(self) -> List[Dict[str, Any]]:
@@ -932,7 +970,8 @@ class GraphEngine:
         query = """
             SELECT s.id, s.name, s.properties,
                    (SELECT GROUP_CONCAT(n.name) FROM edges e JOIN nodes n ON e.target_id = n.id WHERE e.source_id = s.id AND e.relation = 'defines_type') as declared_types,
-                   (SELECT GROUP_CONCAT(r.name) FROM edges e2 JOIN nodes r ON e2.target_id = r.id WHERE e2.source_id = s.id AND e2.relation = 'defines_relation') as declared_relations
+                   (SELECT GROUP_CONCAT(r.name) FROM edges e2 JOIN nodes r ON e2.target_id = r.id WHERE e2.source_id = s.id AND e2.relation = 'defines_relation') as declared_relations,
+                   (SELECT GROUP_CONCAT(e3.target_id) FROM edges e3 WHERE e3.source_id = s.id AND e3.relation = 'depends_on') as dependencies
             FROM nodes s
             WHERE s.type = 'SchemaStream'
             ORDER BY s.name ASC;
@@ -943,15 +982,19 @@ class GraphEngine:
             props = json.loads(r["properties"] or "{}")
             types = [t.strip() for t in (r["declared_types"] or "").split(",") if t.strip()]
             relations = [t.strip() for t in (r["declared_relations"] or "").split(",") if t.strip()]
-            streams.append({
-                "id": r["id"],
-                "name": r["name"],
-                "icon": props.get("icon", "📦"),
-                "description": props.get("description", ""),
-                "declared_types": sorted(list(set(types))),
-                "declared_relations": sorted(list(set(relations))),
-                "properties": props
-            })
+            deps = [d.strip() for d in (r["dependencies"] or "").split(",") if d.strip()]
+            streams.append(
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "icon": props.get("icon", "📦"),
+                    "description": props.get("description", ""),
+                    "declared_types": sorted(list(set(types))),
+                    "declared_relations": sorted(list(set(relations))),
+                    "dependencies": sorted(list(set(deps))),
+                    "properties": props,
+                }
+            )
         return streams
 
     def get_stream_node_types(self, stream_id: str) -> List[str]:
@@ -975,6 +1018,88 @@ class GraphEngine:
         """
         rows = self.conn.execute(query, (stream_id,)).fetchall()
         return [r["name"] for r in rows]
+
+    def get_stream_dependencies(self, stream_id: str) -> List[str]:
+        """Returns direct prerequisite stream IDs that the given stream depends on."""
+        query = """
+            SELECT DISTINCT target_id
+            FROM edges
+            WHERE source_id = ? AND relation = 'depends_on'
+            ORDER BY target_id ASC;
+        """
+        rows = self.conn.execute(query, (stream_id,)).fetchall()
+        return [r["target_id"] for r in rows]
+
+    def get_stream_dependents(self, stream_id: str) -> List[str]:
+        """Returns direct stream IDs that depend on the given stream as a prerequisite."""
+        query = """
+            SELECT DISTINCT source_id
+            FROM edges
+            WHERE target_id = ? AND relation = 'depends_on'
+            ORDER BY source_id ASC;
+        """
+        rows = self.conn.execute(query, (stream_id,)).fetchall()
+        return [r["source_id"] for r in rows]
+
+    def get_streams_in_dependency_order(self, stream_type: Optional[str] = "SchemaStream") -> List[str]:
+        """
+        Computes a topological sort (Kahn's algorithm) of streams such that all prerequisite
+        streams strictly precede the streams that depend on them.
+
+        Args:
+            stream_type: If provided, restricts considered stream nodes to this type (e.g. 'SchemaStream').
+                         If None, includes all nodes involved in depends_on relations or SchemaStream.
+
+        Returns:
+            List of stream IDs in deterministic topological order.
+
+        Raises:
+            ValueError: If a cyclic dependency is detected.
+        """
+        if stream_type:
+            rows = self.conn.execute("SELECT id FROM nodes WHERE type = ?;", (stream_type,)).fetchall()
+            stream_pool = {r["id"] for r in rows}
+        else:
+            rows = self.conn.execute("SELECT id FROM nodes WHERE type = 'SchemaStream';").fetchall()
+            stream_pool = {r["id"] for r in rows}
+
+        edge_rows = self.conn.execute(
+            "SELECT source_id, target_id FROM edges WHERE relation = 'depends_on';"
+        ).fetchall()
+        for r in edge_rows:
+            if not stream_type or (r["source_id"] in stream_pool and r["target_id"] in stream_pool):
+                stream_pool.add(r["source_id"])
+                stream_pool.add(r["target_id"])
+
+        prereqs: Dict[str, Set[str]] = {s: set() for s in stream_pool}
+        dependents: Dict[str, Set[str]] = {s: set() for s in stream_pool}
+
+        for r in edge_rows:
+            u = r["source_id"]  # dependent
+            v = r["target_id"]  # prerequisite
+            if u in stream_pool and v in stream_pool:
+                prereqs[u].add(v)
+                dependents[v].add(u)
+
+        unresolved_count = {s: len(prereqs[s]) for s in stream_pool}
+        ready = sorted([s for s in stream_pool if unresolved_count[s] == 0])
+        ordered: List[str] = []
+
+        while ready:
+            curr = ready.pop(0)
+            ordered.append(curr)
+
+            for dep in sorted(dependents[curr]):
+                unresolved_count[dep] -= 1
+                if unresolved_count[dep] == 0:
+                    ready.append(dep)
+                    ready.sort()
+
+        if len(ordered) < len(stream_pool):
+            unresolved = [s for s in stream_pool if s not in ordered]
+            raise ValueError(f"Cyclic dependency detected among streams: {unresolved}")
+
+        return ordered
 
     def validate_dataset(self, data: Dict[str, Any]) -> Tuple[bool, List[str], List[str]]:
         """
@@ -1011,7 +1136,7 @@ class GraphEngine:
 
         # Collect existing node IDs in the DB
         db_node_ids = {r[0] for r in self.conn.execute("SELECT id FROM nodes;").fetchall()}
-        
+
         # Nodes in dataset
         dataset_nodes = data.get("nodes", [])
         dataset_node_ids = set()
@@ -1063,7 +1188,6 @@ class GraphEngine:
         is_valid = len(errors) == 0
         return is_valid, errors, warnings
 
-
     def delete_node(self, node_id: str):
         """Deletes a node and its attached edges."""
         self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (node_id, node_id))
@@ -1074,7 +1198,9 @@ class GraphEngine:
 
     def delete_edge_by_id(self, edge_id: int):
         """Deletes a specific edge by its primary key ID."""
-        edge = self.conn.execute("SELECT source_id, relation, properties FROM edges WHERE id = ?;", (edge_id,)).fetchone()
+        edge = self.conn.execute(
+            "SELECT source_id, relation, properties FROM edges WHERE id = ?;", (edge_id,)
+        ).fetchone()
         if edge and edge["relation"] == "has_field":
             props = json.loads(edge["properties"] or "{}")
             if "name" in props:
@@ -1088,7 +1214,7 @@ class GraphEngine:
         target_id: str,
         relation: str,
         properties: Optional[Dict[str, Any]] = None,
-        edge_id: Optional[int] = None
+        edge_id: Optional[int] = None,
     ):
         """Deletes a specific edge by ID or by (source, target, relation, properties)."""
         if edge_id is not None:
@@ -1099,22 +1225,22 @@ class GraphEngine:
             self._remove_schema_field(source_id, properties["name"])
             self.conn.execute(
                 "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.name') = ?;",
-                (source_id, target_id, relation, properties["name"])
+                (source_id, target_id, relation, properties["name"]),
             )
         elif relation == "type_param" and properties and "param" in properties:
             self.conn.execute(
                 "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.param') = ?;",
-                (source_id, target_id, relation, properties["param"])
+                (source_id, target_id, relation, properties["param"]),
             )
         elif properties:
             self.conn.execute(
                 "DELETE FROM edges WHERE id IN (SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND properties = ? LIMIT 1);",
-                (source_id, target_id, relation, json.dumps(properties))
+                (source_id, target_id, relation, json.dumps(properties)),
             )
         else:
             self.conn.execute(
                 "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?;",
-                (source_id, target_id, relation)
+                (source_id, target_id, relation),
             )
         self.conn.commit()
 
@@ -1142,10 +1268,10 @@ class GraphEngine:
         digits = re.sub(r"\D", "", raw)
         if not digits:
             return None
-            
+
         cc = None
         rem = digits
-        
+
         if has_plus:
             if digits.startswith("1") and len(digits) == 11:
                 cc = "1"
@@ -1161,16 +1287,59 @@ class GraphEngine:
                     if cc_len < len(digits):
                         cand_cc = digits[:cc_len]
                         if cand_cc in ("1", "7") and cc_len == 1:
-                            cc = cand_cc; rem = digits[1:]; break
-                        elif cand_cc in (
-                            "20", "27", "30", "31", "32", "33", "34", "39", "41", "44", "49",
-                            "51", "52", "53", "54", "55", "56", "57", "58", "60", "61", "62",
-                            "63", "64", "65", "66", "81", "82", "84", "86", "90", "91", "92",
-                            "93", "94", "95", "98"
-                        ) and cc_len == 2:
-                            cc = cand_cc; rem = digits[2:]; break
+                            cc = cand_cc
+                            rem = digits[1:]
+                            break
+                        elif (
+                            cand_cc
+                            in (
+                                "20",
+                                "27",
+                                "30",
+                                "31",
+                                "32",
+                                "33",
+                                "34",
+                                "39",
+                                "41",
+                                "44",
+                                "49",
+                                "51",
+                                "52",
+                                "53",
+                                "54",
+                                "55",
+                                "56",
+                                "57",
+                                "58",
+                                "60",
+                                "61",
+                                "62",
+                                "63",
+                                "64",
+                                "65",
+                                "66",
+                                "81",
+                                "82",
+                                "84",
+                                "86",
+                                "90",
+                                "91",
+                                "92",
+                                "93",
+                                "94",
+                                "95",
+                                "98",
+                            )
+                            and cc_len == 2
+                        ):
+                            cc = cand_cc
+                            rem = digits[2:]
+                            break
                         elif cc_len == 3 and len(digits) >= 10:
-                            cc = cand_cc; rem = digits[3:]; break
+                            cc = cand_cc
+                            rem = digits[3:]
+                            break
                 if not cc:
                     cc = default_country_code
                     rem = digits
@@ -1211,21 +1380,15 @@ class GraphEngine:
             line = rem
             formatted = f"+{cc} {rem}"
             e164 = f"+{cc}{rem}"
-            
-        return {
-            "country_code": cc,
-            "area_code": area,
-            "line_number": line,
-            "formatted": formatted,
-            "e164": e164
-        }
+
+        return {"country_code": cc, "area_code": area, "line_number": line, "formatted": formatted, "e164": e164}
 
     def ingest_phone_number(
         self,
         phone_str: str,
         entity_id: Optional[str] = None,
         default_country_code: str = "1",
-        phone_type: str = "mobile"
+        phone_type: str = "mobile",
     ) -> Optional[str]:
         """
         Parses and ingests a phone number into the graph hierarchy:
@@ -1236,25 +1399,25 @@ class GraphEngine:
         parsed = self.parse_phone_number(phone_str, default_country_code=default_country_code)
         if not parsed:
             return None
-            
+
         cc = parsed["country_code"]
         area = parsed["area_code"]
         line = parsed["line_number"]
         formatted = parsed["formatted"]
         e164 = parsed["e164"]
-        
+
         # 1. Find or create CountryCode node
         cc_clean = cc.lstrip("+")
         cc_row = self.conn.execute(
             """
-            SELECT id, properties FROM nodes 
-            WHERE type = 'CountryCode' 
-              AND (json_extract(properties, '$.code') = ? 
-                OR json_extract(properties, '$.code') = ? 
-                OR name = ? 
+            SELECT id, properties FROM nodes
+            WHERE type = 'CountryCode'
+              AND (json_extract(properties, '$.code') = ?
+                OR json_extract(properties, '$.code') = ?
+                OR name = ?
                 OR name = ?);
             """,
-            (cc_clean, f"+{cc_clean}", f"+{cc_clean}", cc_clean)
+            (cc_clean, f"+{cc_clean}", f"+{cc_clean}", cc_clean),
         ).fetchone()
         if cc_row:
             cc_id = cc_row["id"]
@@ -1263,12 +1426,8 @@ class GraphEngine:
                 props["code"] = cc_clean
                 self.conn.execute("UPDATE nodes SET properties = ? WHERE id = ?;", (json.dumps(props), cc_id))
         else:
-            cc_id = self.upsert_node(
-                node_type="CountryCode",
-                name=f"+{cc_clean}",
-                properties={"code": cc_clean}
-            )
-            
+            cc_id = self.upsert_node(node_type="CountryCode", name=f"+{cc_clean}", properties={"code": cc_clean})
+
         # 2. Find or create AreaCode node (disambiguated by edge to CountryCode!)
         area_id = None
         if area:
@@ -1278,45 +1437,38 @@ class GraphEngine:
                 JOIN edges e ON e.source_id = a.id AND e.target_id = ? AND e.relation = 'part_of'
                 WHERE a.type = 'AreaCode' AND (json_extract(a.properties, '$.code') = ? OR a.name = ? OR a.name = ?);
                 """,
-                (cc_id, area, f"({area})", area)
+                (cc_id, area, f"({area})", area),
             ).fetchone()
             if area_row:
                 area_id = area_row["id"]
             else:
-                area_id = self.upsert_node(
-                    node_type="AreaCode",
-                    name=f"({area})",
-                    properties={"code": area}
-                )
+                area_id = self.upsert_node(node_type="AreaCode", name=f"({area})", properties={"code": area})
                 self.upsert_edge(area_id, cc_id, "part_of")
-                
+
         # 3. Find or create PhoneNumber node
         phone_row = self.conn.execute(
             "SELECT id FROM nodes WHERE type = 'PhoneNumber' AND (json_extract(properties, '$.e164') = ? OR name = ?);",
-            (e164, formatted)
+            (e164, formatted),
         ).fetchone()
         if phone_row:
             phone_id = phone_row["id"]
         else:
             phone_id = self.upsert_node(
-                node_type="PhoneNumber",
-                name=formatted,
-                properties={"e164": e164, "line_number": line}
+                node_type="PhoneNumber", name=formatted, properties={"e164": e164, "line_number": line}
             )
-            
+
         # 4. Link PhoneNumber -> AreaCode (or CountryCode if no area code)
         if area_id:
             self.upsert_edge(phone_id, area_id, "part_of")
         else:
             self.upsert_edge(phone_id, cc_id, "part_of")
-            
+
         # 5. Link entity -> PhoneNumber
         if entity_id:
             self.upsert_edge(entity_id, phone_id, "reachable_by", {"type": phone_type})
-            
+
         self.conn.commit()
         return phone_id
 
     def close(self):
         self.conn.close()
-

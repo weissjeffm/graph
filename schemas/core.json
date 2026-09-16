@@ -3,6 +3,7 @@
   "description": "Fundamental self-describing types for property graph schema, value objects, and content containers.",
   "stream_id": "stream_schema_core_v1",
   "icon": "📐",
+  "dependencies": [],
   "nodes": [
     {
       "id": "type_type",
@@ -86,6 +87,16 @@
       "name": "defines_relation",
       "properties": {
         "description": "Links a SchemaStream to the RelationTypes and DerivedRelations declared within its ontology module.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_depends_on",
+      "type": "RelationType",
+      "name": "depends_on",
+      "properties": {
+        "description": "Directed dependency relationship indicating that the source stream or entity requires the target stream or entity as a prerequisite.",
+        "inverse": "prerequisite_for",
         "is_core": true
       }
     },

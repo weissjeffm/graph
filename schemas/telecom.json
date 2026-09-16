@@ -3,6 +3,10 @@
   "description": "Entity schemas and relationship types for phone numbers, area codes, country codes, and communication reachability paths.",
   "stream_id": "stream_schema_telecom_v1",
   "icon": "📞",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_people_and_family_v1"
+  ],
   "nodes": [
     {
       "id": "node_country_code",

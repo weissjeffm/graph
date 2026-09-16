@@ -113,6 +113,10 @@ class CypherStudioMixin:
             "19. Professional Network: Employers & Work Emails",
             "MATCH (p:Person)-[:employed_by]->(o:Organization), (p)-[:reachable_by]->(e:EmailAddress)\nRETURN p.name AS person, o.name AS employer, e.address AS email",
         )
+        self.combo_cypher_templates.addItem(
+            "20. Schema Streams: Architecture & Dependencies",
+            "MATCH (s:SchemaStream)-[:depends_on]->(dep:SchemaStream)\nRETURN s.name AS Stream, dep.name AS Prerequisite",
+        )
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
         f_top.addWidget(self.combo_cypher_templates)
         layout.addLayout(f_top)

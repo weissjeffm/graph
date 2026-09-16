@@ -485,7 +485,7 @@ class GraphExplorerApp(
                     WHERE id = ?
                        OR id IN (
                            SELECT target_id FROM edges
-                           WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation')
+                           WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'depends_on')
                        )
                        OR (
                            id IN (

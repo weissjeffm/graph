@@ -3,6 +3,12 @@
   "description": "Entity schemas and relationship types for calendar containers, events, recurrence rules (RRULE), reminders, and attendees.",
   "stream_id": "stream_schema_calendar_v1",
   "icon": "📅",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_people_and_family_v1",
+    "stream_schema_contacts_v1",
+    "stream_schema_email_v1"
+  ],
   "nodes": [
     {
       "id": "node_calendar",

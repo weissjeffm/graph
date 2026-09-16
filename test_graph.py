@@ -3,9 +3,11 @@ Test suite for GraphEngine and SQLite Property Graph.
 """
 
 import os
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import json
 import unittest
+
 from graph_engine import GraphEngine
 
 TEST_DB = "test_graph.db"
@@ -62,25 +64,19 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_02_insert_and_fts_search(self):
         self.engine.upsert_node(
-            "person_serena", "Person", "Serena Weiss",
-            {"gender": "female", "birth_date": "2012-05-14"}
+            "person_serena", "Person", "Serena Weiss", {"gender": "female", "birth_date": "2012-05-14"}
         )
         self.engine.upsert_node(
-            "org_spikers", "Organization", "Spikers U14 Volleyball Club",
-            {"sport": "volleyball", "season": "Fall 2026"}
+            "org_spikers", "Organization", "Spikers U14 Volleyball Club", {"sport": "volleyball", "season": "Fall 2026"}
         )
+        self.engine.upsert_node("person_coach_dave", "Person", "Coach Dave", {"phone": "555-0199"})
         self.engine.upsert_node(
-            "person_coach_dave", "Person", "Coach Dave",
-            {"phone": "555-0199"}
+            "event_volleyball_practice",
+            "Event",
+            "Volleyball Practice",
+            {"recurring_schedule": "Tuesdays 17:00 - 18:30, Saturdays 10:00 - 11:30"},
         )
-        self.engine.upsert_node(
-            "event_volleyball_practice", "Event", "Volleyball Practice",
-            {"recurring_schedule": "Tuesdays 17:00 - 18:30, Saturdays 10:00 - 11:30"}
-        )
-        self.engine.upsert_node(
-            "place_gym", "Place", "High School Gym",
-            {"address": "100 Main St"}
-        )
+        self.engine.upsert_node("place_gym", "Place", "High School Gym", {"address": "100 Main St"})
 
         # Edges
         self.engine.upsert_edge("person_serena", "org_spikers", "member_of", {"jersey": 12})
@@ -96,11 +92,7 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_03_spreading_activation(self):
         results = self.engine.spreading_activation(
-            anchor_ids=["person_serena"],
-            max_depth=3,
-            decay=0.5,
-            energy_cutoff=0.1,
-            limit=30
+            anchor_ids=["person_serena"], max_depth=3, decay=0.5, energy_cutoff=0.1, limit=30
         )
         self.assertTrue(len(results) > 0)
         found_ids = [r["id"] for r in results]
@@ -122,15 +114,17 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_05_chat_session_composite_node(self):
         self.engine.upsert_node(
-            "chat_session_001", "ChatSession", "Carpool Coordination",
+            "chat_session_001",
+            "ChatSession",
+            "Carpool Coordination",
             {
                 "channel": "WhatsApp",
                 "messages": [
                     {"time": "14:02", "sender": "Coach Dave", "text": "Practice is at 16:30 today"},
-                    {"time": "14:04", "sender": "Jeff", "text": "I will drop Serena off"}
+                    {"time": "14:04", "sender": "Jeff", "text": "I will drop Serena off"},
                 ],
-                "summary": "Practice moved to 16:30 today."
-            }
+                "summary": "Practice moved to 16:30 today.",
+            },
         )
         self.engine.upsert_edge("chat_session_001", "person_coach_dave", "references")
         self.engine.upsert_edge("chat_session_001", "person_serena", "references")
@@ -143,13 +137,15 @@ class TestGraphEngine(unittest.TestCase):
     def test_06_delete_node_and_edge(self):
         self.engine.upsert_node("temp_node", "Concept", "Temporary", {})
         self.engine.upsert_edge("person_serena", "temp_node", "references")
-        
+
         self.assertTrue(len(self.engine.search_fts("Temporary")) >= 1)
-        
+
         self.engine.delete_edge("person_serena", "temp_node", "references")
-        rows = self.engine.conn.execute("SELECT * FROM edges WHERE source_id = 'person_serena' AND target_id = 'temp_node';").fetchall()
+        rows = self.engine.conn.execute(
+            "SELECT * FROM edges WHERE source_id = 'person_serena' AND target_id = 'temp_node';"
+        ).fetchall()
         self.assertEqual(len(rows), 0)
-        
+
         self.engine.delete_node("temp_node")
         rows = self.engine.conn.execute("SELECT * FROM nodes WHERE id = 'temp_node';").fetchall()
         self.assertEqual(len(rows), 0)
@@ -157,29 +153,22 @@ class TestGraphEngine(unittest.TestCase):
     def test_07_format_string_and_auto_id(self):
         # 1. Person with first_name and last_name (no ID, no explicit name passed)
         auto_id = self.engine.upsert_node(
-            node_type="Person",
-            properties={"first_name": "Maya", "last_name": "Lin", "jersey": 7}
+            node_type="Person", properties={"first_name": "Maya", "last_name": "Lin", "jersey": 7}
         )
         self.assertTrue(auto_id.startswith("person_"))
-        
+
         row = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (auto_id,)).fetchone()
         self.assertIsNotNone(row)
         self.assertEqual(row["name"], "Maya Lin")
-        
+
         # 2. Event with title format string
-        event_id = self.engine.upsert_node(
-            node_type="Event",
-            properties={"title": "Championship Finals"}
-        )
+        event_id = self.engine.upsert_node(node_type="Event", properties={"title": "Championship Finals"})
         self.assertTrue(event_id.startswith("event_"))
         row_ev = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (event_id,)).fetchone()
         self.assertEqual(row_ev["name"], "Championship Finals")
 
         # 3. Fallback when format_string fields missing
-        concept_id = self.engine.upsert_node(
-            node_type="Concept",
-            properties={"name": "Fallback Name"}
-        )
+        concept_id = self.engine.upsert_node(node_type="Concept", properties={"name": "Fallback Name"})
         self.assertTrue(concept_id.startswith("concept_"))
         row_c = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (concept_id,)).fetchone()
         self.assertEqual(row_c["name"], "Fallback Name")
@@ -207,12 +196,12 @@ class TestGraphEngine(unittest.TestCase):
         temp_db = "temp_modular_test.db"
         if os.path.exists(temp_db):
             os.remove(temp_db)
-        
+
         temp_engine = GraphEngine(temp_db, auto_init=True)
         # Verify schema was auto-loaded from schemas/
         self.assertTrue(temp_engine.is_registered_relation("member_of"))
         self.assertTrue(temp_engine.is_registered_relation("spouse_of"))
-        
+
         # Load sample datasets from datasets/
         res = temp_engine.load_sample_data()
         self.assertTrue(res["nodes"] >= 15)
@@ -270,8 +259,7 @@ class TestGraphEngine(unittest.TestCase):
 
         # Test composite value label formatting
         label = self.engine.format_node_label(
-            "Event",
-            {"title": "Soccer Championship", "time_range": {"start": "15:00", "end": "16:30"}}
+            "Event", {"title": "Soccer Championship", "time_range": {"start": "15:00", "end": "16:30"}}
         )
         self.assertEqual(label, "Soccer Championship")
 
@@ -340,7 +328,10 @@ class TestGraphEngine(unittest.TestCase):
         q2 = "MATCH (p:Person)-[:member_of]->(o:Organization) RETURN p.first_name, o.name"
         sql2 = self.engine.compile_cypher_to_sql(q2)
         self.assertIn("FROM nodes AS n_p", sql2)
-        self.assertIn("JOIN edges AS e__e1 ON e__e1.source_id = n_p.id AND e__e1.target_id = n_o.id AND e__e1.relation = 'member_of'", sql2)
+        self.assertIn(
+            "JOIN edges AS e__e1 ON e__e1.source_id = n_p.id AND e__e1.target_id = n_o.id AND e__e1.relation = 'member_of'",
+            sql2,
+        )
         self.assertIn("JOIN nodes AS n_o ON n_o.id = e__e1.target_id", sql2)
         self.assertIn("WHERE n_p.type = 'Person' AND n_o.type = 'Organization'", sql2)
 
@@ -366,8 +357,12 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("json_extract(n_p.properties, '$.gender') = 'female'", sql5)
 
         # 6. Insert test data for execution verification
-        self.engine.upsert_node("person_me", "Person", "Jeff Weiss", {"first_name": "Jeff", "last_name": "Weiss", "gender": "male"})
-        self.engine.upsert_node("person_sarah", "Person", "Sarah Weiss", {"first_name": "Sarah", "last_name": "Weiss", "gender": "female"})
+        self.engine.upsert_node(
+            "person_me", "Person", "Jeff Weiss", {"first_name": "Jeff", "last_name": "Weiss", "gender": "male"}
+        )
+        self.engine.upsert_node(
+            "person_sarah", "Person", "Sarah Weiss", {"first_name": "Sarah", "last_name": "Weiss", "gender": "female"}
+        )
         self.engine.upsert_edge("person_serena", "person_me", "child_of")
         self.engine.upsert_edge("person_me", "person_sarah", "spouse_of")
 
@@ -379,13 +374,17 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("person_serena", res_org.matched_node_ids)
 
         # 8. Test Macro Query Execution (:daughter_of expanded to :child_of + female)
-        res_macro = self.engine.execute_cypher("MATCH (s)-[:daughter_of]->(p) WHERE p.name CONTAINS 'Jeff' RETURN s.name, p.name")
+        res_macro = self.engine.execute_cypher(
+            "MATCH (s)-[:daughter_of]->(p) WHERE p.name CONTAINS 'Jeff' RETURN s.name, p.name"
+        )
         self.assertEqual(len(res_macro.rows), 1)
         self.assertEqual(res_macro.rows[0]["s.name"], "Serena Weiss")
         self.assertEqual(res_macro.rows[0]["p.name"], "Jeff Weiss")
 
         # 9. Test Undirected Query Execution (:spouse_of)
-        res_spouse = self.engine.execute_cypher("MATCH (p:Person)-[:spouse_of]-(s:Person) RETURN p.first_name, s.first_name")
+        res_spouse = self.engine.execute_cypher(
+            "MATCH (p:Person)-[:spouse_of]-(s:Person) RETURN p.first_name, s.first_name"
+        )
         self.assertEqual(len(res_spouse.rows), 2)
 
         # 10. Test Entity Return
@@ -480,20 +479,10 @@ class TestGraphEngine(unittest.TestCase):
                     "id": "msg_val_test_01",
                     "type": "Message",
                     "name": "Hello test",
-                    "properties": {
-                        "text": "Hello test",
-                        "timestamp": "2026-09-13T10:00:00"
-                    }
+                    "properties": {"text": "Hello test", "timestamp": "2026-09-13T10:00:00"},
                 }
             ],
-            "edges": [
-                {
-                    "source_id": "person_me",
-                    "target_id": "msg_val_test_01",
-                    "relation": "sent",
-                    "properties": {}
-                }
-            ]
+            "edges": [{"source_id": "person_me", "target_id": "msg_val_test_01", "relation": "sent", "properties": {}}],
         }
         is_valid, errors, warnings = self.engine.validate_dataset(valid_data)
         self.assertTrue(is_valid)
@@ -503,11 +492,9 @@ class TestGraphEngine(unittest.TestCase):
         invalid_data = {
             "nodes": [
                 {"id": "bad_msg", "type": "Message", "properties": {}},
-                {"id": "mystery_node", "type": "Spaceship", "properties": {}}
+                {"id": "mystery_node", "type": "Spaceship", "properties": {}},
             ],
-            "edges": [
-                {"source_id": "bad_msg", "target_id": "nonexistent_target", "relation": "teleported_to"}
-            ]
+            "edges": [{"source_id": "bad_msg", "target_id": "nonexistent_target", "relation": "teleported_to"}],
         }
         is_valid, errors, warnings = self.engine.validate_dataset(invalid_data)
         self.assertFalse(is_valid)
@@ -519,6 +506,7 @@ class TestGraphEngine(unittest.TestCase):
     def test_15_chat_export_json_validity(self):
         # Verify the generated chat_obra.json passes full schema validation
         import json
+
         chat_json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets", "chats", "chat_obra.json")
         if os.path.exists(chat_json_path):
             with open(chat_json_path, "r", encoding="utf-8") as f:
@@ -533,23 +521,25 @@ class TestGraphEngine(unittest.TestCase):
         # Verify headless collapse/expand behavior with PySide6 Qt
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
-        
-        qapp = QApplication.instance() or QApplication([])
+
+        QApplication.instance() or QApplication([])
         app = GraphExplorerApp("graph.db")
         self.assertIn("chat_obra_casa", app.node_items_map)
         hub = app.node_items_map["chat_obra_casa"]
         self.assertTrue(hub.is_collapsed)
         self.assertGreater(hub.total_cluster_count, 300)
-        
+
         # Expand
         app.expand_node("chat_obra_casa")
         self.assertFalse(hub.is_collapsed)
         self.assertGreater(len(app.node_items_map), 350)
-        
+
         # Collapse
         app.collapse_node("chat_obra_casa")
         self.assertTrue(hub.is_collapsed)
+
     def test_17_variable_length_cypher_traversal(self):
         # Setup multi-generational kinship in test DB
         self.engine.upsert_node("person_david", "Person", "David Weiss", {"first_name": "David", "last_name": "Weiss"})
@@ -561,17 +551,17 @@ class TestGraphEngine(unittest.TestCase):
         q1 = "MATCH (me:Person)-[:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' RETURN DISTINCT rel.name, rel.type"
         res1 = self.engine.execute_cypher(q1)
         rel_names = {r["rel.name"] for r in res1.rows}
-        self.assertIn("David Weiss", rel_names)     # father (1 hop)
-        self.assertIn("Sarah Weiss", rel_names)     # spouse (1 hop)
-        self.assertIn("Serena Weiss", rel_names)    # child (1 hop)
-        self.assertIn("Leo Weiss", rel_names)       # child (1 hop)
-        self.assertIn("Lisa Weiss", rel_names)      # sister (2 hops via David Weiss)
+        self.assertIn("David Weiss", rel_names)  # father (1 hop)
+        self.assertIn("Sarah Weiss", rel_names)  # spouse (1 hop)
+        self.assertIn("Serena Weiss", rel_names)  # child (1 hop)
+        self.assertIn("Leo Weiss", rel_names)  # child (1 hop)
+        self.assertIn("Lisa Weiss", rel_names)  # sister (2 hops via David Weiss)
         self.assertEqual(len(res1.rows), 5)
 
         # 2. Verify canvas tracking IDs capture all traversed nodes and edges
         self.assertIn("person_me", res1.matched_node_ids)
         self.assertIn("person_lisa", res1.matched_node_ids)  # Lisa
-        self.assertIn("person_david", res1.matched_node_ids) # David
+        self.assertIn("person_david", res1.matched_node_ids)  # David
         self.assertGreaterEqual(len(res1.matched_edge_ids), 5)
 
         # 3. Exact hop filter (*2)
@@ -579,7 +569,7 @@ class TestGraphEngine(unittest.TestCase):
         res2 = self.engine.execute_cypher(q2)
         names_hop2 = {r["rel.name"] for r in res2.rows}
         self.assertIn("Lisa Weiss", names_hop2)
-        self.assertNotIn("David Weiss", names_hop2) # David is strictly 1 hop
+        self.assertNotIn("David Weiss", names_hop2)  # David is strictly 1 hop
 
         # 4. Traversal depth expression access (r.depth)
         q3 = "MATCH (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' AND rel.first_name = 'Lisa' RETURN rel.name, r.depth"
@@ -591,14 +581,14 @@ class TestGraphEngine(unittest.TestCase):
         # 5. Verify shortest path deduplication (spouse is depth 1, not duplicated via children)
         q4 = "MATCH (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' RETURN rel.name, r.depth"
         res4 = self.engine.execute_cypher(q4)
-        self.assertEqual(len(res4.rows), 5) # Exactly 1 row per relative
+        self.assertEqual(len(res4.rows), 5)  # Exactly 1 row per relative
         sarah_hops = [r["r.depth"] for r in res4.rows if r["rel.name"] == "Sarah Weiss"]
         self.assertEqual(sarah_hops, [1])
 
         # 6. Verify allPaths(...) wrapper returns all alternate combinatorial paths
         q5 = "MATCH allPaths((me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person)) WHERE me.first_name = 'Jeff' RETURN rel.name, r.depth"
         res5 = self.engine.execute_cypher(q5)
-        self.assertGreater(len(res5.rows), 5) # Multiple paths to same relative
+        self.assertGreater(len(res5.rows), 5)  # Multiple paths to same relative
 
         # 7. Verify path string, semantic steps, nodes, and relationships
         q6 = "MATCH (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person) WHERE me.first_name = 'Jeff' AND rel.first_name = 'Lisa' RETURN rel.name, r.depth, r.path, r.steps, r.nodes, r.relationships"
@@ -638,9 +628,10 @@ class TestGraphEngine(unittest.TestCase):
     def test_19_gui_schema_property_form(self):
         # Verify SchemaPropertyForm generates typed primitive inputs and correctly extracts values
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import SchemaPropertyForm
 
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         form = SchemaPropertyForm(self.engine, show_extra_json=True)
 
         # Test Person schema fields
@@ -687,9 +678,10 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_20_parallel_edge_curved_geometry(self):
         from PySide6.QtWidgets import QApplication
-        from explorer_gui import NodeItem, EdgeItem
 
-        app = QApplication.instance() or QApplication([])
+        from explorer_gui import EdgeItem, NodeItem
+
+        QApplication.instance() or QApplication([])
 
         n1 = NodeItem("node_person", "Person", "Person", {})
         n1.setPos(100, 100)
@@ -713,7 +705,9 @@ class TestGraphEngine(unittest.TestCase):
         # Check distinct offsets
         step = getattr(EdgeItem, "PARALLEL_EDGE_SPACING", 36.0)
         offsets = {e1.curve_offset, e2.curve_offset, e3.curve_offset}
-        self.assertEqual(len(offsets), 3, "Parallel edges between Person and String must receive distinct curve offsets")
+        self.assertEqual(
+            len(offsets), 3, "Parallel edges between Person and String must receive distinct curve offsets"
+        )
         self.assertIn(0.0, offsets)
         self.assertIn(-step, offsets)
         self.assertIn(step, offsets)
@@ -733,11 +727,12 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_21_node_pinning_and_physics(self):
         """Verifies that pinned nodes stay fixed during force-directed physics iterations."""
-        from explorer_gui import NodeItem, EdgeItem, GraphView
-        from PySide6.QtWidgets import QApplication, QGraphicsScene
         from PySide6.QtCore import QPointF
+        from PySide6.QtWidgets import QApplication, QGraphicsScene
 
-        app = QApplication.instance() or QApplication([])
+        from explorer_gui import GraphView, NodeItem
+
+        QApplication.instance() or QApplication([])
         scene = QGraphicsScene()
         view = GraphView(scene)
 
@@ -788,11 +783,12 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_23_inplace_node_creation_preserves_layout_and_clusters(self):
         """Verifies that adding a node in-place does not wipe the canvas, does not move existing nodes, and preserves expanded clusters."""
-        from PySide6.QtWidgets import QApplication
         from PySide6.QtCore import QPointF
+        from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
-        qapp = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         app = GraphExplorerApp("graph.db")
 
         # Record initial position of an existing node
@@ -813,7 +809,7 @@ class TestGraphEngine(unittest.TestCase):
             computed_name="Inplace Node",
             props={"first_name": "Inplace", "last_name": "Node"},
             pos_x=777.0,
-            pos_y=888.0
+            pos_y=888.0,
         )
 
         # 1. New node exists at the exact given coordinates
@@ -838,11 +834,13 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_24_subgraph_view_persistence_on_edit_and_create(self):
         """Verifies that creating and editing nodes in a query result subgraph maintains subgraph mode and membership."""
-        from PySide6.QtWidgets import QApplication
         from unittest.mock import patch
+
+        from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
-        qapp = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         app = GraphExplorerApp("graph.db")
 
         # Enter subgraph view mode with 2 nodes
@@ -859,7 +857,7 @@ class TestGraphEngine(unittest.TestCase):
             computed_name="Child Node",
             props={"first_name": "Child"},
             pos_x=120.0,
-            pos_y=240.0
+            pos_y=240.0,
         )
 
         # Verify still in subgraph mode and child is in current_subgraph_node_ids
@@ -872,7 +870,9 @@ class TestGraphEngine(unittest.TestCase):
         app.selected_node_item = app.node_items_map[new_nid]
         app.edit_node_id.setText(new_nid)
         app.edit_node_type.setCurrentText("Person")
-        app.form_node_props.set_type_and_values("Person", properties={"first_name": "UpdatedChild", "last_name": "Weiss"})
+        app.form_node_props.set_type_and_values(
+            "Person", properties={"first_name": "UpdatedChild", "last_name": "Weiss"}
+        )
 
         with patch("PySide6.QtWidgets.QMessageBox.information"):
             app._save_node_changes()
@@ -888,11 +888,13 @@ class TestGraphEngine(unittest.TestCase):
 
     def test_25_inplace_edge_creation_and_deletion(self):
         """Verifies that creating and deleting an edge in-place preserves subgraph mode and does not redraw."""
-        from PySide6.QtWidgets import QApplication, QMessageBox
         from unittest.mock import patch
-        from explorer_gui import GraphExplorerApp, EdgeItem
 
-        qapp = QApplication.instance() or QApplication([])
+        from PySide6.QtWidgets import QApplication, QMessageBox
+
+        from explorer_gui import EdgeItem, GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
         app = GraphExplorerApp("graph.db")
 
         # Enter subgraph view mode with 2 nodes
@@ -947,8 +949,12 @@ class TestGraphEngine(unittest.TestCase):
         self.assertEqual(tr_parsed["e164"], "+902125550200")
 
         # 2. Test ingest_phone_number for two distinct people with area code 212 in different countries
-        self.engine.upsert_node("person_nyc_contact", "Person", "NYC Contact", {"first_name": "NYC", "last_name": "Contact"})
-        self.engine.upsert_node("person_ist_contact", "Person", "Istanbul Contact", {"first_name": "Istanbul", "last_name": "Contact"})
+        self.engine.upsert_node(
+            "person_nyc_contact", "Person", "NYC Contact", {"first_name": "NYC", "last_name": "Contact"}
+        )
+        self.engine.upsert_node(
+            "person_ist_contact", "Person", "Istanbul Contact", {"first_name": "Istanbul", "last_name": "Contact"}
+        )
 
         phone_nyc_id = self.engine.ingest_phone_number("+1 212 555-0100", entity_id="person_nyc_contact")
         phone_ist_id = self.engine.ingest_phone_number("+90 212 555-0200", entity_id="person_ist_contact")
@@ -985,7 +991,8 @@ class TestGraphEngine(unittest.TestCase):
     def test_27_node_type_schema_and_form_filling(self):
         """Verifies NodeType fields declaration, canonical ID generation, automatic has_field sync, and UI form-filling."""
         from PySide6.QtWidgets import QApplication
-        from explorer_gui import SchemaPropertyForm, GraphExplorerApp
+
+        from explorer_gui import GraphExplorerApp, SchemaPropertyForm
 
         # 1. Verify NodeType schema fields declaration
         fields = self.engine.get_type_fields("NodeType")
@@ -1010,12 +1017,8 @@ class TestGraphEngine(unittest.TestCase):
                 "description": "A motorized passenger vehicle",
                 "format_string": "$make $model ($year)",
                 "aliases": ["Car", "Automobile"],
-                "fields": {
-                    "make": "string (required)",
-                    "model": "string (required)",
-                    "year": "integer (optional)"
-                }
-            }
+                "fields": {"make": "string (required)", "model": "string (required)", "year": "integer (optional)"},
+            },
         )
         self.engine.conn.commit()
         self.assertEqual(node_id, "node_vehicle")
@@ -1036,17 +1039,14 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("Vehicle", vocab)
 
         car_id = self.engine.upsert_node(
-            node_id=None,
-            node_type="Vehicle",
-            name=None,
-            properties={"make": "Toyota", "model": "Prius", "year": 2022}
+            node_id=None, node_type="Vehicle", name=None, properties={"make": "Toyota", "model": "Prius", "year": 2022}
         )
         self.engine.conn.commit()
         car_row = self.engine.conn.execute("SELECT name FROM nodes WHERE id = ?;", (car_id,)).fetchone()
         self.assertEqual(car_row["name"], "Toyota Prius (2022)")
 
         # 6. Verify UI SchemaPropertyForm behavior for NodeType
-        qapp = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         form = SchemaPropertyForm(self.engine, show_extra_json=True)
         form.set_type_and_values("NodeType", use_defaults=True)
         self.assertIn("name", form._widgets)
@@ -1099,12 +1099,9 @@ class TestGraphEngine(unittest.TestCase):
             node_type="NodeType",
             name="SchoolTest",
             properties={
-                "fields": {
-                    "name": "string (required)",
-                    "location": "GeoPoint (optional)"
-                },
-                "format_string": "$name"
-            }
+                "fields": {"name": "string (required)", "location": "GeoPoint (optional)"},
+                "format_string": "$name",
+            },
         )
         self.engine.conn.commit()
         try:
@@ -1113,8 +1110,10 @@ class TestGraphEngine(unittest.TestCase):
 
             # 4. SchemaPropertyForm with GeoPoint
             from PySide6.QtWidgets import QApplication
+
             from explorer_gui import SchemaPropertyForm
-            qapp = QApplication.instance() or QApplication([])
+
+            QApplication.instance() or QApplication([])
             form = SchemaPropertyForm(self.engine, show_extra_json=True)
             form.set_type_and_values("SchoolTest", use_defaults=True)
             self.assertIn("location", form._widgets)
@@ -1137,13 +1136,13 @@ class TestGraphEngine(unittest.TestCase):
     def test_29_live_relation_registration_and_physics_duration(self):
         # 1. Verify live registration of RelationType without engine restart
         self.assertFalse(self.engine.is_registered_relation("composed_of_test_rel"))
-        
+
         # Insert a RelationType via upsert_node (just like creating it in the UI)
         rel_node_id = self.engine.upsert_node(
             node_id="rel_composed_of_test",
             node_type="RelationType",
             name="composed_of_test_rel",
-            properties={"description": "Test composed_of relation"}
+            properties={"description": "Test composed_of relation"},
         )
         self.engine.conn.commit()
         try:
@@ -1153,6 +1152,7 @@ class TestGraphEngine(unittest.TestCase):
 
             # 2. Verify physics steps duration is boosted ~3x
             from explorer_gui import GraphExplorerApp
+
             app = GraphExplorerApp(TEST_DB)
             app.view.start_physics(420)
             self.assertEqual(app.view.physics_steps, 420)
@@ -1168,12 +1168,13 @@ class TestGraphEngine(unittest.TestCase):
     def test_30_self_loop_gestures_and_neighbors_tab_actions(self):
         """Tests that self-loops can be created via Shift-click, loop-drag, and managed via Neighbors tab."""
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
-        from PySide6.QtWidgets import QApplication, QMessageBox
-        from PySide6.QtCore import Qt, QPointF
+        from PySide6.QtCore import QPointF, Qt
         from PySide6.QtGui import QMouseEvent
-        from explorer_gui import GraphExplorerApp, EdgeItem
+        from PySide6.QtWidgets import QApplication, QMessageBox
 
-        qapp = QApplication.instance() or QApplication([])
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
         app = GraphExplorerApp(TEST_DB)
         app.view.physics_timer.stop()
         app.load_graph_data(mode="schema")
@@ -1192,9 +1193,13 @@ class TestGraphEngine(unittest.TestCase):
         app.view.create_edge_requested.connect(lambda s, t: signals.append((s, t)))
 
         view_pos = app.view.mapFromScene(org_item.pos())
-        press_ev = QMouseEvent(QMouseEvent.MouseButtonPress, QPointF(view_pos), Qt.LeftButton, Qt.LeftButton, Qt.ShiftModifier)
+        press_ev = QMouseEvent(
+            QMouseEvent.MouseButtonPress, QPointF(view_pos), Qt.LeftButton, Qt.LeftButton, Qt.ShiftModifier
+        )
         app.view.mousePressEvent(press_ev)
-        release_ev = QMouseEvent(QMouseEvent.MouseButtonRelease, QPointF(view_pos), Qt.LeftButton, Qt.NoButton, Qt.ShiftModifier)
+        release_ev = QMouseEvent(
+            QMouseEvent.MouseButtonRelease, QPointF(view_pos), Qt.LeftButton, Qt.NoButton, Qt.ShiftModifier
+        )
         app.view.mouseReleaseEvent(release_ev)
 
         self.assertIn(("node_organization", "node_organization"), signals)
@@ -1205,7 +1210,13 @@ class TestGraphEngine(unittest.TestCase):
         app._on_node_selected(None)
 
         app.view.mousePressEvent(press_ev)
-        move_ev = QMouseEvent(QMouseEvent.MouseMove, QPointF(view_pos.x() + 35, view_pos.y() + 35), Qt.NoButton, Qt.LeftButton, Qt.ShiftModifier)
+        move_ev = QMouseEvent(
+            QMouseEvent.MouseMove,
+            QPointF(view_pos.x() + 35, view_pos.y() + 35),
+            Qt.NoButton,
+            Qt.LeftButton,
+            Qt.ShiftModifier,
+        )
         app.view.mouseMoveEvent(move_ev)
         app.view.mouseReleaseEvent(release_ev)
 
@@ -1318,14 +1329,18 @@ class TestGraphEngine(unittest.TestCase):
         ]
         cursor = self.engine.conn.cursor()
         for sid, min_nodes, min_edges in streams:
-            n_count = cursor.execute("SELECT count(*) FROM nodes WHERE json_extract(properties, '$.stream_id') = ?", (sid,)).fetchone()[0]
-            e_count = cursor.execute("SELECT count(*) FROM edges WHERE json_extract(properties, '$.stream_id') = ?", (sid,)).fetchone()[0]
+            n_count = cursor.execute(
+                "SELECT count(*) FROM nodes WHERE json_extract(properties, '$.stream_id') = ?", (sid,)
+            ).fetchone()[0]
+            e_count = cursor.execute(
+                "SELECT count(*) FROM edges WHERE json_extract(properties, '$.stream_id') = ?", (sid,)
+            ).fetchone()[0]
             self.assertGreaterEqual(n_count, min_nodes, f"Stream {sid} should have at least {min_nodes} nodes")
             self.assertGreaterEqual(e_count, min_edges, f"Stream {sid} should have at least {min_edges} edges")
 
     def test_32_vcard_importer(self):
         """Validates vCard parsing, address decomposition, and schema compliance."""
-        from import_vcard import parse_vcard_content, build_contacts_graph
+        from import_vcard import build_contacts_graph, parse_vcard_content
 
         sample_vcard = """BEGIN:VCARD
 VERSION:3.0
@@ -1369,7 +1384,8 @@ END:VCARD"""
     def test_33_vcal_importer(self):
         """Validates iCalendar event parsing, recurrence, time ranges, and attendees."""
         import tempfile
-        from import_vcal import parse_calendar_file, build_calendar_graph
+
+        from import_vcal import build_calendar_graph, parse_calendar_file
 
         sample_ics = b"""BEGIN:VCALENDAR
 VERSION:2.0
@@ -1426,7 +1442,8 @@ END:VCALENDAR"""
     def test_34_email_importer(self):
         """Validates RFC 822 email parsing, senders, recipients, threads, and domains."""
         import tempfile
-        from import_email import parse_email_file, build_email_graph
+
+        from import_email import build_email_graph, parse_email_file
 
         sample_email = b"""From: Arthur Dent <arthur@megadodo.com>
 To: Ford Prefect <ford@megadodo.com>
@@ -1472,6 +1489,7 @@ Here are the revised hitchhiker guide sections.
         """Executes new Cypher Studio query presets on the real graph database."""
         # Load imported sample datasets to populate test_graph.db
         import os
+
         base = os.path.dirname(os.path.abspath(__file__))
         self.engine.load_json(os.path.join(base, "datasets", "imports", "contacts_sample.json"))
         self.engine.load_json(os.path.join(base, "datasets", "imports", "calendar_sample.json"))
@@ -1509,11 +1527,11 @@ Here are the revised hitchhiker guide sections.
 
     def test_36_domain_filtering_and_memory_capacity(self):
         """Verify GUI domain filtering, increased memory capacity, and cross-domain search."""
-        import os
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
-        qapp = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         win = GraphExplorerApp("graph.db")
         win.view.physics_timer.stop()
 
@@ -1531,7 +1549,7 @@ Here are the revised hitchhiker guide sections.
 
         # 3. Calendar Stream filtering
         cal_idx = [i for i in range(win.domain_combo.count()) if "calendar" in win.domain_combo.itemText(i).lower()][0]
-        win.domain_combo.setCurrentIndex(cal_idx) # 📅 Calendar
+        win.domain_combo.setCurrentIndex(cal_idx)  # 📅 Calendar
         win.view.physics_timer.stop()
         cal_types = {item.node_type for item in win.node_items_map.values()}
         self.assertIn("CalendarEvent", cal_types)
@@ -1540,7 +1558,7 @@ Here are the revised hitchhiker guide sections.
 
         # 4. Email Stream filtering
         email_idx = [i for i in range(win.domain_combo.count()) if "email" in win.domain_combo.itemText(i).lower()][0]
-        win.domain_combo.setCurrentIndex(email_idx) # ✉️ Email
+        win.domain_combo.setCurrentIndex(email_idx)  # ✉️ Email
         win.view.physics_timer.stop()
         email_types = {item.node_type for item in win.node_items_map.values()}
         self.assertIn("EmailMessage", email_types)
@@ -1551,10 +1569,13 @@ Here are the revised hitchhiker guide sections.
         win.search_input.setText("swim")
         win._on_search()
         win.view.physics_timer.stop()
-        self.assertEqual(win.domain_combo.currentIndex(), 0, "Searching a calendar event from email domain should jump to All Domains")
+        self.assertEqual(
+            win.domain_combo.currentIndex(),
+            0,
+            "Searching a calendar event from email domain should jump to All Domains",
+        )
         self.assertIsNotNone(win.selected_node_item)
         self.assertIn("swim", win.selected_node_item.name.lower())
-
 
     def test_37_schema_stream_nodes_in_graph(self):
         """Verify SchemaStream first-class nodes, defines_type, and defines_relation edges."""
@@ -1573,7 +1594,9 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("Calendar", cal_types)
 
         # Check defines_type edges
-        defines_edges = self.engine.conn.execute("SELECT COUNT(*) as c FROM edges WHERE relation = 'defines_type';").fetchone()["c"]
+        defines_edges = self.engine.conn.execute(
+            "SELECT COUNT(*) as c FROM edges WHERE relation = 'defines_type';"
+        ).fetchone()["c"]
         self.assertGreaterEqual(defines_edges, 30)
 
         # Check Place is in Contacts & Postal Address, NOT in People & Family
@@ -1586,7 +1609,9 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("PostalAddress", contacts_types)
 
         # Check defines_relation edges
-        defines_rel_edges = self.engine.conn.execute("SELECT COUNT(*) as c FROM edges WHERE relation = 'defines_relation';").fetchone()["c"]
+        defines_rel_edges = self.engine.conn.execute(
+            "SELECT COUNT(*) as c FROM edges WHERE relation = 'defines_relation';"
+        ).fetchone()["c"]
         self.assertGreaterEqual(defines_rel_edges, 30, "Expected at least 30 defines_relation edges")
 
         people_rels = self.engine.get_stream_relation_types("stream_schema_people_and_family_v1")
@@ -1610,9 +1635,10 @@ Here are the revised hitchhiker guide sections.
     def test_38_dynamic_stream_filtering_no_hardcoding(self):
         """Verify GUI stream dropdown is dynamically populated from SchemaStream nodes and filters correctly."""
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
-        qapp = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         win = GraphExplorerApp(TEST_DB)
         win.view.physics_timer.stop()
 
@@ -1622,7 +1648,9 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("All Streams", win.stream_combo.itemText(0))
 
         # Test selecting Calendar stream dynamically
-        cal_idx = [i for i in range(win.stream_combo.count()) if win.stream_combo.itemData(i) == "stream_schema_calendar_v1"][0]
+        cal_idx = [
+            i for i in range(win.stream_combo.count()) if win.stream_combo.itemData(i) == "stream_schema_calendar_v1"
+        ][0]
         win.stream_combo.setCurrentIndex(cal_idx)
         win.view.physics_timer.stop()
         cal_canvas_types = {item.node_type for item in win.node_items_map.values()}
@@ -1639,9 +1667,10 @@ Here are the revised hitchhiker guide sections.
     def test_39_topological_auto_collapse(self):
         """Verify topological pruning collapses high-volume leaf messages into hub badge without hardcoding."""
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
-        qapp = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         win = GraphExplorerApp("graph.db")
         win.view.physics_timer.stop()
 
@@ -1657,11 +1686,76 @@ Here are the revised hitchhiker guide sections.
         emails = [nid for nid, item in win.node_items_map.items() if item.node_type == "EmailMessage"]
         self.assertGreater(len(emails), 20)
 
+    def test_40_stream_dependency_edges_and_topological_sort(self):
+        """Verify depends_on relation, stream dependency edges, and Kahn's topological sort."""
+        # 1. Check depends_on is in registered relations
+        registered = self.engine.get_registered_relations()
+        self.assertIn("depends_on", registered)
+
+        # 2. Check get_schema_streams returns dependencies
+        streams = {s["id"]: s for s in self.engine.get_schema_streams()}
+        self.assertIn("stream_schema_core_v1", streams)
+        self.assertEqual(streams["stream_schema_core_v1"]["dependencies"], [])
+
+        # 3. Check specific prerequisite queries
+        cal_deps = self.engine.get_stream_dependencies("stream_schema_calendar_v1")
+        self.assertIn("stream_schema_core_v1", cal_deps)
+        self.assertIn("stream_schema_people_and_family_v1", cal_deps)
+        self.assertIn("stream_schema_contacts_v1", cal_deps)
+        self.assertIn("stream_schema_email_v1", cal_deps)
+
+        contacts_deps = self.engine.get_stream_dependencies("stream_schema_contacts_v1")
+        self.assertIn("stream_schema_core_v1", contacts_deps)
+        self.assertIn("stream_schema_people_and_family_v1", contacts_deps)
+        self.assertIn("stream_schema_athletics_v1", contacts_deps)
+        self.assertIn("stream_schema_telecom_v1", contacts_deps)
+
+        # 4. Check stream dependents (inverse direction)
+        core_dependents = self.engine.get_stream_dependents("stream_schema_core_v1")
+        self.assertIn("stream_schema_people_and_family_v1", core_dependents)
+        self.assertIn("stream_schema_calendar_v1", core_dependents)
+        self.assertIn("stream_schema_contacts_v1", core_dependents)
+
+        # 5. Check topological sorting for schema streams
+        top_schemas = self.engine.get_streams_in_dependency_order("SchemaStream")
+        self.assertGreaterEqual(len(top_schemas), 9)
+        self.assertEqual(top_schemas[0], "stream_schema_core_v1", "Core metamodel must be first in topological order")
+
+        # Verify every prerequisite appears strictly before its dependent
+        for sid in top_schemas:
+            deps = self.engine.get_stream_dependencies(sid)
+            for d in deps:
+                if d in top_schemas:
+                    self.assertLess(
+                        top_schemas.index(d),
+                        top_schemas.index(sid),
+                        f"Prerequisite stream {d} must precede dependent {sid} in loading order",
+                    )
+
+        # 6. Check data stream dependencies
+        # In temporary engine, load sample import datasets
+        import glob
+
+        for f in sorted(glob.glob("datasets/imports/*.json")):
+            self.engine.load_json(f)
+
+        contacts_data_deps = self.engine.get_stream_dependencies("stream_data_contacts_v1")
+        self.assertIn("stream_schema_contacts_v1", contacts_data_deps)
+
+        cal_data_deps = self.engine.get_stream_dependencies("stream_data_calendar_v1")
+        self.assertIn("stream_schema_calendar_v1", cal_data_deps)
+
+        email_data_deps = self.engine.get_stream_dependencies("stream_data_email_v1")
+        self.assertIn("stream_schema_email_v1", email_data_deps)
+
+        # Topological order with all streams
+        top_all = self.engine.get_streams_in_dependency_order(None)
+        for sid in top_all:
+            deps = self.engine.get_stream_dependencies(sid)
+            for d in deps:
+                if d in top_all:
+                    self.assertLess(top_all.index(d), top_all.index(sid))
+
 
 if __name__ == "__main__":
     unittest.main()
-
-
-
-
-

@@ -8,16 +8,17 @@ validates against the database schema, and imports into the SQLite graph databas
 """
 
 import argparse
-from datetime import date, datetime, timedelta
 import hashlib
 import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Tuple
 import unicodedata
+from datetime import date, datetime, timedelta
+from typing import Any, Dict, List, Optional, Tuple
 
 import icalendar
+
 from graph_engine import GraphEngine
 
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")
@@ -42,9 +43,9 @@ def slugify(text: str) -> str:
     """Creates a clean ASCII snake_case identifier from arbitrary unicode strings."""
     if not text:
         return "unnamed"
-    norm = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode('ascii')
-    clean = re.sub(r'[^\w\s-]', '', norm).strip().lower()
-    slug = re.sub(r'[-\s]+', '_', clean)
+    norm = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    clean = re.sub(r"[^\w\s-]", "", norm).strip().lower()
+    slug = re.sub(r"[-\s]+", "_", clean)
     return slug or "unnamed"
 
 
@@ -61,19 +62,13 @@ def format_iso_datetime(val: Any) -> Optional[str]:
 
 def normalize_ics_content(raw_bytes: bytes) -> bytes:
     """Normalizes mixed CRLF/LF line endings to prevent icalendar parsing errors."""
-    return (
-        raw_bytes
-        .replace(b'\r\r\n', b'\r\n')
-        .replace(b'\r\n', b'\n')
-        .replace(b'\r', b'\n')
-        .replace(b'\n', b'\r\n')
-    )
+    return raw_bytes.replace(b"\r\r\n", b"\r\n").replace(b"\r\n", b"\n").replace(b"\r", b"\n").replace(b"\n", b"\r\n")
 
 
 def extract_email_address(raw_str: str) -> Tuple[Optional[str], Optional[str]]:
     """Extracts (email, display_name) from mailto or header-like string."""
     clean = raw_str.replace("mailto:", "").replace("MAILTO:", "").strip()
-    match = re.search(r'([a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+)', clean)
+    match = re.search(r"([a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+)", clean)
     if match:
         email = match.group(1).lower()
         return email, None
@@ -93,7 +88,7 @@ def parse_calendar_file(file_path: str) -> Tuple[str, List[Dict[str, Any]]]:
 
     cal_name = str(cal.get("X-WR-CALNAME") or cal.get("PRODID") or os.path.splitext(os.path.basename(file_path))[0])
     # Clean up name
-    cal_name = re.sub(r'^-//.*//EN$', 'Primary Calendar', cal_name).strip() or "Calendar"
+    cal_name = re.sub(r"^-//.*//EN$", "Primary Calendar", cal_name).strip() or "Calendar"
 
     events = []
     for component in cal.walk():
@@ -136,16 +131,16 @@ def parse_calendar_file(file_path: str) -> Tuple[str, List[Dict[str, Any]]]:
             count_raw = rrule_prop.get("COUNT")
             count = int(count_raw[0] if isinstance(count_raw, list) else count_raw) if count_raw else None
             until_raw = rrule_prop.get("UNTIL")
-            until = format_iso_datetime(until_raw[0] if isinstance(until_raw, list) else until_raw) if until_raw else None
+            until = (
+                format_iso_datetime(until_raw[0] if isinstance(until_raw, list) else until_raw) if until_raw else None
+            )
             by_day_raw = rrule_prop.get("BYDAY")
-            by_day = ",".join(str(d) for d in by_day_raw) if isinstance(by_day_raw, list) else (str(by_day_raw) if by_day_raw else None)
-            rrule_info = {
-                "frequency": freq,
-                "interval": interval,
-                "count": count,
-                "until": until,
-                "by_day": by_day
-            }
+            by_day = (
+                ",".join(str(d) for d in by_day_raw)
+                if isinstance(by_day_raw, list)
+                else (str(by_day_raw) if by_day_raw else None)
+            )
+            rrule_info = {"frequency": freq, "interval": interval, "count": count, "until": until, "by_day": by_day}
 
         # Attendees
         attendees_raw = component.get("attendee")
@@ -179,21 +174,23 @@ def parse_calendar_file(file_path: str) -> Tuple[str, List[Dict[str, Any]]]:
                     mins_before = total_sec // 60
                 reminders.append({"minutes_before": mins_before, "method": action})
 
-        events.append({
-            "uid": uid,
-            "summary": summary,
-            "description": description,
-            "location": location,
-            "status": status,
-            "is_all_day": is_all_day,
-            "start_time": format_iso_datetime(start_dt),
-            "end_dt": format_iso_datetime(end_dt),
-            "duration_seconds": duration_sec,
-            "rrule": rrule_info,
-            "attendees": attendees_list,
-            "organizer": organizer_info,
-            "reminders": reminders
-        })
+        events.append(
+            {
+                "uid": uid,
+                "summary": summary,
+                "description": description,
+                "location": location,
+                "status": status,
+                "is_all_day": is_all_day,
+                "start_time": format_iso_datetime(start_dt),
+                "end_dt": format_iso_datetime(end_dt),
+                "duration_seconds": duration_sec,
+                "rrule": rrule_info,
+                "attendees": attendees_list,
+                "organizer": organizer_info,
+                "reminders": reminders,
+            }
+        )
 
     return cal_name, events
 
@@ -232,24 +229,13 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
             seen_edges.add(key)
             edge_props = props.copy() if props else {}
             edge_props["stream_id"] = STREAM_ID
-            edges.append({
-                "source_id": src,
-                "target_id": tgt,
-                "relation": rel,
-                "properties": edge_props
-            })
+            edges.append({"source_id": src, "target_id": tgt, "relation": rel, "properties": edge_props})
 
     # Calendar node
     calendar_id = f"calendar_{slugify(cal_name)}"
-    add_node({
-        "id": calendar_id,
-        "type": "Calendar",
-        "name": cal_name,
-        "properties": {
-            "name": cal_name,
-            "is_primary": True
-        }
-    })
+    add_node(
+        {"id": calendar_id, "type": "Calendar", "name": cal_name, "properties": {"name": cal_name, "is_primary": True}}
+    )
 
     for idx, ev in enumerate(events, start=1):
         raw_uid = ev["uid"] or f"cal_event_{idx}"
@@ -257,17 +243,19 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
         event_id = f"cal_event_{uid_hash}"
         title = ev["summary"] or "Event"
 
-        add_node({
-            "id": event_id,
-            "type": "CalendarEvent",
-            "name": title,
-            "properties": {
-                "title": title,
-                "description": ev["description"],
-                "status": ev["status"],
-                "is_all_day": ev["is_all_day"]
+        add_node(
+            {
+                "id": event_id,
+                "type": "CalendarEvent",
+                "name": title,
+                "properties": {
+                    "title": title,
+                    "description": ev["description"],
+                    "status": ev["status"],
+                    "is_all_day": ev["is_all_day"],
+                },
             }
-        })
+        )
         add_edge(event_id, calendar_id, "part_of")
 
         # 1. Temporal TimeRange
@@ -276,16 +264,18 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
             tr_hash = hashlib.sha256(tr_key.encode("utf-8")).hexdigest()[:10]
             timerange_id = f"timerange_{tr_hash}"
             tr_name = f"{ev['start_time']} - {ev.get('end_dt') or ''}".strip(" -")
-            add_node({
-                "id": timerange_id,
-                "type": "TimeRange",
-                "name": tr_name,
-                "properties": {
-                    "start_time": ev["start_time"],
-                    "end_time": ev.get("end_dt"),
-                    "duration_seconds": ev.get("duration_seconds")
+            add_node(
+                {
+                    "id": timerange_id,
+                    "type": "TimeRange",
+                    "name": tr_name,
+                    "properties": {
+                        "start_time": ev["start_time"],
+                        "end_time": ev.get("end_dt"),
+                        "duration_seconds": ev.get("duration_seconds"),
+                    },
                 }
-            })
+            )
             add_edge(event_id, timerange_id, "occurs_during")
 
         # 2. Recurrence Rule
@@ -293,32 +283,33 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
             rr = ev["rrule"]
             rrule_id = f"rrule_{uid_hash}"
             rr_name = f"Repeats {rr['frequency']}" + (f" (every {rr['interval']})" if rr.get("interval", 1) > 1 else "")
-            add_node({
-                "id": rrule_id,
-                "type": "RecurrenceRule",
-                "name": rr_name,
-                "properties": {
-                    "frequency": rr["frequency"],
-                    "interval": rr.get("interval", 1),
-                    "count": rr.get("count"),
-                    "until": rr.get("until"),
-                    "by_day": rr.get("by_day")
+            add_node(
+                {
+                    "id": rrule_id,
+                    "type": "RecurrenceRule",
+                    "name": rr_name,
+                    "properties": {
+                        "frequency": rr["frequency"],
+                        "interval": rr.get("interval", 1),
+                        "count": rr.get("count"),
+                        "until": rr.get("until"),
+                        "by_day": rr.get("by_day"),
+                    },
                 }
-            })
+            )
             add_edge(event_id, rrule_id, "repeats_with")
 
         # 3. Reminders / Alarms
         for r_idx, rem in enumerate(ev.get("reminders", []), start=1):
             rem_id = f"rem_{uid_hash}_{r_idx}"
-            add_node({
-                "id": rem_id,
-                "type": "EventReminder",
-                "name": f"{rem['minutes_before']}m before",
-                "properties": {
-                    "minutes_before": rem["minutes_before"],
-                    "method": rem["method"]
+            add_node(
+                {
+                    "id": rem_id,
+                    "type": "EventReminder",
+                    "name": f"{rem['minutes_before']}m before",
+                    "properties": {"minutes_before": rem["minutes_before"], "method": rem["method"]},
                 }
-            })
+            )
             add_edge(event_id, rem_id, "has_reminder")
 
         # 4. Location / Place
@@ -326,12 +317,7 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
             loc_str = ev["location"]
             if not loc_str.startswith("http"):
                 loc_id = f"place_{slugify(loc_str)[:30].strip('_')}"
-                add_node({
-                    "id": loc_id,
-                    "type": "Place",
-                    "name": loc_str,
-                    "properties": {"name": loc_str}
-                })
+                add_node({"id": loc_id, "type": "Place", "name": loc_str, "properties": {"name": loc_str}})
                 add_edge(event_id, loc_id, "located_at")
 
         # Helper for linking a participant (organizer / attendee)
@@ -349,43 +335,38 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
                 parts = name.split(None, 1)
                 first = parts[0] if parts else name
                 last = parts[1] if len(parts) > 1 else ""
-                add_node({
-                    "id": person_id,
-                    "type": "Person",
-                    "name": name,
-                    "properties": {
+                add_node(
+                    {
+                        "id": person_id,
+                        "type": "Person",
                         "name": name,
-                        "first_name": first,
-                        "last_name": last
+                        "properties": {"name": name, "first_name": first, "last_name": last},
                     }
-                })
+                )
                 add_edge(event_id, person_id, edge_rel)
 
             if email and "@" in email:
                 email_id = f"email_{slugify(email)}"
                 local_part, domain_part = email.split("@", 1)
-                add_node({
-                    "id": email_id,
-                    "type": "EmailAddress",
-                    "name": email,
-                    "properties": {
-                        "address": email,
-                        "local_part": local_part,
-                        "display_name": name
+                add_node(
+                    {
+                        "id": email_id,
+                        "type": "EmailAddress",
+                        "name": email,
+                        "properties": {"address": email, "local_part": local_part, "display_name": name},
                     }
-                })
+                )
                 add_edge(event_id, email_id, edge_rel)
 
                 domain_id = f"domain_{slugify(domain_part)}"
-                add_node({
-                    "id": domain_id,
-                    "type": "DomainName",
-                    "name": domain_part,
-                    "properties": {
+                add_node(
+                    {
+                        "id": domain_id,
+                        "type": "DomainName",
                         "name": domain_part,
-                        "is_subdomain": domain_part.count(".") > 1
+                        "properties": {"name": domain_part, "is_subdomain": domain_part.count(".") > 1},
                     }
-                })
+                )
                 add_edge(email_id, domain_id, "part_of")
 
                 if person_id:
@@ -403,8 +384,9 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
         "name": f"{cal_name} Events",
         "description": f"Imported calendar schedule ({len(events)} events) with time ranges, recurrence rules, reminders, and attendees.",
         "stream_id": STREAM_ID,
+        "dependencies": ["stream_schema_calendar_v1"],
         "nodes": nodes,
-        "edges": edges
+        "edges": edges,
     }
     return dataset
 
@@ -414,7 +396,9 @@ def main():
     parser.add_argument("--file", "-f", required=True, help="Path to .ics file")
     parser.add_argument("--output", "-o", default=DEFAULT_OUTPUT, help="Output JSON dataset filepath")
     parser.add_argument("--db", "-d", default=DEFAULT_DB, help="Path to SQLite Property Graph database")
-    parser.add_argument("--import-db", action="store_true", help="Directly import into SQLite database after validation")
+    parser.add_argument(
+        "--import-db", action="store_true", help="Directly import into SQLite database after validation"
+    )
     parser.add_argument("--check-only", action="store_true", help="Only validate against schema without writing files")
     parser.add_argument("--limit", "-l", type=int, default=None, help="Maximum number of calendar events to import")
 

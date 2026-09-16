@@ -3,6 +3,12 @@
   "description": "Entity schemas and relationship types for contacts, decomposed street addresses, administrative divisions, and contact groups.",
   "stream_id": "stream_schema_contacts_v1",
   "icon": "📇",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_people_and_family_v1",
+    "stream_schema_athletics_v1",
+    "stream_schema_telecom_v1"
+  ],
   "nodes": [
     {
       "id": "node_postal_address",

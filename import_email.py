@@ -7,18 +7,16 @@ validates against the database schema, and imports into the SQLite graph databas
 """
 
 import argparse
-from datetime import datetime, timezone
-import email
-from email import policy
-from email.parser import BytesParser
-import glob
 import hashlib
 import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Set, Tuple
 import unicodedata
+from datetime import datetime, timezone
+from email import policy
+from email.parser import BytesParser
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from graph_engine import GraphEngine
 
@@ -51,9 +49,9 @@ def slugify(text: str) -> str:
     """Creates a clean ASCII snake_case identifier from arbitrary unicode strings."""
     if not text:
         return "unnamed"
-    norm = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode('ascii')
-    clean = re.sub(r'[^\w\s-]', '', norm).strip().lower()
-    slug = re.sub(r'[-\s]+', '_', clean)
+    norm = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    clean = re.sub(r"[^\w\s-]", "", norm).strip().lower()
+    slug = re.sub(r"[-\s]+", "_", clean)
     return slug or "unnamed"
 
 
@@ -61,7 +59,7 @@ def normalize_thread_subject(subject: str) -> str:
     """Strips reply and forward prefixes to cluster messages into threads."""
     s = subject.strip()
     while True:
-        cleaned = re.sub(r'^(re|fwd|fw|res|enc):\s*', '', s, flags=re.IGNORECASE)
+        cleaned = re.sub(r"^(re|fwd|fw|res|enc):\s*", "", s, flags=re.IGNORECASE)
         if cleaned == s:
             break
         s = cleaned
@@ -120,12 +118,14 @@ def parse_email_file(file_path: str, mailbox_name: str = "INBOX") -> Optional[Di
             for a in hdr.addresses:
                 addr = str(a.addr_spec or "").lower().strip()
                 if addr and "@" in addr:
-                    res.append({
-                        "address": addr,
-                        "display_name": str(a.display_name or "").strip(),
-                        "username": str(a.username or addr.split("@")[0]).strip(),
-                        "domain": str(a.domain or addr.split("@")[1]).lower().strip()
-                    })
+                    res.append(
+                        {
+                            "address": addr,
+                            "display_name": str(a.display_name or "").strip(),
+                            "username": str(a.username or addr.split("@")[0]).strip(),
+                            "domain": str(a.domain or addr.split("@")[1]).lower().strip(),
+                        }
+                    )
         return res
 
     senders = extract_addrs("from")
@@ -136,12 +136,12 @@ def parse_email_file(file_path: str, mailbox_name: str = "INBOX") -> Optional[Di
     # Body text preview (first 400 characters)
     body_text = ""
     try:
-        body_part = msg.get_body(preferencelist=('plain', 'html'))
+        body_part = msg.get_body(preferencelist=("plain", "html"))
         if body_part:
             content = body_part.get_content()
             if isinstance(content, str):
                 # Clean whitespace
-                clean_body = re.sub(r'\s+', ' ', content).strip()
+                clean_body = re.sub(r"\s+", " ", content).strip()
                 body_text = clean_body[:400]
     except Exception:
         body_text = ""
@@ -160,7 +160,7 @@ def parse_email_file(file_path: str, mailbox_name: str = "INBOX") -> Optional[Di
         "senders": senders,
         "to_recipients": to_recipients,
         "cc_recipients": cc_recipients,
-        "bcc_recipients": bcc_recipients
+        "bcc_recipients": bcc_recipients,
     }
 
 
@@ -221,12 +221,7 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
             seen_edges.add(key)
             edge_props = props.copy() if props else {}
             edge_props["stream_id"] = STREAM_ID
-            edges.append({
-                "source_id": src,
-                "target_id": tgt,
-                "relation": rel,
-                "properties": edge_props
-            })
+            edges.append({"source_id": src, "target_id": tgt, "relation": rel, "properties": edge_props})
 
     def process_address(addr_info: Dict[str, str]) -> str:
         addr = addr_info["address"].lower().strip()
@@ -235,28 +230,25 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
         username = addr_info.get("username") or addr.split("@")[0]
         domain = addr_info.get("domain") or addr.split("@")[1]
 
-        add_node({
-            "id": aid,
-            "type": "EmailAddress",
-            "name": addr,
-            "properties": {
-                "address": addr,
-                "local_part": username,
-                "display_name": dname
+        add_node(
+            {
+                "id": aid,
+                "type": "EmailAddress",
+                "name": addr,
+                "properties": {"address": addr, "local_part": username, "display_name": dname},
             }
-        })
+        )
 
         # Domain Name
         dom_id = f"domain_{slugify(domain)}"
-        add_node({
-            "id": dom_id,
-            "type": "DomainName",
-            "name": domain,
-            "properties": {
+        add_node(
+            {
+                "id": dom_id,
+                "type": "DomainName",
                 "name": domain,
-                "is_subdomain": domain.count(".") > 1
+                "properties": {"name": domain, "is_subdomain": domain.count(".") > 1},
             }
-        })
+        )
         add_edge(aid, dom_id, "part_of")
 
         # Check Person match
@@ -273,16 +265,14 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
             parts = dname.split(None, 1)
             first = parts[0] if parts else dname
             last = parts[1] if len(parts) > 1 else ""
-            add_node({
-                "id": person_id,
-                "type": "Person",
-                "name": dname,
-                "properties": {
+            add_node(
+                {
+                    "id": person_id,
+                    "type": "Person",
                     "name": dname,
-                    "first_name": first,
-                    "last_name": last
+                    "properties": {"name": dname, "first_name": first, "last_name": last},
                 }
-            })
+            )
             add_edge(person_id, aid, "reachable_by")
 
         return aid
@@ -297,41 +287,37 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
         # Mailbox
         mbox_name = msg["mailbox"]
         mbox_id = f"mailbox_{slugify(mbox_name)}"
-        add_node({
-            "id": mbox_id,
-            "type": "Mailbox",
-            "name": mbox_name,
-            "properties": {"name": mbox_name}
-        })
+        add_node({"id": mbox_id, "type": "Mailbox", "name": mbox_name, "properties": {"name": mbox_name}})
 
         # Thread
         thr_subject = msg["thread_subject"]
         thr_id = f"thread_{slugify(thr_subject)[:28]}_{hashlib.sha256(thr_subject.encode('utf-8')).hexdigest()[:8]}"
-        add_node({
-            "id": thr_id,
-            "type": "EmailThread",
-            "name": thr_subject,
-            "properties": {
-                "subject": thr_subject,
-                "last_activity": msg["sent_at"]
+        add_node(
+            {
+                "id": thr_id,
+                "type": "EmailThread",
+                "name": thr_subject,
+                "properties": {"subject": thr_subject, "last_activity": msg["sent_at"]},
             }
-        })
+        )
 
         # EmailMessage node
-        add_node({
-            "id": node_id,
-            "type": "EmailMessage",
-            "name": msg["subject"],
-            "properties": {
-                "subject": msg["subject"],
-                "sent_at": msg["sent_at"],
-                "message_id": m_id,
-                "in_reply_to": msg.get("in_reply_to"),
-                "is_read": msg["is_read"],
-                "is_starred": msg["is_starred"],
-                "body_text": msg.get("body_text", "")
+        add_node(
+            {
+                "id": node_id,
+                "type": "EmailMessage",
+                "name": msg["subject"],
+                "properties": {
+                    "subject": msg["subject"],
+                    "sent_at": msg["sent_at"],
+                    "message_id": m_id,
+                    "in_reply_to": msg.get("in_reply_to"),
+                    "is_read": msg["is_read"],
+                    "is_starred": msg["is_starred"],
+                    "body_text": msg.get("body_text", ""),
+                },
             }
-        })
+        )
 
         add_edge(node_id, mbox_id, "in_mailbox")
         add_edge(node_id, thr_id, "part_of")
@@ -366,8 +352,9 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
         "name": "Personal & Professional Emails",
         "description": f"Imported email messages ({len(messages)} items) with sender/recipient connections, mailboxes, threads, and domains.",
         "stream_id": STREAM_ID,
+        "dependencies": ["stream_schema_email_v1"],
         "nodes": nodes,
-        "edges": edges
+        "edges": edges,
     }
     return dataset
 
@@ -378,7 +365,9 @@ def main():
     parser.add_argument("--file", "-f", help="Path to a single .eml file")
     parser.add_argument("--output", "-o", default=DEFAULT_OUTPUT, help="Output JSON dataset filepath")
     parser.add_argument("--db", default=DEFAULT_DB, help="Path to SQLite Property Graph database")
-    parser.add_argument("--import-db", action="store_true", help="Directly import into SQLite database after validation")
+    parser.add_argument(
+        "--import-db", action="store_true", help="Directly import into SQLite database after validation"
+    )
     parser.add_argument("--check-only", action="store_true", help="Only validate against schema without writing files")
     parser.add_argument("--limit", "-l", type=int, default=50, help="Maximum number of emails to parse")
 
