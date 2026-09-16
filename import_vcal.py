@@ -243,42 +243,34 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
         event_id = f"cal_event_{uid_hash}"
         title = ev["summary"] or "Event"
 
+        event_props = {
+            "title": title,
+            "description": ev["description"],
+            "status": ev["status"],
+            "is_all_day": ev["is_all_day"],
+        }
+        if ev.get("start_time"):
+            event_props["time_range"] = {
+                "start": ev["start_time"],
+                "end": ev.get("end_dt") or ev["start_time"],
+            }
+            event_props["start_time"] = ev["start_time"]
+            if ev.get("end_dt"):
+                event_props["end_time"] = ev.get("end_dt")
+            if ev.get("duration_seconds"):
+                event_props["duration_seconds"] = ev.get("duration_seconds")
+
         add_node(
             {
                 "id": event_id,
                 "type": "CalendarEvent",
                 "name": title,
-                "properties": {
-                    "title": title,
-                    "description": ev["description"],
-                    "status": ev["status"],
-                    "is_all_day": ev["is_all_day"],
-                },
+                "properties": event_props,
             }
         )
         add_edge(event_id, calendar_id, "part_of")
 
-        # 1. Temporal TimeRange
-        if ev["start_time"]:
-            tr_key = f"{ev['start_time']}_{ev.get('end_dt', '')}"
-            tr_hash = hashlib.sha256(tr_key.encode("utf-8")).hexdigest()[:10]
-            timerange_id = f"timerange_{tr_hash}"
-            tr_name = f"{ev['start_time']} - {ev.get('end_dt') or ''}".strip(" -")
-            add_node(
-                {
-                    "id": timerange_id,
-                    "type": "TimeRange",
-                    "name": tr_name,
-                    "properties": {
-                        "start_time": ev["start_time"],
-                        "end_time": ev.get("end_dt"),
-                        "duration_seconds": ev.get("duration_seconds"),
-                    },
-                }
-            )
-            add_edge(event_id, timerange_id, "occurs_during")
-
-        # 2. Recurrence Rule
+        # 1. Recurrence Rule
         if ev.get("rrule"):
             rr = ev["rrule"]
             rrule_id = f"rrule_{uid_hash}"
@@ -299,7 +291,7 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
             )
             add_edge(event_id, rrule_id, "repeats_with")
 
-        # 3. Reminders / Alarms
+        # 2. Reminders / Alarms
         for r_idx, rem in enumerate(ev.get("reminders", []), start=1):
             rem_id = f"rem_{uid_hash}_{r_idx}"
             add_node(
@@ -312,7 +304,7 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
             )
             add_edge(event_id, rem_id, "has_reminder")
 
-        # 4. Location / Place
+        # 3. Location / Place
         if ev.get("location"):
             loc_str = ev["location"]
             if not loc_str.startswith("http"):

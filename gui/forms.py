@@ -85,6 +85,10 @@ class SchemaPropertyForm(QWidget):
                 val = properties.get("birthday")
             elif val is None and fname == "birthday" and "birth_date" in properties:
                 val = properties.get("birth_date")
+            elif val is None and fname == "time_range" and ("start_time" in properties or "start" in properties):
+                s = properties.get("start_time") or properties.get("start")
+                e = properties.get("end_time") or properties.get("end") or s
+                val = {"start": s, "end": e}
             if fname == "name" and (val is None or str(val).strip() == "") and node_name:
                 val = node_name
                 properties["name"] = val
@@ -239,8 +243,22 @@ class SchemaPropertyForm(QWidget):
                             if wtype == "GeoPoint" and isinstance(parsed_val, dict):
                                 if "lon" in parsed_val and "lng" not in parsed_val:
                                     parsed_val["lng"] = parsed_val.pop("lon")
+                            elif wtype == "TimeRange" and isinstance(parsed_val, dict):
+                                if "start_time" in parsed_val and "start" not in parsed_val:
+                                    parsed_val["start"] = parsed_val.pop("start_time")
+                                if "end_time" in parsed_val and "end" not in parsed_val:
+                                    parsed_val["end"] = parsed_val.pop("end_time")
                             props[fname] = parsed_val
                             continue
+                        except Exception:
+                            pass
+                    elif wtype == "TimeRange" and ("→" in text or "->" in text or " to " in text):
+                        try:
+                            sep = "→" if "→" in text else ("->" if "->" in text else " to ")
+                            parts = [p.strip() for p in text.split(sep, 1)]
+                            if len(parts) == 2 and parts[0] and parts[1]:
+                                props[fname] = {"start": parts[0], "end": parts[1]}
+                                continue
                         except Exception:
                             pass
                     elif wtype == "GeoPoint" and "," in text:

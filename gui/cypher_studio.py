@@ -107,7 +107,7 @@ class CypherStudioMixin:
         )
         self.combo_cypher_templates.addItem(
             "18. Calendar: Recurring Events & Scheduling Time",
-            "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule), (ev)-[:occurs_during]->(t:TimeRange)\nRETURN ev.title AS event, r.frequency AS frequency, t.start_time AS start_time",
+            "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)\nRETURN ev.title AS event, r.frequency AS frequency, ev.start_time AS start_time",
         )
         self.combo_cypher_templates.addItem(
             "19. Professional Network: Employers & Work Emails",

@@ -1422,15 +1422,20 @@ END:VCALENDAR"""
             node_types = {n["type"] for n in dataset["nodes"]}
             self.assertIn("Calendar", node_types)
             self.assertIn("CalendarEvent", node_types)
-            self.assertIn("TimeRange", node_types)
+            self.assertNotIn("TimeRange", node_types)
             self.assertIn("RecurrenceRule", node_types)
             self.assertIn("EventReminder", node_types)
             self.assertIn("Person", node_types)
             self.assertIn("EmailAddress", node_types)
 
+            cal_event = [n for n in dataset["nodes"] if n["type"] == "CalendarEvent"][0]
+            self.assertIn("time_range", cal_event["properties"])
+            self.assertIn("start", cal_event["properties"]["time_range"])
+            self.assertIn("start_time", cal_event["properties"])
+
             edge_rels = {e["relation"] for e in dataset["edges"]}
             self.assertIn("part_of", edge_rels)
-            self.assertIn("occurs_during", edge_rels)
+            self.assertNotIn("occurs_during", edge_rels)
             self.assertIn("repeats_with", edge_rels)
             self.assertIn("has_reminder", edge_rels)
             self.assertIn("has_attendee", edge_rels)
@@ -1520,8 +1525,8 @@ Here are the revised hitchhiker guide sections.
         self.assertGreater(len(res17.rows), 0, "Query 17 should return decomposed city addresses")
 
         # 5. Recurring Events & Scheduling Time
-        q18 = """MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule), (ev)-[:occurs_during]->(t:TimeRange)
-                 RETURN ev.title AS event, r.frequency AS frequency, t.start_time AS start_time"""
+        q18 = """MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)
+                 RETURN ev.title AS event, r.frequency AS frequency, ev.start_time AS start_time"""
         res18 = self.engine.execute_cypher(q18)
         self.assertGreater(len(res18.rows), 0, "Query 18 should return recurring calendar events")
 
@@ -1553,7 +1558,7 @@ Here are the revised hitchhiker guide sections.
         win.view.physics_timer.stop()
         cal_types = {item.node_type for item in win.node_items_map.values()}
         self.assertIn("CalendarEvent", cal_types)
-        self.assertIn("TimeRange", cal_types)
+        self.assertNotIn("TimeRange", cal_types)
         self.assertNotIn("EmailMessage", cal_types, "Calendar stream should not show EmailMessage")
 
         # 4. Email Stream filtering
@@ -1566,7 +1571,7 @@ Here are the revised hitchhiker guide sections.
         self.assertNotIn("CalendarEvent", email_types, "Email domain should not show CalendarEvent")
 
         # 5. Search cross-domain jump
-        win.search_input.setText("swim")
+        win.search_input.setText("Dentistry")
         win._on_search()
         win.view.physics_timer.stop()
         self.assertEqual(
@@ -1575,7 +1580,7 @@ Here are the revised hitchhiker guide sections.
             "Searching a calendar event from email domain should jump to All Domains",
         )
         self.assertIsNotNone(win.selected_node_item)
-        self.assertIn("swim", win.selected_node_item.name.lower())
+        self.assertIn("dentistry", win.selected_node_item.name.lower())
 
     def test_37_schema_stream_nodes_in_graph(self):
         """Verify SchemaStream first-class nodes, defines_type, and defines_relation edges."""
@@ -1655,7 +1660,7 @@ Here are the revised hitchhiker guide sections.
         win.view.physics_timer.stop()
         cal_canvas_types = {item.node_type for item in win.node_items_map.values()}
         self.assertIn("CalendarEvent", cal_canvas_types)
-        self.assertIn("TimeRange", cal_canvas_types)
+        self.assertNotIn("TimeRange", cal_canvas_types)
         self.assertNotIn("EmailMessage", cal_canvas_types)
 
         # Test interactive default_stream initialization

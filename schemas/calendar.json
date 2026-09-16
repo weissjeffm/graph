@@ -46,6 +46,9 @@
         "format_string": "$title",
         "fields": {
           "title": "string (required)",
+          "time_range": "TimeRange (optional)",
+          "start_time": "datetime (optional)",
+          "end_time": "datetime (optional)",
           "description": "string (optional)",
           "status": "string (optional)",
           "is_all_day": "boolean (optional)",
@@ -188,15 +191,6 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: CalendarEvent is part_of Calendar",
-        "stream_id": "stream_schema_calendar_v1"
-      }
-    },
-    {
-      "source_id": "node_calendar_event",
-      "target_id": "val_time_range",
-      "relation": "occurs_during",
-      "properties": {
-        "description": "Schema template: CalendarEvent occurs_during TimeRange",
         "stream_id": "stream_schema_calendar_v1"
       }
     },
@@ -351,6 +345,39 @@
       "properties": {
         "name": "url",
         "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_time_range",
+      "relation": "has_field",
+      "properties": {
+        "name": "time_range",
+        "required": false,
+        "description": "Temporal interval / time range during which the event occurs",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "start_time",
+        "required": false,
+        "description": "Event start timestamp",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "end_time",
+        "required": false,
+        "description": "Event end timestamp",
         "stream_id": "stream_schema_calendar_v1"
       }
     },
