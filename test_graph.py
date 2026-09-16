@@ -982,9 +982,686 @@ class TestGraphEngine(unittest.TestCase):
         self.engine.delete_node("person_nyc_contact")
         self.engine.delete_node("person_ist_contact")
 
+    def test_27_node_type_schema_and_form_filling(self):
+        """Verifies NodeType fields declaration, canonical ID generation, automatic has_field sync, and UI form-filling."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import SchemaPropertyForm, GraphExplorerApp
+
+        # 1. Verify NodeType schema fields declaration
+        fields = self.engine.get_type_fields("NodeType")
+        field_names = [f["name"] for f in fields]
+        self.assertIn("name", field_names)
+        self.assertIn("description", field_names)
+        self.assertIn("format_string", field_names)
+        self.assertIn("aliases", field_names)
+        self.assertIn("fields", field_names)
+
+        # 2. Verify template properties
+        template = self.engine.get_type_template_properties("NodeType")
+        self.assertEqual(template["format_string"], "$make $model ($year)")
+        self.assertIn("make", template["fields"])
+
+        # 3. Create a new NodeType via upsert_node with declared fields
+        node_id = self.engine.upsert_node(
+            node_id=None,
+            node_type="NodeType",
+            name="Vehicle",
+            properties={
+                "description": "A motorized passenger vehicle",
+                "format_string": "$make $model ($year)",
+                "aliases": ["Car", "Automobile"],
+                "fields": {
+                    "make": "string (required)",
+                    "model": "string (required)",
+                    "year": "integer (optional)"
+                }
+            }
+        )
+        self.engine.conn.commit()
+        self.assertEqual(node_id, "node_vehicle")
+
+        # 4. Verify auto-generated :has_field edges for the new NodeType
+        veh_fields = self.engine.get_type_fields("Vehicle")
+        veh_names = {f["name"]: f for f in veh_fields}
+        self.assertIn("make", veh_names)
+        self.assertEqual(veh_names["make"]["type"], "String")
+        self.assertTrue(veh_names["make"]["required"])
+        self.assertIn("model", veh_names)
+        self.assertIn("year", veh_names)
+        self.assertEqual(veh_names["year"]["type"], "Integer")
+        self.assertFalse(veh_names["year"]["required"])
+
+        # 5. Verify vocabulary and instantiating an entity of the new NodeType
+        vocab = self.engine.get_schema_vocabulary()["node_types"]
+        self.assertIn("Vehicle", vocab)
+
+        car_id = self.engine.upsert_node(
+            node_id=None,
+            node_type="Vehicle",
+            name=None,
+            properties={"make": "Toyota", "model": "Prius", "year": 2022}
+        )
+        self.engine.conn.commit()
+        car_row = self.engine.conn.execute("SELECT name FROM nodes WHERE id = ?;", (car_id,)).fetchone()
+        self.assertEqual(car_row["name"], "Toyota Prius (2022)")
+
+        # 6. Verify UI SchemaPropertyForm behavior for NodeType
+        qapp = QApplication.instance() or QApplication([])
+        form = SchemaPropertyForm(self.engine, show_extra_json=True)
+        form.set_type_and_values("NodeType", use_defaults=True)
+        self.assertIn("name", form._widgets)
+        self.assertIn("description", form._widgets)
+        self.assertIn("format_string", form._widgets)
+        self.assertIn("aliases", form._widgets)
+        self.assertIn("fields", form._widgets)
+
+        # 7. Verify UI SchemaPropertyForm behavior for the newly created Vehicle type
+        veh_form = SchemaPropertyForm(self.engine, show_extra_json=True)
+        veh_form.set_type_and_values("Vehicle", use_defaults=False)
+        self.assertIn("make", veh_form._widgets)
+        self.assertIn("model", veh_form._widgets)
+        self.assertIn("year", veh_form._widgets)
+
+        # 8. Verify Schema Explorer view mode includes NodeType, RelationType, and Type
+        app = GraphExplorerApp(TEST_DB)
+        app.load_graph_data(mode="schema")
+        self.assertIn("type_node_type", app.node_items_map)
+        self.assertIn("type_relation_type", app.node_items_map)
+        self.assertIn("rel_child_of", app.node_items_map)
+        self.assertIn("node_vehicle", app.node_items_map)
+
+        # Clean up test nodes & edges
+        self.engine.delete_node(car_id)
+        self.engine.delete_node("node_vehicle")
+        self.engine.conn.commit()
+
+    def test_28_value_type_fields_defaults_and_vocabulary_filtering(self):
+        # 1. GeoPoint declares inner fields (lat, lng)
+        geo_fields = self.engine.get_type_fields("GeoPoint")
+        geo_field_names = [f["name"] for f in geo_fields]
+        self.assertIn("lat", geo_field_names)
+        self.assertIn("lng", geo_field_names)
+
+        # 2. Vocabulary filtering excludes ValueTypes from node_types
+        vocab = self.engine.get_schema_vocabulary()
+        self.assertIn("GeoPoint", vocab["value_types"])
+        self.assertIn("Money", vocab["value_types"])
+        self.assertIn("String", vocab["value_types"])
+        self.assertNotIn("GeoPoint", vocab["node_types"])
+        self.assertNotIn("Money", vocab["node_types"])
+        self.assertNotIn("String", vocab["node_types"])
+        self.assertIn("Person", vocab["node_types"])
+        self.assertIn("NodeType", vocab["node_types"])
+
+        # 3. Default dummy value for GeoPoint is (0.0, 0.0)
+        school_id = self.engine.upsert_node(
+            node_id="nodetype_school_test",
+            node_type="NodeType",
+            name="SchoolTest",
+            properties={
+                "fields": {
+                    "name": "string (required)",
+                    "location": "GeoPoint (optional)"
+                },
+                "format_string": "$name"
+            }
+        )
+        self.engine.conn.commit()
+        try:
+            tmpl = self.engine.get_type_template_properties("SchoolTest")
+            self.assertEqual(tmpl["location"], {"lat": 0.0, "lng": 0.0})
+
+            # 4. SchemaPropertyForm with GeoPoint
+            from PySide6.QtWidgets import QApplication
+            from explorer_gui import SchemaPropertyForm
+            qapp = QApplication.instance() or QApplication([])
+            form = SchemaPropertyForm(self.engine, show_extra_json=True)
+            form.set_type_and_values("SchoolTest", use_defaults=True)
+            self.assertIn("location", form._widgets)
+            # Default value loaded in text box
+            self.assertEqual(form.get_properties()["location"], {"lat": 0.0, "lng": 0.0})
+
+            # Test lon alias parsing
+            form._widgets["location"][1].setText('{"lat": -25.369, "lon": -49.329}')
+            props = form.get_properties()
+            self.assertEqual(props["location"], {"lat": -25.369, "lng": -49.329})
+
+            # Test comma shorthand parsing
+            form._widgets["location"][1].setText("-25.369, -49.329")
+            props2 = form.get_properties()
+            self.assertEqual(props2["location"], {"lat": -25.369, "lng": -49.329})
+        finally:
+            self.engine.delete_node(school_id)
+            self.engine.conn.commit()
+
+    def test_29_live_relation_registration_and_physics_duration(self):
+        # 1. Verify live registration of RelationType without engine restart
+        self.assertFalse(self.engine.is_registered_relation("composed_of_test_rel"))
+        
+        # Insert a RelationType via upsert_node (just like creating it in the UI)
+        rel_node_id = self.engine.upsert_node(
+            node_id="rel_composed_of_test",
+            node_type="RelationType",
+            name="composed_of_test_rel",
+            properties={"description": "Test composed_of relation"}
+        )
+        self.engine.conn.commit()
+        try:
+            # is_registered_relation must return True immediately!
+            self.assertTrue(self.engine.is_registered_relation("composed_of_test_rel"))
+            self.assertIn("composed_of_test_rel", self.engine.get_registered_relations())
+
+            # 2. Verify physics steps duration is boosted ~3x
+            from explorer_gui import GraphExplorerApp
+            app = GraphExplorerApp(TEST_DB)
+            app.view.start_physics(420)
+            self.assertEqual(app.view.physics_steps, 420)
+
+            # Test relayout trigger
+            app._on_relayout_clicked()
+            self.assertEqual(app.view.physics_steps, 420)
+        finally:
+            self.engine.delete_node(rel_node_id)
+            self.engine.conn.commit()
+            self.assertFalse(self.engine.is_registered_relation("composed_of_test_rel"))
+
+    def test_30_self_loop_gestures_and_neighbors_tab_actions(self):
+        """Tests that self-loops can be created via Shift-click, loop-drag, and managed via Neighbors tab."""
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtWidgets import QApplication, QMessageBox
+        from PySide6.QtCore import Qt, QPointF
+        from PySide6.QtGui import QMouseEvent
+        from explorer_gui import GraphExplorerApp, EdgeItem
+
+        qapp = QApplication.instance() or QApplication([])
+        app = GraphExplorerApp(TEST_DB)
+        app.view.physics_timer.stop()
+        app.load_graph_data(mode="schema")
+        app.view.physics_timer.stop()
+
+        org_item = app.node_items_map.get("node_organization")
+        self.assertIsNotNone(org_item)
+
+        # 1. Test Shift-click on already selected node emits self-loop signal
+        app.scene.clearSelection()
+        org_item.setSelected(True)
+        app._on_node_selected(org_item)
+
+        app.view.create_edge_requested.disconnect()
+        signals = []
+        app.view.create_edge_requested.connect(lambda s, t: signals.append((s, t)))
+
+        view_pos = app.view.mapFromScene(org_item.pos())
+        press_ev = QMouseEvent(QMouseEvent.MouseButtonPress, QPointF(view_pos), Qt.LeftButton, Qt.LeftButton, Qt.ShiftModifier)
+        app.view.mousePressEvent(press_ev)
+        release_ev = QMouseEvent(QMouseEvent.MouseButtonRelease, QPointF(view_pos), Qt.LeftButton, Qt.NoButton, Qt.ShiftModifier)
+        app.view.mouseReleaseEvent(release_ev)
+
+        self.assertIn(("node_organization", "node_organization"), signals)
+
+        # 2. Test loop-back Shift-drag emits self-loop signal
+        signals.clear()
+        app.scene.clearSelection()
+        app._on_node_selected(None)
+
+        app.view.mousePressEvent(press_ev)
+        move_ev = QMouseEvent(QMouseEvent.MouseMove, QPointF(view_pos.x() + 35, view_pos.y() + 35), Qt.NoButton, Qt.LeftButton, Qt.ShiftModifier)
+        app.view.mouseMoveEvent(move_ev)
+        app.view.mouseReleaseEvent(release_ev)
+
+        self.assertIn(("node_organization", "node_organization"), signals)
+
+        # 3. Test Neighbors tab buttons & self-loop display
+        self.assertTrue(hasattr(app, "btn_add_neighbor"))
+        self.assertTrue(hasattr(app, "btn_del_neighbor"))
+        self.assertFalse(app.btn_del_neighbor.isEnabled())
+
+        # Upsert self-loop edge
+        self.engine.upsert_edge("node_organization", "node_organization", "composed_of")
+        self.engine.conn.commit()
+
+        try:
+            app._on_node_selected(org_item)
+            # Verify self loop text
+            found = False
+            target_list_item = None
+            for i in range(app.list_neighbors.count()):
+                it = app.list_neighbors.item(i)
+                if "(Self Loop)" in it.text() and ":composed_of" in it.text():
+                    found = True
+                    target_list_item = it
+                    break
+            self.assertTrue(found, "Self loop must appear in Neighbors list")
+
+            # Select neighbor item -> enables delete button
+            target_list_item.setSelected(True)
+            app._on_neighbor_selection_changed()
+            self.assertTrue(app.btn_del_neighbor.isEnabled())
+
+            # Delete from Neighbors tab with mocked confirmation
+            orig_q = QMessageBox.question
+            QMessageBox.question = lambda *args, **kwargs: QMessageBox.Yes
+            try:
+                app._on_delete_neighbor_clicked()
+            finally:
+                QMessageBox.question = orig_q
+
+            # Verify edge deleted from DB and refreshed from list
+            row = self.engine.conn.execute(
+                "SELECT count(*) as c FROM edges WHERE source_id='node_organization' AND target_id='node_organization' AND relation='composed_of'"
+            ).fetchone()
+            self.assertEqual(row["c"], 0)
+
+            remaining_texts = [app.list_neighbors.item(i).text() for i in range(app.list_neighbors.count())]
+            self.assertFalse(any("(Self Loop)" in t for t in remaining_texts))
+        finally:
+            self.engine.delete_edge("node_organization", "node_organization", "composed_of")
+            self.engine.conn.commit()
+
+    def test_31_extended_domain_schemas(self):
+        """Tests that Contacts, Calendar, Internet/Web, and Email schemas are loaded with stream IDs."""
+        vocab = self.engine.get_schema_vocabulary()
+        node_types = set(vocab["node_types"])
+        registered_rels = set(self.engine.get_registered_relations())
+
+        # 1. Contacts & Postal Address schema
+        self.assertIn("PostalAddress", node_types)
+        self.assertIn("Street", node_types)
+        self.assertIn("Neighborhood", node_types)
+        self.assertIn("PostalCode", node_types)
+        self.assertIn("City", node_types)
+        self.assertIn("StateOrProvince", node_types)
+        self.assertIn("Country", node_types)
+        self.assertIn("ContactGroup", node_types)
+        self.assertIn("has_address", registered_rels)
+        self.assertIn("employed_by", registered_rels)
+
+        # 2. Calendar schema
+        self.assertIn("Calendar", node_types)
+        self.assertIn("CalendarEvent", node_types)
+        self.assertIn("RecurrenceRule", node_types)
+        self.assertIn("EventReminder", node_types)
+        self.assertIn("occurs_during", registered_rels)
+        self.assertIn("has_attendee", registered_rels)
+        self.assertIn("organized_by", registered_rels)
+        self.assertIn("repeats_with", registered_rels)
+        self.assertIn("has_reminder", registered_rels)
+
+        # 3. Internet & Web schema
+        self.assertIn("TopLevelDomain", node_types)
+        self.assertIn("DomainName", node_types)
+        self.assertIn("Website", node_types)
+        self.assertIn("WebPage", node_types)
+        self.assertIn("subdomain_of", registered_rels)
+        self.assertIn("hosted_on", registered_rels)
+        self.assertIn("operates", registered_rels)
+        self.assertIn("links_to", registered_rels)
+        self.assertIn("owns_domain", registered_rels)
+
+        # 4. Email schema
+        self.assertIn("EmailAddress", node_types)
+        self.assertIn("EmailMessage", node_types)
+        self.assertIn("EmailThread", node_types)
+        self.assertIn("Mailbox", node_types)
+        self.assertIn("from_sender", registered_rels)
+        self.assertIn("to_recipient", registered_rels)
+        self.assertIn("cc_recipient", registered_rels)
+        self.assertIn("bcc_recipient", registered_rels)
+        self.assertIn("in_mailbox", registered_rels)
+
+        # 5. Verify Stream IDs can be queried from SQLite
+        streams = [
+            ("stream_schema_contacts_v1", 10, 28),
+            ("stream_schema_calendar_v1", 9, 26),
+            ("stream_schema_internet_and_web_v1", 9, 23),
+            ("stream_schema_email_v1", 9, 28),
+        ]
+        cursor = self.engine.conn.cursor()
+        for sid, min_nodes, min_edges in streams:
+            n_count = cursor.execute("SELECT count(*) FROM nodes WHERE json_extract(properties, '$.stream_id') = ?", (sid,)).fetchone()[0]
+            e_count = cursor.execute("SELECT count(*) FROM edges WHERE json_extract(properties, '$.stream_id') = ?", (sid,)).fetchone()[0]
+            self.assertGreaterEqual(n_count, min_nodes, f"Stream {sid} should have at least {min_nodes} nodes")
+            self.assertGreaterEqual(e_count, min_edges, f"Stream {sid} should have at least {min_edges} edges")
+
+    def test_32_vcard_importer(self):
+        """Validates vCard parsing, address decomposition, and schema compliance."""
+        from import_vcard import parse_vcard_content, build_contacts_graph
+
+        sample_vcard = """BEGIN:VCARD
+VERSION:3.0
+FN:Arthur Dent
+N:Dent;Arthur;;;
+ORG:Megadodo Publications
+TITLE:Sandwich Maker
+EMAIL;TYPE=WORK:arthur@megadodo.com
+TEL;TYPE=CELL:+1-415-555-0199
+ADR;TYPE=HOME:;;15 Country Lane;Cottington;Wessex;12345;United Kingdom
+CATEGORIES:Friends,Travelers
+END:VCARD"""
+
+        cards = parse_vcard_content(sample_vcard)
+        self.assertEqual(len(cards), 1)
+        dataset = build_contacts_graph(cards)
+
+        is_valid, errors, warnings = self.engine.validate_dataset(dataset)
+        self.assertTrue(is_valid, f"vCard schema validation failed: {errors}")
+
+        node_types = {n["type"] for n in dataset["nodes"]}
+        self.assertIn("Person", node_types)
+        self.assertIn("PhoneNumber", node_types)
+        self.assertIn("EmailAddress", node_types)
+        self.assertIn("DomainName", node_types)
+        self.assertIn("PostalAddress", node_types)
+        self.assertIn("Street", node_types)
+        self.assertIn("City", node_types)
+        self.assertIn("StateOrProvince", node_types)
+        self.assertIn("Organization", node_types)
+        self.assertIn("ContactGroup", node_types)
+
+        edge_rels = {e["relation"] for e in dataset["edges"]}
+        self.assertIn("reachable_by", edge_rels)
+        self.assertIn("part_of", edge_rels)
+        self.assertIn("has_address", edge_rels)
+        self.assertIn("composed_of", edge_rels)
+        self.assertIn("employed_by", edge_rels)
+        self.assertIn("member_of", edge_rels)
+
+    def test_33_vcal_importer(self):
+        """Validates iCalendar event parsing, recurrence, time ranges, and attendees."""
+        import tempfile
+        from import_vcal import parse_calendar_file, build_calendar_graph
+
+        sample_ics = b"""BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Test//Calendar//EN
+BEGIN:VEVENT
+UID:test-event-001@example.com
+DTSTART:20260601T140000Z
+DTEND:20260601T150000Z
+SUMMARY:Project Strategy Sync
+DESCRIPTION:Quarterly architecture alignment meeting
+LOCATION:Room 404
+RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO
+ATTENDEE;CN=Arthur Dent:mailto:arthur@megadodo.com
+ORGANIZER;CN=Ford Prefect:mailto:ford@megadodo.com
+BEGIN:VALARM
+TRIGGER:-PT15M
+ACTION:DISPLAY
+END:VALARM
+END:VEVENT
+END:VCALENDAR"""
+
+        with tempfile.NamedTemporaryFile(suffix=".ics", delete=False) as f:
+            f.write(sample_ics)
+            tmp_path = f.name
+
+        try:
+            cal_name, events = parse_calendar_file(tmp_path)
+            self.assertEqual(len(events), 1)
+            dataset = build_calendar_graph(cal_name, events)
+
+            is_valid, errors, warnings = self.engine.validate_dataset(dataset)
+            self.assertTrue(is_valid, f"iCal schema validation failed: {errors}")
+
+            node_types = {n["type"] for n in dataset["nodes"]}
+            self.assertIn("Calendar", node_types)
+            self.assertIn("CalendarEvent", node_types)
+            self.assertIn("TimeRange", node_types)
+            self.assertIn("RecurrenceRule", node_types)
+            self.assertIn("EventReminder", node_types)
+            self.assertIn("Person", node_types)
+            self.assertIn("EmailAddress", node_types)
+
+            edge_rels = {e["relation"] for e in dataset["edges"]}
+            self.assertIn("part_of", edge_rels)
+            self.assertIn("occurs_during", edge_rels)
+            self.assertIn("repeats_with", edge_rels)
+            self.assertIn("has_reminder", edge_rels)
+            self.assertIn("has_attendee", edge_rels)
+            self.assertIn("organized_by", edge_rels)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
+    def test_34_email_importer(self):
+        """Validates RFC 822 email parsing, senders, recipients, threads, and domains."""
+        import tempfile
+        from import_email import parse_email_file, build_email_graph
+
+        sample_email = b"""From: Arthur Dent <arthur@megadodo.com>
+To: Ford Prefect <ford@megadodo.com>
+Cc: Trillian Astra <trillian@magrathea.org>
+Subject: Re: Don't Panic Guide Updates
+Date: Mon, 1 Jun 2026 10:00:00 +0000
+Message-ID: <msg-002@megadodo.com>
+In-Reply-To: <msg-001@megadodo.com>
+
+Here are the revised hitchhiker guide sections.
+"""
+
+        with tempfile.NamedTemporaryFile(suffix=".eml", delete=False) as f:
+            f.write(sample_email)
+            tmp_path = f.name
+
+        try:
+            msg_data = parse_email_file(tmp_path, mailbox_name="Inbox")
+            self.assertIsNotNone(msg_data)
+            dataset = build_email_graph([msg_data])
+
+            is_valid, errors, warnings = self.engine.validate_dataset(dataset)
+            self.assertTrue(is_valid, f"Email schema validation failed: {errors}")
+
+            node_types = {n["type"] for n in dataset["nodes"]}
+            self.assertIn("EmailMessage", node_types)
+            self.assertIn("EmailAddress", node_types)
+            self.assertIn("EmailThread", node_types)
+            self.assertIn("Mailbox", node_types)
+            self.assertIn("DomainName", node_types)
+
+            edge_rels = {e["relation"] for e in dataset["edges"]}
+            self.assertIn("from_sender", edge_rels)
+            self.assertIn("to_recipient", edge_rels)
+            self.assertIn("cc_recipient", edge_rels)
+            self.assertIn("part_of", edge_rels)
+            self.assertIn("in_mailbox", edge_rels)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
+    def test_35_cross_domain_cypher_queries(self):
+        """Executes new Cypher Studio query presets on the real graph database."""
+        # Load imported sample datasets to populate test_graph.db
+        import os
+        base = os.path.dirname(os.path.abspath(__file__))
+        self.engine.load_json(os.path.join(base, "datasets", "imports", "contacts_sample.json"))
+        self.engine.load_json(os.path.join(base, "datasets", "imports", "calendar_sample.json"))
+        self.engine.load_json(os.path.join(base, "datasets", "imports", "email_sample.json"))
+
+        # 1. Event Attendees & Email Addresses
+        q14 = """MATCH (ev:CalendarEvent)-[:has_attendee]->(p:Person)-[:reachable_by]->(e:EmailAddress)
+                 RETURN ev.title AS event, p.name AS attendee, e.address AS email"""
+        res14 = self.engine.execute_cypher(q14)
+        self.assertGreater(len(res14.rows), 0, "Query 14 should return attendee emails")
+
+        # 2. Person-to-Person Email Conversations
+        q15 = """MATCH (p1:Person)-[:reachable_by]->(e1:EmailAddress)<-[:from_sender]-(m:EmailMessage)-[:to_recipient]->(e2:EmailAddress)<-[:reachable_by]-(p2:Person)
+                 RETURN p1.name AS sender, p2.name AS recipient, m.subject AS subject, m.sent_at AS sent_at"""
+        res15 = self.engine.execute_cypher(q15)
+        self.assertGreater(len(res15.rows), 0, "Query 15 should return person-to-person messages")
+
+        # 3. Emails & Sender Hosting Domains
+        q16 = """MATCH (m:EmailMessage)-[:from_sender]->(e:EmailAddress)-[:part_of]->(d:DomainName)
+                 RETURN m.subject AS subject, e.address AS sender, d.name AS domain, m.sent_at AS sent_at"""
+        res16 = self.engine.execute_cypher(q16)
+        self.assertGreater(len(res16.rows), 0, "Query 16 should return email domains")
+
+        # 4. Contacts & Decomposed Addresses
+        q17 = """MATCH (p:Person)-[:has_address]->(a:PostalAddress)-[:composed_of]->(c:City)
+                 RETURN p.name AS person, a.street_line1 AS street, c.name AS city"""
+        res17 = self.engine.execute_cypher(q17)
+        self.assertGreater(len(res17.rows), 0, "Query 17 should return decomposed city addresses")
+
+        # 5. Recurring Events & Scheduling Time
+        q18 = """MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule), (ev)-[:occurs_during]->(t:TimeRange)
+                 RETURN ev.title AS event, r.frequency AS frequency, t.start_time AS start_time"""
+        res18 = self.engine.execute_cypher(q18)
+        self.assertGreater(len(res18.rows), 0, "Query 18 should return recurring calendar events")
+
+    def test_36_domain_filtering_and_memory_capacity(self):
+        """Verify GUI domain filtering, increased memory capacity, and cross-domain search."""
+        import os
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        qapp = QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # 1. Capacity check
+        self.assertGreaterEqual(win.MAX_CANVAS_NODES, 2000)
+        self.assertTrue(hasattr(win, "spin_max_nodes"))
+        self.assertGreaterEqual(win.spin_max_nodes.value(), 2000)
+
+        # 2. Default All Domains load contains calendar, email, and contacts
+        win.view.physics_timer.stop()
+        types_on_canvas = {item.node_type for item in win.node_items_map.values()}
+        self.assertIn("CalendarEvent", types_on_canvas, "All Domains must include CalendarEvent")
+        self.assertIn("EmailMessage", types_on_canvas, "All Domains must include EmailMessage")
+        self.assertIn("Person", types_on_canvas, "All Domains must include Person")
+
+        # 3. Calendar Stream filtering
+        cal_idx = [i for i in range(win.domain_combo.count()) if "calendar" in win.domain_combo.itemText(i).lower()][0]
+        win.domain_combo.setCurrentIndex(cal_idx) # 📅 Calendar
+        win.view.physics_timer.stop()
+        cal_types = {item.node_type for item in win.node_items_map.values()}
+        self.assertIn("CalendarEvent", cal_types)
+        self.assertIn("TimeRange", cal_types)
+        self.assertNotIn("EmailMessage", cal_types, "Calendar stream should not show EmailMessage")
+
+        # 4. Email Stream filtering
+        email_idx = [i for i in range(win.domain_combo.count()) if "email" in win.domain_combo.itemText(i).lower()][0]
+        win.domain_combo.setCurrentIndex(email_idx) # ✉️ Email
+        win.view.physics_timer.stop()
+        email_types = {item.node_type for item in win.node_items_map.values()}
+        self.assertIn("EmailMessage", email_types)
+        self.assertIn("EmailThread", email_types)
+        self.assertNotIn("CalendarEvent", email_types, "Email domain should not show CalendarEvent")
+
+        # 5. Search cross-domain jump
+        win.search_input.setText("swim")
+        win._on_search()
+        win.view.physics_timer.stop()
+        self.assertEqual(win.domain_combo.currentIndex(), 0, "Searching a calendar event from email domain should jump to All Domains")
+        self.assertIsNotNone(win.selected_node_item)
+        self.assertIn("swim", win.selected_node_item.name.lower())
+
+
+    def test_37_schema_stream_nodes_in_graph(self):
+        """Verify SchemaStream first-class nodes, defines_type, and defines_relation edges."""
+        streams = self.engine.get_schema_streams()
+        self.assertGreaterEqual(len(streams), 9, "Expected at least 9 SchemaStream nodes")
+        stream_ids = {s["id"] for s in streams}
+        self.assertIn("stream_schema_calendar_v1", stream_ids)
+        self.assertIn("stream_schema_email_v1", stream_ids)
+        self.assertIn("stream_schema_core_v1", stream_ids)
+        self.assertIn("stream_schema_contacts_v1", stream_ids)
+        self.assertIn("stream_schema_people_and_family_v1", stream_ids)
+
+        # Check declared node types for calendar
+        cal_types = self.engine.get_stream_node_types("stream_schema_calendar_v1")
+        self.assertIn("CalendarEvent", cal_types)
+        self.assertIn("Calendar", cal_types)
+
+        # Check defines_type edges
+        defines_edges = self.engine.conn.execute("SELECT COUNT(*) as c FROM edges WHERE relation = 'defines_type';").fetchone()["c"]
+        self.assertGreaterEqual(defines_edges, 30)
+
+        # Check Place is in Contacts & Postal Address, NOT in People & Family
+        people_types = self.engine.get_stream_node_types("stream_schema_people_and_family_v1")
+        self.assertIn("Person", people_types)
+        self.assertNotIn("Place", people_types, "Place should not be defined in People & Family schema")
+
+        contacts_types = self.engine.get_stream_node_types("stream_schema_contacts_v1")
+        self.assertIn("Place", contacts_types, "Place should be defined in Contacts & Address schema")
+        self.assertIn("PostalAddress", contacts_types)
+
+        # Check defines_relation edges
+        defines_rel_edges = self.engine.conn.execute("SELECT COUNT(*) as c FROM edges WHERE relation = 'defines_relation';").fetchone()["c"]
+        self.assertGreaterEqual(defines_rel_edges, 30, "Expected at least 30 defines_relation edges")
+
+        people_rels = self.engine.get_stream_relation_types("stream_schema_people_and_family_v1")
+        self.assertIn("child_of", people_rels)
+        self.assertIn("spouse_of", people_rels)
+        self.assertIn("lives_at", people_rels)
+        self.assertIn("sibling_of", people_rels)
+
+        contacts_rels = self.engine.get_stream_relation_types("stream_schema_contacts_v1")
+        self.assertIn("has_address", contacts_rels)
+        self.assertIn("employed_by", contacts_rels)
+
+        email_rels = self.engine.get_stream_relation_types("stream_schema_email_v1")
+        self.assertIn("from_sender", email_rels)
+        self.assertIn("to_recipient", email_rels)
+
+        calendar_rels = self.engine.get_stream_relation_types("stream_schema_calendar_v1")
+        self.assertIn("occurs_during", calendar_rels)
+        self.assertIn("has_attendee", calendar_rels)
+
+    def test_38_dynamic_stream_filtering_no_hardcoding(self):
+        """Verify GUI stream dropdown is dynamically populated from SchemaStream nodes and filters correctly."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        qapp = QApplication.instance() or QApplication([])
+        win = GraphExplorerApp(TEST_DB)
+        win.view.physics_timer.stop()
+
+        # Check that stream_combo items match graph SchemaStream nodes (plus index 0 Overview)
+        streams = self.engine.get_schema_streams()
+        self.assertEqual(win.stream_combo.count(), len(streams) + 1)
+        self.assertIn("All Streams", win.stream_combo.itemText(0))
+
+        # Test selecting Calendar stream dynamically
+        cal_idx = [i for i in range(win.stream_combo.count()) if win.stream_combo.itemData(i) == "stream_schema_calendar_v1"][0]
+        win.stream_combo.setCurrentIndex(cal_idx)
+        win.view.physics_timer.stop()
+        cal_canvas_types = {item.node_type for item in win.node_items_map.values()}
+        self.assertIn("CalendarEvent", cal_canvas_types)
+        self.assertIn("TimeRange", cal_canvas_types)
+        self.assertNotIn("EmailMessage", cal_canvas_types)
+
+        # Test interactive default_stream initialization
+        win_cal = GraphExplorerApp(TEST_DB, default_stream="stream_schema_calendar_v1")
+        win_cal.view.physics_timer.stop()
+        self.assertEqual(win_cal.stream_combo.currentIndex(), cal_idx)
+        self.assertIn("CalendarEvent", {item.node_type for item in win_cal.node_items_map.values()})
+
+    def test_39_topological_auto_collapse(self):
+        """Verify topological pruning collapses high-volume leaf messages into hub badge without hardcoding."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        qapp = QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # chat_obra_casa hub has 319 messages with 0 external degree
+        self.assertIn("chat_obra_casa", win.node_items_map)
+        hub = win.node_items_map["chat_obra_casa"]
+        self.assertTrue(hub.is_collapsed)
+        self.assertGreater(hub.total_cluster_count, 300)
+
+        # Multi-connected entities (CalendarEvent, EmailMessage, Person) are NOT collapsed
+        cal_events = [nid for nid, item in win.node_items_map.items() if item.node_type == "CalendarEvent"]
+        self.assertGreater(len(cal_events), 20)
+        emails = [nid for nid, item in win.node_items_map.items() if item.node_type == "EmailMessage"]
+        self.assertGreater(len(emails), 20)
+
 
 if __name__ == "__main__":
     unittest.main()
+
+
 
 
 

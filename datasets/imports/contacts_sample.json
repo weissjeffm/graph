@@ -1,0 +1,5753 @@
+{
+  "name": "Personal Contacts & Decomposed Addresses",
+  "description": "Imported vCard contacts (65 cards) with phone numbers, emails, organizations, and decomposed postal addresses.",
+  "stream_id": "stream_data_contacts_v1",
+  "nodes": [
+    {
+      "id": "person_fauzia_khanani",
+      "type": "Person",
+      "name": "Fauzia Khanani",
+      "properties": {
+        "name": "Fauzia Khanani",
+        "first_name": "Fauzia",
+        "last_name": "Khanani",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_fauzia_khanani_1",
+      "type": "PhoneNumber",
+      "name": "717-2709",
+      "properties": {
+        "line_number": "717-2709",
+        "e164": "+15107172709",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "cc_1",
+      "type": "CountryCode",
+      "name": "+1",
+      "properties": {
+        "code": "+1",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_510",
+      "type": "AreaCode",
+      "name": "510",
+      "properties": {
+        "code": "510",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_fauziakhananigmailcom",
+      "type": "EmailAddress",
+      "name": "fauziakhanani@gmail.com",
+      "properties": {
+        "address": "fauziakhanani@gmail.com",
+        "local_part": "fauziakhanani",
+        "display_name": "Fauzia Khanani",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_gmailcom",
+      "type": "DomainName",
+      "name": "gmail.com",
+      "properties": {
+        "name": "gmail.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_fauzia_khanani_1",
+      "type": "PostalAddress",
+      "name": "627 Beacon St, Oakland",
+      "properties": {
+        "street_line1": "627 Beacon St",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_627_beacon_st",
+      "type": "Street",
+      "name": "627 Beacon St",
+      "properties": {
+        "name": "627 Beacon St",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_oakland",
+      "type": "City",
+      "name": "Oakland",
+      "properties": {
+        "name": "Oakland",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_ca",
+      "type": "StateOrProvince",
+      "name": "CA",
+      "properties": {
+        "name": "CA",
+        "code": "CA",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "country_united_states",
+      "type": "Country",
+      "name": "United States",
+      "properties": {
+        "name": "United States",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "postal_code_94610",
+      "type": "PostalCode",
+      "name": "94610",
+      "properties": {
+        "code": "94610",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_wes_mcalister",
+      "type": "Person",
+      "name": "Wes McAlister",
+      "properties": {
+        "name": "Wes McAlister",
+        "first_name": "Wes",
+        "last_name": "McAlister",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_wes_mcalister_1",
+      "type": "PhoneNumber",
+      "name": "426-9655",
+      "properties": {
+        "line_number": "426-9655",
+        "e164": "+19194269655",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_919",
+      "type": "AreaCode",
+      "name": "919",
+      "properties": {
+        "code": "919",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_paul_mendelson",
+      "type": "Person",
+      "name": "Paul Mendelson",
+      "properties": {
+        "name": "Paul Mendelson",
+        "first_name": "Paul",
+        "last_name": "Mendelson",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_paul_mendelson_1",
+      "type": "PhoneNumber",
+      "name": "643-4749",
+      "properties": {
+        "line_number": "643-4749",
+        "e164": "+12156434749",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_215",
+      "type": "AreaCode",
+      "name": "215",
+      "properties": {
+        "code": "215",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_paul_mendelson_2",
+      "type": "PhoneNumber",
+      "name": "498-3021",
+      "properties": {
+        "line_number": "498-3021",
+        "e164": "+12154983021",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_paul_mendelson_1",
+      "type": "PostalAddress",
+      "name": "201 Clover Lane, Ambler",
+      "properties": {
+        "street_line1": "201 Clover Lane",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_201_clover_lane",
+      "type": "Street",
+      "name": "201 Clover Lane",
+      "properties": {
+        "name": "201 Clover Lane",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_ambler",
+      "type": "City",
+      "name": "Ambler",
+      "properties": {
+        "name": "Ambler",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_pa",
+      "type": "StateOrProvince",
+      "name": "PA",
+      "properties": {
+        "name": "PA",
+        "code": "PA",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "postal_code_19002",
+      "type": "PostalCode",
+      "name": "19002",
+      "properties": {
+        "code": "19002",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_matt_schonwalder",
+      "type": "Person",
+      "name": "Matt Schonwalder",
+      "properties": {
+        "name": "Matt Schonwalder",
+        "first_name": "Matt",
+        "last_name": "Schonwalder",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_matt_schonwalder_1",
+      "type": "PhoneNumber",
+      "name": "606-3417",
+      "properties": {
+        "line_number": "606-3417",
+        "e164": "+19196063417",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_mschonwaldergmailcom",
+      "type": "EmailAddress",
+      "name": "mschonwalder@gmail.com",
+      "properties": {
+        "address": "mschonwalder@gmail.com",
+        "local_part": "mschonwalder",
+        "display_name": "Matt Schonwalder",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_trish_hugunin",
+      "type": "Person",
+      "name": "Trish Hugunin",
+      "properties": {
+        "name": "Trish Hugunin",
+        "first_name": "Trish",
+        "last_name": "Hugunin",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_trish_hugunin_1",
+      "type": "PhoneNumber",
+      "name": "330-7447",
+      "properties": {
+        "line_number": "330-7447",
+        "e164": "+17033307447",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_703",
+      "type": "AreaCode",
+      "name": "703",
+      "properties": {
+        "code": "703",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_muharem_hrnjadovic",
+      "type": "Person",
+      "name": "Muharem Hrnjadovic",
+      "properties": {
+        "name": "Muharem Hrnjadovic",
+        "first_name": "Muharem",
+        "last_name": "Hrnjadovic",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_muharem_hrnjadovic_1",
+      "type": "PhoneNumber",
+      "name": "+41788307092",
+      "properties": {
+        "line_number": "+41788307092",
+        "e164": "+41788307092",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_muharemhrnjadovicmonetasnet",
+      "type": "EmailAddress",
+      "name": "muharem.hrnjadovic@monetas.net",
+      "properties": {
+        "address": "muharem.hrnjadovic@monetas.net",
+        "local_part": "muharem.hrnjadovic",
+        "display_name": "Muharem Hrnjadovic",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_monetasnet",
+      "type": "DomainName",
+      "name": "monetas.net",
+      "properties": {
+        "name": "monetas.net",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_muharemmonetasnet",
+      "type": "EmailAddress",
+      "name": "muharem@monetas.net",
+      "properties": {
+        "address": "muharem@monetas.net",
+        "local_part": "muharem",
+        "display_name": "Muharem Hrnjadovic",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_nicola_stewart",
+      "type": "Person",
+      "name": "Nicola Stewart",
+      "properties": {
+        "name": "Nicola Stewart",
+        "first_name": "Nicola",
+        "last_name": "Stewart",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_nicola_stewart_1",
+      "type": "PhoneNumber",
+      "name": "681-7434",
+      "properties": {
+        "line_number": "681-7434",
+        "e164": "+15106817434",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_nicolajstewartgmailcom",
+      "type": "EmailAddress",
+      "name": "nicolajstewart@gmail.com",
+      "properties": {
+        "address": "nicolajstewart@gmail.com",
+        "local_part": "nicolajstewart",
+        "display_name": "Nicola Stewart",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_nicolastewartucsfmedctrorg",
+      "type": "EmailAddress",
+      "name": "nicola.stewart@ucsfmedctr.org",
+      "properties": {
+        "address": "nicola.stewart@ucsfmedctr.org",
+        "local_part": "nicola.stewart",
+        "display_name": "Nicola Stewart",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_ucsfmedctrorg",
+      "type": "DomainName",
+      "name": "ucsfmedctr.org",
+      "properties": {
+        "name": "ucsfmedctr.org",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_nicola_stewart_1",
+      "type": "PostalAddress",
+      "name": "1564 Dale Ave San Mateo CA 94401",
+      "properties": {
+        "street_line1": "1564 Dale Ave San Mateo CA 94401",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_1564_dale_ave_san_mateo_ca_94401",
+      "type": "Street",
+      "name": "1564 Dale Ave San Mateo CA 94401",
+      "properties": {
+        "name": "1564 Dale Ave San Mateo CA 94401",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_junior_fernandes",
+      "type": "Person",
+      "name": "Junior Fernandes",
+      "properties": {
+        "name": "Junior Fernandes",
+        "first_name": "Junior",
+        "last_name": "Fernandes",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_junior_fernandes_1",
+      "type": "PhoneNumber",
+      "name": "632-5122",
+      "properties": {
+        "line_number": "632-5122",
+        "e164": "+19196325122",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_junior_fernandes_2",
+      "type": "PhoneNumber",
+      "name": "309-6182",
+      "properties": {
+        "line_number": "309-6182",
+        "e164": "+19193096182",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_brent_wes",
+      "type": "Person",
+      "name": "Brent (Wes)",
+      "properties": {
+        "name": "Brent (Wes)",
+        "first_name": "Brent",
+        "last_name": "(Wes)",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_brent_wes_1",
+      "type": "PhoneNumber",
+      "name": "251-4308",
+      "properties": {
+        "line_number": "251-4308",
+        "e164": "+13362514308",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_336",
+      "type": "AreaCode",
+      "name": "336",
+      "properties": {
+        "code": "336",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_steve_gibson",
+      "type": "Person",
+      "name": "Steve Gibson",
+      "properties": {
+        "name": "Steve Gibson",
+        "first_name": "Steve",
+        "last_name": "Gibson",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_steve_gibson_1",
+      "type": "PhoneNumber",
+      "name": "247-7487",
+      "properties": {
+        "line_number": "247-7487",
+        "e164": "+19192477487",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_graham_tonkin",
+      "type": "Person",
+      "name": "Graham Tonkin",
+      "properties": {
+        "name": "Graham Tonkin",
+        "first_name": "Graham",
+        "last_name": "Tonkin",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_graham_tonkin_1",
+      "type": "PhoneNumber",
+      "name": "+41788504336",
+      "properties": {
+        "line_number": "+41788504336",
+        "e164": "+41788504336",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_muhamed_sabanovic",
+      "type": "Person",
+      "name": "Muhamed Sabanovic",
+      "properties": {
+        "name": "Muhamed Sabanovic",
+        "first_name": "Muhamed",
+        "last_name": "Sabanovic",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_muhamed_sabanovic_1",
+      "type": "PhoneNumber",
+      "name": "+41795978114",
+      "properties": {
+        "line_number": "+41795978114",
+        "e164": "+41795978114",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_david_pfifferling",
+      "type": "Person",
+      "name": "David Pfifferling",
+      "properties": {
+        "name": "David Pfifferling",
+        "first_name": "David",
+        "last_name": "Pfifferling",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_david_pfifferling_1",
+      "type": "PhoneNumber",
+      "name": "245-5023",
+      "properties": {
+        "line_number": "245-5023",
+        "e164": "+15712455023",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_571",
+      "type": "AreaCode",
+      "name": "571",
+      "properties": {
+        "code": "571",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_meghan_morris",
+      "type": "Person",
+      "name": "Meghan Morris",
+      "properties": {
+        "name": "Meghan Morris",
+        "first_name": "Meghan",
+        "last_name": "Morris",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_meghanmorrisdukeschoolorg",
+      "type": "EmailAddress",
+      "name": "meghan.morris@dukeschool.org",
+      "properties": {
+        "address": "meghan.morris@dukeschool.org",
+        "local_part": "meghan.morris",
+        "display_name": "Meghan Morris",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_dukeschoolorg",
+      "type": "DomainName",
+      "name": "dukeschool.org",
+      "properties": {
+        "name": "dukeschool.org",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_karen_depolo",
+      "type": "Person",
+      "name": "Karen DePolo",
+      "properties": {
+        "name": "Karen DePolo",
+        "first_name": "Karen",
+        "last_name": "DePolo",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_karen_depolo_1",
+      "type": "PhoneNumber",
+      "name": "518-7222",
+      "properties": {
+        "line_number": "518-7222",
+        "e164": "+12675187222",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_267",
+      "type": "AreaCode",
+      "name": "267",
+      "properties": {
+        "code": "267",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_kdepologmailcom",
+      "type": "EmailAddress",
+      "name": "kdepolo@gmail.com",
+      "properties": {
+        "address": "kdepolo@gmail.com",
+        "local_part": "kdepolo",
+        "display_name": "Karen DePolo",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_israel_abitbol",
+      "type": "Person",
+      "name": "Israel Abitbol",
+      "properties": {
+        "name": "Israel Abitbol",
+        "first_name": "Israel",
+        "last_name": "Abitbol",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_israel_abitbol_1",
+      "type": "PhoneNumber",
+      "name": "228-0023",
+      "properties": {
+        "line_number": "228-0023",
+        "e164": "+19102280023",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_910",
+      "type": "AreaCode",
+      "name": "910",
+      "properties": {
+        "code": "910",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_mike_frank",
+      "type": "Person",
+      "name": "Mike Frank",
+      "properties": {
+        "name": "Mike Frank",
+        "first_name": "Mike",
+        "last_name": "Frank",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_mike_frank_1",
+      "type": "PhoneNumber",
+      "name": "696-2623",
+      "properties": {
+        "line_number": "696-2623",
+        "e164": "+19196962623",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_marc_montoro",
+      "type": "Person",
+      "name": "Marc Montoro",
+      "properties": {
+        "name": "Marc Montoro",
+        "first_name": "Marc",
+        "last_name": "Montoro",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_marc_montoro_1",
+      "type": "PhoneNumber",
+      "name": "619-8595",
+      "properties": {
+        "line_number": "619-8595",
+        "e164": "+19196198595",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_marc_montoro_2",
+      "type": "PhoneNumber",
+      "name": "821-8577",
+      "properties": {
+        "line_number": "821-8577",
+        "e164": "+19198218577",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_mmontorowralcom",
+      "type": "EmailAddress",
+      "name": "mmontoro@wral.com",
+      "properties": {
+        "address": "mmontoro@wral.com",
+        "local_part": "mmontoro",
+        "display_name": "Marc Montoro",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_wralcom",
+      "type": "DomainName",
+      "name": "wral.com",
+      "properties": {
+        "name": "wral.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_warren_peters",
+      "type": "Person",
+      "name": "Warren Peters",
+      "properties": {
+        "name": "Warren Peters",
+        "first_name": "Warren",
+        "last_name": "Peters",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_warren_peters_1",
+      "type": "PhoneNumber",
+      "name": "477-5613",
+      "properties": {
+        "line_number": "477-5613",
+        "e164": "+19194775613",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_warren_peters_2",
+      "type": "PhoneNumber",
+      "name": "475-1449",
+      "properties": {
+        "line_number": "475-1449",
+        "e164": "+19194751449",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_wpetersncrrcom",
+      "type": "EmailAddress",
+      "name": "wpeters@nc.rr.com",
+      "properties": {
+        "address": "wpeters@nc.rr.com",
+        "local_part": "wpeters",
+        "display_name": "Warren Peters",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_ncrrcom",
+      "type": "DomainName",
+      "name": "nc.rr.com",
+      "properties": {
+        "name": "nc.rr.com",
+        "is_subdomain": true,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_patrick_heffernan",
+      "type": "Person",
+      "name": "Patrick Heffernan",
+      "properties": {
+        "name": "Patrick Heffernan",
+        "first_name": "Patrick",
+        "last_name": "Heffernan",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_patrick_heffernan_1",
+      "type": "PhoneNumber",
+      "name": "628-9673",
+      "properties": {
+        "line_number": "628-9673",
+        "e164": "+15616289673",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_561",
+      "type": "AreaCode",
+      "name": "561",
+      "properties": {
+        "code": "561",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_patrick_heffernan_2",
+      "type": "PhoneNumber",
+      "name": "682-9405",
+      "properties": {
+        "line_number": "682-9405",
+        "e164": "+15616829405",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_patrick_heffernan_3",
+      "type": "PhoneNumber",
+      "name": "940-5214",
+      "properties": {
+        "line_number": "940-5214",
+        "e164": "+19049405214",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_904",
+      "type": "AreaCode",
+      "name": "904",
+      "properties": {
+        "code": "904",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_heffman07hotmailcom",
+      "type": "EmailAddress",
+      "name": "heffman07@hotmail.com",
+      "properties": {
+        "address": "heffman07@hotmail.com",
+        "local_part": "heffman07",
+        "display_name": "Patrick Heffernan",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_hotmailcom",
+      "type": "DomainName",
+      "name": "hotmail.com",
+      "properties": {
+        "name": "hotmail.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_patrickdheffernanusarmymil",
+      "type": "EmailAddress",
+      "name": "patrick.d.heffernan@us.army.mil",
+      "properties": {
+        "address": "patrick.d.heffernan@us.army.mil",
+        "local_part": "patrick.d.heffernan",
+        "display_name": "Patrick Heffernan",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_usarmymil",
+      "type": "DomainName",
+      "name": "us.army.mil",
+      "properties": {
+        "name": "us.army.mil",
+        "is_subdomain": true,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_patrick_heffernan_1",
+      "type": "PostalAddress",
+      "name": "3845 Paddington Place, St. Augustine",
+      "properties": {
+        "street_line1": "3845 Paddington Place",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_3845_paddington_place",
+      "type": "Street",
+      "name": "3845 Paddington Place",
+      "properties": {
+        "name": "3845 Paddington Place",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_st_augustine",
+      "type": "City",
+      "name": "St. Augustine",
+      "properties": {
+        "name": "St. Augustine",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_fl",
+      "type": "StateOrProvince",
+      "name": "FL",
+      "properties": {
+        "name": "FL",
+        "code": "FL",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "country_us",
+      "type": "Country",
+      "name": "US",
+      "properties": {
+        "name": "US",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "postal_code_32092",
+      "type": "PostalCode",
+      "name": "32092",
+      "properties": {
+        "code": "32092",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_patrick_heffernan_2",
+      "type": "PostalAddress",
+      "name": "3845 Paddington Place.\\nSt. Augustine\\, FL 32092",
+      "properties": {
+        "street_line1": "3845 Paddington Place.\\nSt. Augustine\\, FL 32092",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_3845_paddington_placenst_augustine_fl_32092",
+      "type": "Street",
+      "name": "3845 Paddington Place.\\nSt. Augustine\\, FL 32092",
+      "properties": {
+        "name": "3845 Paddington Place.\\nSt. Augustine\\, FL 32092",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_kevin_murphy",
+      "type": "Person",
+      "name": "Kevin Murphy",
+      "properties": {
+        "name": "Kevin Murphy",
+        "first_name": "Kevin",
+        "last_name": "Murphy",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_kevin_murphy_1",
+      "type": "PhoneNumber",
+      "name": "277-4142",
+      "properties": {
+        "line_number": "277-4142",
+        "e164": "+12022774142",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_202",
+      "type": "AreaCode",
+      "name": "202",
+      "properties": {
+        "code": "202",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_kevin_murphy_2",
+      "type": "PhoneNumber",
+      "name": "325-9501",
+      "properties": {
+        "line_number": "325-9501",
+        "e164": "+14043259501",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_404",
+      "type": "AreaCode",
+      "name": "404",
+      "properties": {
+        "code": "404",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_kevman00hotmailcom",
+      "type": "EmailAddress",
+      "name": "kevman00@hotmail.com",
+      "properties": {
+        "address": "kevman00@hotmail.com",
+        "local_part": "kevman00",
+        "display_name": "Kevin Murphy",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_kevman000gmailcom",
+      "type": "EmailAddress",
+      "name": "kevman000@gmail.com",
+      "properties": {
+        "address": "kevman000@gmail.com",
+        "local_part": "kevman000",
+        "display_name": "Kevin Murphy",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_kevin_murphy_1",
+      "type": "PostalAddress",
+      "name": "414 Constitution Ave. NE, Washington DC",
+      "properties": {
+        "street_line1": "414 Constitution Ave. NE",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_414_constitution_ave_ne",
+      "type": "Street",
+      "name": "414 Constitution Ave. NE",
+      "properties": {
+        "name": "414 Constitution Ave. NE",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_washington_dc",
+      "type": "City",
+      "name": "Washington DC",
+      "properties": {
+        "name": "Washington DC",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_dc",
+      "type": "StateOrProvince",
+      "name": "DC",
+      "properties": {
+        "name": "DC",
+        "code": "DC",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_drew_sechrist",
+      "type": "Person",
+      "name": "Drew Sechrist",
+      "properties": {
+        "name": "Drew Sechrist",
+        "first_name": "Drew",
+        "last_name": "Sechrist",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_drew_sechrist_1",
+      "type": "PhoneNumber",
+      "name": "377-0086",
+      "properties": {
+        "line_number": "377-0086",
+        "e164": "+14153770086",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_415",
+      "type": "AreaCode",
+      "name": "415",
+      "properties": {
+        "code": "415",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_drew_sechrist_2",
+      "type": "PhoneNumber",
+      "name": "699-4820",
+      "properties": {
+        "line_number": "699-4820",
+        "e164": "+14156994820",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_drew_sechrist_3",
+      "type": "PhoneNumber",
+      "name": "495-7161",
+      "properties": {
+        "line_number": "495-7161",
+        "e164": "+14154957161",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_drew_sechrist_4",
+      "type": "PhoneNumber",
+      "name": "+4156994820",
+      "properties": {
+        "line_number": "+4156994820",
+        "e164": "+4156994820",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_dsechristsalesforcecom",
+      "type": "EmailAddress",
+      "name": "dsechrist@salesforce.com",
+      "properties": {
+        "address": "dsechrist@salesforce.com",
+        "local_part": "dsechrist",
+        "display_name": "Drew Sechrist",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_salesforcecom",
+      "type": "DomainName",
+      "name": "salesforce.com",
+      "properties": {
+        "name": "salesforce.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_drewsechristgmailcom",
+      "type": "EmailAddress",
+      "name": "drew.sechrist@gmail.com",
+      "properties": {
+        "address": "drew.sechrist@gmail.com",
+        "local_part": "drew.sechrist",
+        "display_name": "Drew Sechrist",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_drewkuuzuucom",
+      "type": "EmailAddress",
+      "name": "drew@kuuzuu.com",
+      "properties": {
+        "address": "drew@kuuzuu.com",
+        "local_part": "drew",
+        "display_name": "Drew Sechrist",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_kuuzuucom",
+      "type": "DomainName",
+      "name": "kuuzuu.com",
+      "properties": {
+        "name": "kuuzuu.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "org_salesforcecom_inc",
+      "type": "Organization",
+      "name": "salesforce.com\\, inc.",
+      "properties": {
+        "name": "salesforce.com\\, inc.",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_drew_sechrist_1",
+      "type": "PostalAddress",
+      "name": "0810 door #85 laguna\\n1998 broadway #1106, San Francisco",
+      "properties": {
+        "street_line1": "0810 door #85 laguna\\n1998 broadway #1106",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_0810_door_85_lagunan1998_broadway_1106",
+      "type": "Street",
+      "name": "0810 door #85 laguna\\n1998 broadway #1106",
+      "properties": {
+        "name": "0810 door #85 laguna\\n1998 broadway #1106",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_san_francisco",
+      "type": "City",
+      "name": "San Francisco",
+      "properties": {
+        "name": "San Francisco",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_drew_sechrist_2",
+      "type": "PostalAddress",
+      "name": "Address, San Francisco",
+      "properties": {
+        "street_line1": "Address",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_address",
+      "type": "Street",
+      "name": "Address",
+      "properties": {
+        "name": "Address",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_drew_sechrist_3",
+      "type": "PostalAddress",
+      "name": "1998 broadway #1106 (laguna) \\nSan Francisco\\, CA\\n0810 door #85",
+      "properties": {
+        "street_line1": "1998 broadway #1106 (laguna) \\nSan Francisco\\, CA\\n0810 door #85",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_1998_broadway_1106_laguna_nsan_francisco_can0810_door_85",
+      "type": "Street",
+      "name": "1998 broadway #1106 (laguna) \\nSan Francisco\\, CA\\n0810 door #85",
+      "properties": {
+        "name": "1998 broadway #1106 (laguna) \\nSan Francisco\\, CA\\n0810 door #85",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_grant_service",
+      "type": "Person",
+      "name": "Grant Service",
+      "properties": {
+        "name": "Grant Service",
+        "first_name": "Grant",
+        "last_name": "Service",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_grant_service_1",
+      "type": "PhoneNumber",
+      "name": "887-9360",
+      "properties": {
+        "line_number": "887-9360",
+        "e164": "+19198879360",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_jordan_naveh",
+      "type": "Person",
+      "name": "Jordan Naveh",
+      "properties": {
+        "name": "Jordan Naveh",
+        "first_name": "Jordan",
+        "last_name": "Naveh",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_jordan_naveh_1",
+      "type": "PhoneNumber",
+      "name": "337-7340",
+      "properties": {
+        "line_number": "337-7340",
+        "e164": "+14123377340",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_412",
+      "type": "AreaCode",
+      "name": "412",
+      "properties": {
+        "code": "412",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_jordannavehgmailcom",
+      "type": "EmailAddress",
+      "name": "jordan.naveh@gmail.com",
+      "properties": {
+        "address": "jordan.naveh@gmail.com",
+        "local_part": "jordan.naveh",
+        "display_name": "Jordan Naveh",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_damon_tweedy",
+      "type": "Person",
+      "name": "Damon Tweedy",
+      "properties": {
+        "name": "Damon Tweedy",
+        "first_name": "Damon",
+        "last_name": "Tweedy",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_damon_tweedy_1",
+      "type": "PhoneNumber",
+      "name": "623-3016",
+      "properties": {
+        "line_number": "623-3016",
+        "e164": "+19196233016",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_jon_thorpe",
+      "type": "Person",
+      "name": "Jon Thorpe",
+      "properties": {
+        "name": "Jon Thorpe",
+        "first_name": "Jon",
+        "last_name": "Thorpe",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_jon_thorpe_1",
+      "type": "PhoneNumber",
+      "name": "620-9092",
+      "properties": {
+        "line_number": "620-9092",
+        "e164": "+14076209092",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_407",
+      "type": "AreaCode",
+      "name": "407",
+      "properties": {
+        "code": "407",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_jon_thorpe_2",
+      "type": "PhoneNumber",
+      "name": "679-0760",
+      "properties": {
+        "line_number": "679-0760",
+        "e164": "+14076790760",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_jonthrpyahoocom",
+      "type": "EmailAddress",
+      "name": "jonthrp@yahoo.com",
+      "properties": {
+        "address": "jonthrp@yahoo.com",
+        "local_part": "jonthrp",
+        "display_name": "Jon Thorpe",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_yahoocom",
+      "type": "DomainName",
+      "name": "yahoo.com",
+      "properties": {
+        "name": "yahoo.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_jon_thorpe_1",
+      "type": "PostalAddress",
+      "name": "2023 new stonecastle terrace, Winter park",
+      "properties": {
+        "street_line1": "2023 new stonecastle terrace",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_2023_new_stonecastle_terrace",
+      "type": "Street",
+      "name": "2023 new stonecastle terrace",
+      "properties": {
+        "name": "2023 new stonecastle terrace",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_winter_park",
+      "type": "City",
+      "name": "Winter park",
+      "properties": {
+        "name": "Winter park",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_andrew_dykers",
+      "type": "Person",
+      "name": "Andrew Dykers",
+      "properties": {
+        "name": "Andrew Dykers",
+        "first_name": "Andrew",
+        "last_name": "Dykers",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_andrew_dykers_1",
+      "type": "PhoneNumber",
+      "name": "949-4112",
+      "properties": {
+        "line_number": "949-4112",
+        "e164": "+19199494112",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_andrewdykershotmailcom",
+      "type": "EmailAddress",
+      "name": "andrewdykers@hotmail.com",
+      "properties": {
+        "address": "andrewdykers@hotmail.com",
+        "local_part": "andrewdykers",
+        "display_name": "Andrew Dykers",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_andrew_dykers_1",
+      "type": "PostalAddress",
+      "name": "#310 1208 MLK Blvd, Chapel Hill",
+      "properties": {
+        "street_line1": "#310 1208 MLK Blvd",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_310_1208_mlk_blvd",
+      "type": "Street",
+      "name": "#310 1208 MLK Blvd",
+      "properties": {
+        "name": "#310 1208 MLK Blvd",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_chapel_hill",
+      "type": "City",
+      "name": "Chapel Hill",
+      "properties": {
+        "name": "Chapel Hill",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_nc",
+      "type": "StateOrProvince",
+      "name": "NC",
+      "properties": {
+        "name": "NC",
+        "code": "NC",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "postal_code_27514",
+      "type": "PostalCode",
+      "name": "27514",
+      "properties": {
+        "code": "27514",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_andrew_dykers_2",
+      "type": "PostalAddress",
+      "name": "1208 MLK Blvd #310\\nChapel Hill\\, NC\\n27514",
+      "properties": {
+        "street_line1": "1208 MLK Blvd #310\\nChapel Hill\\, NC\\n27514",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_1208_mlk_blvd_310nchapel_hill_ncn27514",
+      "type": "Street",
+      "name": "1208 MLK Blvd #310\\nChapel Hill\\, NC\\n27514",
+      "properties": {
+        "name": "1208 MLK Blvd #310\\nChapel Hill\\, NC\\n27514",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_wes_brown",
+      "type": "Person",
+      "name": "Wes Brown",
+      "properties": {
+        "name": "Wes Brown",
+        "first_name": "Wes",
+        "last_name": "Brown",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_wes_brown_1",
+      "type": "PhoneNumber",
+      "name": "576-5006",
+      "properties": {
+        "line_number": "576-5006",
+        "e164": "+16785765006",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_678",
+      "type": "AreaCode",
+      "name": "678",
+      "properties": {
+        "code": "678",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_dan_vanhemert",
+      "type": "Person",
+      "name": "Dan vanHemert",
+      "properties": {
+        "name": "Dan vanHemert",
+        "first_name": "Dan",
+        "last_name": "vanHemert",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_dan_vanhemert_1",
+      "type": "PhoneNumber",
+      "name": "315-4495",
+      "properties": {
+        "line_number": "315-4495",
+        "e164": "+17203154495",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_720",
+      "type": "AreaCode",
+      "name": "720",
+      "properties": {
+        "code": "720",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_steve_sokolow",
+      "type": "Person",
+      "name": "Steve Sokolow",
+      "properties": {
+        "name": "Steve Sokolow",
+        "first_name": "Steve",
+        "last_name": "Sokolow",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_steve_sokolow_1",
+      "type": "PhoneNumber",
+      "name": "947-0880",
+      "properties": {
+        "line_number": "947-0880",
+        "e164": "+16099470880",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_609",
+      "type": "AreaCode",
+      "name": "609",
+      "properties": {
+        "code": "609",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_monica_martini",
+      "type": "Person",
+      "name": "Monica Martini",
+      "properties": {
+        "name": "Monica Martini",
+        "first_name": "Monica",
+        "last_name": "Martini",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_mmartini2003hotmailcom",
+      "type": "EmailAddress",
+      "name": "mmartini2003@hotmail.com",
+      "properties": {
+        "address": "mmartini2003@hotmail.com",
+        "local_part": "mmartini2003",
+        "display_name": "Monica Martini",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_dave_moore",
+      "type": "Person",
+      "name": "Dave Moore",
+      "properties": {
+        "name": "Dave Moore",
+        "first_name": "Dave",
+        "last_name": "Moore",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_dave_moore_1",
+      "type": "PhoneNumber",
+      "name": "454-7160",
+      "properties": {
+        "line_number": "454-7160",
+        "e164": "+16504547160",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_650",
+      "type": "AreaCode",
+      "name": "650",
+      "properties": {
+        "code": "650",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_john_sefler",
+      "type": "Person",
+      "name": "John Sefler",
+      "properties": {
+        "name": "John Sefler",
+        "first_name": "John",
+        "last_name": "Sefler",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_john_sefler_1",
+      "type": "PhoneNumber",
+      "name": "890-8098",
+      "properties": {
+        "line_number": "890-8098",
+        "e164": "+19198908098",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_johnsefleryahoocom",
+      "type": "EmailAddress",
+      "name": "johnsefler@yahoo.com",
+      "properties": {
+        "address": "johnsefler@yahoo.com",
+        "local_part": "johnsefler",
+        "display_name": "John Sefler",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_jseflerredhatcom",
+      "type": "EmailAddress",
+      "name": "jsefler@redhat.com",
+      "properties": {
+        "address": "jsefler@redhat.com",
+        "local_part": "jsefler",
+        "display_name": "John Sefler",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_redhatcom",
+      "type": "DomainName",
+      "name": "redhat.com",
+      "properties": {
+        "name": "redhat.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_ian_truslove",
+      "type": "Person",
+      "name": "Ian Truslove",
+      "properties": {
+        "name": "Ian Truslove",
+        "first_name": "Ian",
+        "last_name": "Truslove",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_ian_truslove_1",
+      "type": "PhoneNumber",
+      "name": "240-0538",
+      "properties": {
+        "line_number": "240-0538",
+        "e164": "+17752400538",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_775",
+      "type": "AreaCode",
+      "name": "775",
+      "properties": {
+        "code": "775",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_iantruslovegmailcom",
+      "type": "EmailAddress",
+      "name": "ian.truslove@gmail.com",
+      "properties": {
+        "address": "ian.truslove@gmail.com",
+        "local_part": "ian.truslove",
+        "display_name": "Ian Truslove",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_jason_brown",
+      "type": "Person",
+      "name": "Jason Brown",
+      "properties": {
+        "name": "Jason Brown",
+        "first_name": "Jason",
+        "last_name": "Brown",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_jason_brown_1",
+      "type": "PhoneNumber",
+      "name": "308-8339",
+      "properties": {
+        "line_number": "308-8339",
+        "e164": "+19193088339",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_jayson2000009yahoocom",
+      "type": "EmailAddress",
+      "name": "jayson2000009@yahoo.com",
+      "properties": {
+        "address": "jayson2000009@yahoo.com",
+        "local_part": "jayson2000009",
+        "display_name": "Jason Brown",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_joe_guetler",
+      "type": "Person",
+      "name": "Joe Guetler",
+      "properties": {
+        "name": "Joe Guetler",
+        "first_name": "Joe",
+        "last_name": "Guetler",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_joe_guetler_1",
+      "type": "PhoneNumber",
+      "name": "330-3142",
+      "properties": {
+        "line_number": "330-3142",
+        "e164": "+17733303142",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_773",
+      "type": "AreaCode",
+      "name": "773",
+      "properties": {
+        "code": "773",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_jguetlergmailcom",
+      "type": "EmailAddress",
+      "name": "jguetler@gmail.com",
+      "properties": {
+        "address": "jguetler@gmail.com",
+        "local_part": "jguetler",
+        "display_name": "Joe Guetler",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_joeaxiomadvertisingcom",
+      "type": "EmailAddress",
+      "name": "joe@axiomadvertising.com",
+      "properties": {
+        "address": "joe@axiomadvertising.com",
+        "local_part": "joe",
+        "display_name": "Joe Guetler",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_axiomadvertisingcom",
+      "type": "DomainName",
+      "name": "axiomadvertising.com",
+      "properties": {
+        "name": "axiomadvertising.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_russell_babb",
+      "type": "Person",
+      "name": "Russell Babb",
+      "properties": {
+        "name": "Russell Babb",
+        "first_name": "Russell",
+        "last_name": "Babb",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_russell_babb_1",
+      "type": "PhoneNumber",
+      "name": "427-4200",
+      "properties": {
+        "line_number": "427-4200",
+        "e164": "+19194274200",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_russell_babb_2",
+      "type": "PhoneNumber",
+      "name": "401-8948",
+      "properties": {
+        "line_number": "401-8948",
+        "e164": "+19194018948",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_russell_babb_3",
+      "type": "PhoneNumber",
+      "name": "832-5732",
+      "properties": {
+        "line_number": "832-5732",
+        "e164": "+19198325732",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_russell_babbyahoocom",
+      "type": "EmailAddress",
+      "name": "russell_babb@yahoo.com",
+      "properties": {
+        "address": "russell_babb@yahoo.com",
+        "local_part": "russell_babb",
+        "display_name": "Russell Babb",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_josh_hirsch",
+      "type": "Person",
+      "name": "Josh Hirsch",
+      "properties": {
+        "name": "Josh Hirsch",
+        "first_name": "Josh",
+        "last_name": "Hirsch",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_josh_hirsch_1",
+      "type": "PhoneNumber",
+      "name": "559-8638",
+      "properties": {
+        "line_number": "559-8638",
+        "e164": "+19195598638",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_joshua_charles_thomson",
+      "type": "Person",
+      "name": "Joshua Charles Thomson",
+      "properties": {
+        "name": "Joshua Charles Thomson",
+        "first_name": "Joshua",
+        "last_name": "Thomson",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_joshua_charles_thomson_1",
+      "type": "PhoneNumber",
+      "name": "543-7806",
+      "properties": {
+        "line_number": "543-7806",
+        "e164": "+19175437806",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_917",
+      "type": "AreaCode",
+      "name": "917",
+      "properties": {
+        "code": "917",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_jctmauiyahoocom",
+      "type": "EmailAddress",
+      "name": "jctmaui@yahoo.com",
+      "properties": {
+        "address": "jctmaui@yahoo.com",
+        "local_part": "jctmaui",
+        "display_name": "Joshua Charles Thomson",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_joshua_charles_thomson_1",
+      "type": "PostalAddress",
+      "name": "Address, Chilmark",
+      "properties": {
+        "street_line1": "Address",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_chilmark",
+      "type": "City",
+      "name": "Chilmark",
+      "properties": {
+        "name": "Chilmark",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_ma",
+      "type": "StateOrProvince",
+      "name": "MA",
+      "properties": {
+        "name": "MA",
+        "code": "MA",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_joshua_charles_thomson_2",
+      "type": "PostalAddress",
+      "name": "Address, Chilmark",
+      "properties": {
+        "street_line1": "Address",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_massachusetts",
+      "type": "StateOrProvince",
+      "name": "Massachusetts",
+      "properties": {
+        "name": "Massachusetts",
+        "code": "Massachusetts",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_stephenie_gordon",
+      "type": "Person",
+      "name": "Stephenie Gordon",
+      "properties": {
+        "name": "Stephenie Gordon",
+        "first_name": "Stephenie",
+        "last_name": "Gordon",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_stephenie_gordon_1",
+      "type": "PhoneNumber",
+      "name": "471-1585",
+      "properties": {
+        "line_number": "471-1585",
+        "e164": "+14044711585",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_stephenieschlesingerassociatescom",
+      "type": "EmailAddress",
+      "name": "stephenie@schlesingerassociates.com",
+      "properties": {
+        "address": "stephenie@schlesingerassociates.com",
+        "local_part": "stephenie",
+        "display_name": "Stephenie Gordon",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_schlesingerassociatescom",
+      "type": "DomainName",
+      "name": "schlesingerassociates.com",
+      "properties": {
+        "name": "schlesingerassociates.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "addr_stephenie_gordon_1",
+      "type": "PostalAddress",
+      "name": "2309 Capehart Circle, Atlanta",
+      "properties": {
+        "street_line1": "2309 Capehart Circle",
+        "street_line2": "",
+        "address_type": "home",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "street_2309_capehart_circle",
+      "type": "Street",
+      "name": "2309 Capehart Circle",
+      "properties": {
+        "name": "2309 Capehart Circle",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "city_atlanta",
+      "type": "City",
+      "name": "Atlanta",
+      "properties": {
+        "name": "Atlanta",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "state_ga",
+      "type": "StateOrProvince",
+      "name": "GA",
+      "properties": {
+        "name": "GA",
+        "code": "GA",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_ron_unger",
+      "type": "Person",
+      "name": "Ron Unger",
+      "properties": {
+        "name": "Ron Unger",
+        "first_name": "Ron",
+        "last_name": "Unger",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_ron_unger_1",
+      "type": "PhoneNumber",
+      "name": "244-4680",
+      "properties": {
+        "line_number": "244-4680",
+        "e164": "+19192444680",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_ronungerworksmartcom",
+      "type": "EmailAddress",
+      "name": "ron.unger@worksmart.com",
+      "properties": {
+        "address": "ron.unger@worksmart.com",
+        "local_part": "ron.unger",
+        "display_name": "Ron Unger",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_worksmartcom",
+      "type": "DomainName",
+      "name": "worksmart.com",
+      "properties": {
+        "name": "worksmart.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_mike_hoitomt",
+      "type": "Person",
+      "name": "Mike Hoitomt",
+      "properties": {
+        "name": "Mike Hoitomt",
+        "first_name": "Mike",
+        "last_name": "Hoitomt",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_mike_hoitomt_1",
+      "type": "PhoneNumber",
+      "name": "225-2563",
+      "properties": {
+        "line_number": "225-2563",
+        "e164": "+17152252563",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_715",
+      "type": "AreaCode",
+      "name": "715",
+      "properties": {
+        "code": "715",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_ella_latreille",
+      "type": "Person",
+      "name": "Ella Latreille",
+      "properties": {
+        "name": "Ella Latreille",
+        "first_name": "Ella",
+        "last_name": "Latreille",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_ella_latreille_1",
+      "type": "PhoneNumber",
+      "name": "1-919-479-2077",
+      "properties": {
+        "line_number": "1-919-479-2077",
+        "e164": "1-919-479-2077",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "org_allstate",
+      "type": "Organization",
+      "name": "Allstate",
+      "properties": {
+        "name": "Allstate",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_magali_neighboor_lamarre",
+      "type": "Person",
+      "name": "Magali  ( Neighboor)  Lamarre",
+      "properties": {
+        "name": "Magali  ( Neighboor)  Lamarre",
+        "first_name": "Magali  ( Neighboor)",
+        "last_name": "Lamarre",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_magali_neighboor_lamarre_1",
+      "type": "PhoneNumber",
+      "name": "592-0551",
+      "properties": {
+        "line_number": "592-0551",
+        "e164": "+19545920551",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_954",
+      "type": "AreaCode",
+      "name": "954",
+      "properties": {
+        "code": "954",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_david_moody",
+      "type": "Person",
+      "name": "David Moody",
+      "properties": {
+        "name": "David Moody",
+        "first_name": "David",
+        "last_name": "Moody",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_david_moody_1",
+      "type": "PhoneNumber",
+      "name": "792-0037",
+      "properties": {
+        "line_number": "792-0037",
+        "e164": "+13367920037",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "org_bioclean",
+      "type": "Organization",
+      "name": "Bioclean",
+      "properties": {
+        "name": "Bioclean",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_vincenzo_di_somma",
+      "type": "Person",
+      "name": "Vincenzo Di Somma",
+      "properties": {
+        "name": "Vincenzo Di Somma",
+        "first_name": "Vincenzo",
+        "last_name": "Di Somma",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_vincenzo_di_somma_1",
+      "type": "PhoneNumber",
+      "name": "+393497565460",
+      "properties": {
+        "line_number": "+393497565460",
+        "e164": "+393497565460",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_jesus_rodriguez",
+      "type": "Person",
+      "name": "Jesus Rodriguez",
+      "properties": {
+        "name": "Jesus Rodriguez",
+        "first_name": "Jesus",
+        "last_name": "Rodriguez",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_jesus_rodriguez_1",
+      "type": "PhoneNumber",
+      "name": "761-3570",
+      "properties": {
+        "line_number": "761-3570",
+        "e164": "+19197613570",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "org_greenstar_landscaping",
+      "type": "Organization",
+      "name": "Greenstar Landscaping",
+      "properties": {
+        "name": "Greenstar Landscaping",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_robin_robinson",
+      "type": "Person",
+      "name": "Robin Robinson",
+      "properties": {
+        "name": "Robin Robinson",
+        "first_name": "Robin",
+        "last_name": "Robinson",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_robinrobinsonoutlookcom",
+      "type": "EmailAddress",
+      "name": "robinrobinson@outlook.com",
+      "properties": {
+        "address": "robinrobinson@outlook.com",
+        "local_part": "robinrobinson",
+        "display_name": "Robin Robinson",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_outlookcom",
+      "type": "DomainName",
+      "name": "outlook.com",
+      "properties": {
+        "name": "outlook.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "org_masters_swimmer",
+      "type": "Organization",
+      "name": "Masters Swimmer",
+      "properties": {
+        "name": "Masters Swimmer",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_steve_bonack",
+      "type": "Person",
+      "name": "Steve Bonack",
+      "properties": {
+        "name": "Steve Bonack",
+        "first_name": "Steve",
+        "last_name": "Bonack",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_steve_bonack_1",
+      "type": "PhoneNumber",
+      "name": "782-4683",
+      "properties": {
+        "line_number": "782-4683",
+        "e164": "+19197824683",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_steve_bonack_2",
+      "type": "PhoneNumber",
+      "name": "367-4284",
+      "properties": {
+        "line_number": "367-4284",
+        "e164": "+17043674284",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_704",
+      "type": "AreaCode",
+      "name": "704",
+      "properties": {
+        "code": "704",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_steve_bonack_3",
+      "type": "PhoneNumber",
+      "name": "782-4263",
+      "properties": {
+        "line_number": "782-4263",
+        "e164": "+19197824263",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_andrea_abatemarco",
+      "type": "Person",
+      "name": "Andrea Abatemarco",
+      "properties": {
+        "name": "Andrea Abatemarco",
+        "first_name": "Andrea",
+        "last_name": "Abatemarco",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_andrea_abatemarco_1",
+      "type": "PhoneNumber",
+      "name": "736-3007",
+      "properties": {
+        "line_number": "736-3007",
+        "e164": "+12487363007",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_248",
+      "type": "AreaCode",
+      "name": "248",
+      "properties": {
+        "code": "248",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_johann_gevers",
+      "type": "Person",
+      "name": "Johann Gevers",
+      "properties": {
+        "name": "Johann Gevers",
+        "first_name": "Johann",
+        "last_name": "Gevers",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_johann_gevers_1",
+      "type": "PhoneNumber",
+      "name": "+41798829676",
+      "properties": {
+        "line_number": "+41798829676",
+        "e164": "+41798829676",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_leon_goshorn",
+      "type": "Person",
+      "name": "Leon Goshorn",
+      "properties": {
+        "name": "Leon Goshorn",
+        "first_name": "Leon",
+        "last_name": "Goshorn",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_leon_goshorn_1",
+      "type": "PhoneNumber",
+      "name": "19192104258",
+      "properties": {
+        "line_number": "19192104258",
+        "e164": "19192104258",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "org_brandco",
+      "type": "Organization",
+      "name": "Brandco",
+      "properties": {
+        "name": "Brandco",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_christine_kobelka",
+      "type": "Person",
+      "name": "Christine Kobelka",
+      "properties": {
+        "name": "Christine Kobelka",
+        "first_name": "Christine",
+        "last_name": "Kobelka",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_christine_kobelka_1",
+      "type": "PhoneNumber",
+      "name": "308-4334",
+      "properties": {
+        "line_number": "308-4334",
+        "e164": "+14153084334",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_kelly_hugunin",
+      "type": "Person",
+      "name": "Kelly Hugunin",
+      "properties": {
+        "name": "Kelly Hugunin",
+        "first_name": "Kelly",
+        "last_name": "Hugunin",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_kelly_hugunin_1",
+      "type": "PhoneNumber",
+      "name": "672-2088",
+      "properties": {
+        "line_number": "672-2088",
+        "e164": "+19196722088",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_khuguningmailcom",
+      "type": "EmailAddress",
+      "name": "khugunin@gmail.com",
+      "properties": {
+        "address": "khugunin@gmail.com",
+        "local_part": "khugunin",
+        "display_name": "Kelly Hugunin",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_joseph_keil",
+      "type": "Person",
+      "name": "Joseph Keil",
+      "properties": {
+        "name": "Joseph Keil",
+        "first_name": "Joseph",
+        "last_name": "Keil",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_joseph_keil_1",
+      "type": "PhoneNumber",
+      "name": "802-1720",
+      "properties": {
+        "line_number": "802-1720",
+        "e164": "+12028021720",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_jkeil777partcom",
+      "type": "EmailAddress",
+      "name": "jkeil@777part.com",
+      "properties": {
+        "address": "jkeil@777part.com",
+        "local_part": "jkeil",
+        "display_name": "Joseph Keil",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "domain_777partcom",
+      "type": "DomainName",
+      "name": "777part.com",
+      "properties": {
+        "name": "777part.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_dillon_wescousin",
+      "type": "Person",
+      "name": "Dillon WesCousin",
+      "properties": {
+        "name": "Dillon WesCousin",
+        "first_name": "Dillon",
+        "last_name": "WesCousin",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_dillon_wescousin_1",
+      "type": "PhoneNumber",
+      "name": "489-4547",
+      "properties": {
+        "line_number": "489-4547",
+        "e164": "+13034894547",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_303",
+      "type": "AreaCode",
+      "name": "303",
+      "properties": {
+        "code": "303",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_mike_yani",
+      "type": "Person",
+      "name": "Mike Yani",
+      "properties": {
+        "name": "Mike Yani",
+        "first_name": "Mike",
+        "last_name": "Yani",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_mike_yani_1",
+      "type": "PhoneNumber",
+      "name": "388-2257",
+      "properties": {
+        "line_number": "388-2257",
+        "e164": "+18083882257",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_808",
+      "type": "AreaCode",
+      "name": "808",
+      "properties": {
+        "code": "808",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_jeff_lynn",
+      "type": "Person",
+      "name": "Jeff Lynn",
+      "properties": {
+        "name": "Jeff Lynn",
+        "first_name": "Jeff",
+        "last_name": "Lynn",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_jeff_lynn_1",
+      "type": "PhoneNumber",
+      "name": "696-9014",
+      "properties": {
+        "line_number": "696-9014",
+        "e164": "+19196969014",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_jeff_lynn_2",
+      "type": "PhoneNumber",
+      "name": "224-2685",
+      "properties": {
+        "line_number": "224-2685",
+        "e164": "+19192242685",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_lynnjehotmailcom",
+      "type": "EmailAddress",
+      "name": "lynnje@hotmail.com",
+      "properties": {
+        "address": "lynnje@hotmail.com",
+        "local_part": "lynnje",
+        "display_name": "Jeff Lynn",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_paul_tippett",
+      "type": "Person",
+      "name": "Paul Tippett",
+      "properties": {
+        "name": "Paul Tippett",
+        "first_name": "Paul",
+        "last_name": "Tippett",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_paul_tippett_1",
+      "type": "PhoneNumber",
+      "name": "522-6599",
+      "properties": {
+        "line_number": "522-6599",
+        "e164": "+19195226599",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_kari_woodall",
+      "type": "Person",
+      "name": "Kari Woodall",
+      "properties": {
+        "name": "Kari Woodall",
+        "first_name": "Kari",
+        "last_name": "Woodall",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_kari_woodall_1",
+      "type": "PhoneNumber",
+      "name": "239-1457",
+      "properties": {
+        "line_number": "239-1457",
+        "e164": "+16082391457",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_608",
+      "type": "AreaCode",
+      "name": "608",
+      "properties": {
+        "code": "608",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_dev_gupta",
+      "type": "Person",
+      "name": "Dev Gupta",
+      "properties": {
+        "name": "Dev Gupta",
+        "first_name": "Dev",
+        "last_name": "Gupta",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_dev_gupta_1",
+      "type": "PhoneNumber",
+      "name": "518-6699",
+      "properties": {
+        "line_number": "518-6699",
+        "e164": "+14155186699",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_donovan_simmons",
+      "type": "Person",
+      "name": "Donovan Simmons",
+      "properties": {
+        "name": "Donovan Simmons",
+        "first_name": "Donovan",
+        "last_name": "Simmons",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_donovan_simmons_1",
+      "type": "PhoneNumber",
+      "name": "417-9945",
+      "properties": {
+        "line_number": "417-9945",
+        "e164": "+15124179945",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_512",
+      "type": "AreaCode",
+      "name": "512",
+      "properties": {
+        "code": "512",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_dmsimmonshotmailcom",
+      "type": "EmailAddress",
+      "name": "dmsimmons@hotmail.com",
+      "properties": {
+        "address": "dmsimmons@hotmail.com",
+        "local_part": "dmsimmons",
+        "display_name": "Donovan Simmons",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_donovansimmonsyahoocom",
+      "type": "EmailAddress",
+      "name": "donovansimmons@yahoo.com",
+      "properties": {
+        "address": "donovansimmons@yahoo.com",
+        "local_part": "donovansimmons",
+        "display_name": "Donovan Simmons",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "person_isabella_yani",
+      "type": "Person",
+      "name": "Isabella Yani",
+      "properties": {
+        "name": "Isabella Yani",
+        "first_name": "Isabella",
+        "last_name": "Yani",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "phone_isabella_yani_1",
+      "type": "PhoneNumber",
+      "name": "284-5963",
+      "properties": {
+        "line_number": "284-5963",
+        "e164": "+16022845963",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "area_602",
+      "type": "AreaCode",
+      "name": "602",
+      "properties": {
+        "code": "602",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "id": "email_isabellayaniyahoocom",
+      "type": "EmailAddress",
+      "name": "isabellayani@yahoo.com",
+      "properties": {
+        "address": "isabellayani@yahoo.com",
+        "local_part": "isabellayani",
+        "display_name": "Isabella Yani",
+        "stream_id": "stream_data_contacts_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "person_fauzia_khanani",
+      "target_id": "phone_fauzia_khanani_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_fauzia_khanani_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_fauzia_khanani_1",
+      "target_id": "area_510",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_fauzia_khanani",
+      "target_id": "email_fauziakhananigmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_fauziakhananigmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_fauzia_khanani",
+      "target_id": "addr_fauzia_khanani_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_fauzia_khanani_1",
+      "target_id": "street_627_beacon_st",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_fauzia_khanani_1",
+      "target_id": "city_oakland",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_oakland",
+      "target_id": "state_ca",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_ca",
+      "target_id": "country_united_states",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_fauzia_khanani_1",
+      "target_id": "postal_code_94610",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_wes_mcalister",
+      "target_id": "phone_wes_mcalister_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_wes_mcalister_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_wes_mcalister_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_paul_mendelson",
+      "target_id": "phone_paul_mendelson_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_paul_mendelson_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_paul_mendelson_1",
+      "target_id": "area_215",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_paul_mendelson",
+      "target_id": "phone_paul_mendelson_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_paul_mendelson_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_paul_mendelson_2",
+      "target_id": "area_215",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_paul_mendelson",
+      "target_id": "addr_paul_mendelson_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_paul_mendelson_1",
+      "target_id": "street_201_clover_lane",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_paul_mendelson_1",
+      "target_id": "city_ambler",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_ambler",
+      "target_id": "state_pa",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_pa",
+      "target_id": "country_united_states",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_paul_mendelson_1",
+      "target_id": "postal_code_19002",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_matt_schonwalder",
+      "target_id": "phone_matt_schonwalder_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_matt_schonwalder_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_matt_schonwalder_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_matt_schonwalder",
+      "target_id": "email_mschonwaldergmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_mschonwaldergmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_trish_hugunin",
+      "target_id": "phone_trish_hugunin_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_trish_hugunin_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_trish_hugunin_1",
+      "target_id": "area_703",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_muharem_hrnjadovic",
+      "target_id": "phone_muharem_hrnjadovic_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_muharem_hrnjadovic",
+      "target_id": "email_muharemhrnjadovicmonetasnet",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_muharemhrnjadovicmonetasnet",
+      "target_id": "domain_monetasnet",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_muharem_hrnjadovic",
+      "target_id": "email_muharemmonetasnet",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_muharemmonetasnet",
+      "target_id": "domain_monetasnet",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_nicola_stewart",
+      "target_id": "phone_nicola_stewart_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_nicola_stewart_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_nicola_stewart_1",
+      "target_id": "area_510",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_nicola_stewart",
+      "target_id": "email_nicolajstewartgmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_nicolajstewartgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_nicola_stewart",
+      "target_id": "email_nicolastewartucsfmedctrorg",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_nicolastewartucsfmedctrorg",
+      "target_id": "domain_ucsfmedctrorg",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_nicola_stewart",
+      "target_id": "addr_nicola_stewart_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_nicola_stewart_1",
+      "target_id": "street_1564_dale_ave_san_mateo_ca_94401",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_junior_fernandes",
+      "target_id": "phone_junior_fernandes_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_junior_fernandes_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_junior_fernandes_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_junior_fernandes",
+      "target_id": "phone_junior_fernandes_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_junior_fernandes_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_junior_fernandes_2",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_brent_wes",
+      "target_id": "phone_brent_wes_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_brent_wes_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_brent_wes_1",
+      "target_id": "area_336",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_steve_gibson",
+      "target_id": "phone_steve_gibson_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_gibson_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_gibson_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_graham_tonkin",
+      "target_id": "phone_graham_tonkin_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_muhamed_sabanovic",
+      "target_id": "phone_muhamed_sabanovic_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_david_pfifferling",
+      "target_id": "phone_david_pfifferling_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_david_pfifferling_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_david_pfifferling_1",
+      "target_id": "area_571",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_meghan_morris",
+      "target_id": "email_meghanmorrisdukeschoolorg",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_meghanmorrisdukeschoolorg",
+      "target_id": "domain_dukeschoolorg",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_karen_depolo",
+      "target_id": "phone_karen_depolo_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_karen_depolo_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_karen_depolo_1",
+      "target_id": "area_267",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_karen_depolo",
+      "target_id": "email_kdepologmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_kdepologmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_israel_abitbol",
+      "target_id": "phone_israel_abitbol_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_israel_abitbol_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_israel_abitbol_1",
+      "target_id": "area_910",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_mike_frank",
+      "target_id": "phone_mike_frank_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_mike_frank_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_mike_frank_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_marc_montoro",
+      "target_id": "phone_marc_montoro_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_marc_montoro_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_marc_montoro_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_marc_montoro",
+      "target_id": "phone_marc_montoro_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_marc_montoro_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_marc_montoro_2",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_marc_montoro",
+      "target_id": "email_mmontorowralcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_mmontorowralcom",
+      "target_id": "domain_wralcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_warren_peters",
+      "target_id": "phone_warren_peters_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_warren_peters_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_warren_peters_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_warren_peters",
+      "target_id": "phone_warren_peters_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_warren_peters_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_warren_peters_2",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_warren_peters",
+      "target_id": "email_wpetersncrrcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_wpetersncrrcom",
+      "target_id": "domain_ncrrcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_patrick_heffernan",
+      "target_id": "phone_patrick_heffernan_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_patrick_heffernan_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_patrick_heffernan_1",
+      "target_id": "area_561",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_patrick_heffernan",
+      "target_id": "phone_patrick_heffernan_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_patrick_heffernan_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_patrick_heffernan_2",
+      "target_id": "area_561",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_patrick_heffernan",
+      "target_id": "phone_patrick_heffernan_3",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_patrick_heffernan_3",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_patrick_heffernan_3",
+      "target_id": "area_904",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_patrick_heffernan",
+      "target_id": "email_heffman07hotmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_heffman07hotmailcom",
+      "target_id": "domain_hotmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_patrick_heffernan",
+      "target_id": "email_patrickdheffernanusarmymil",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_patrickdheffernanusarmymil",
+      "target_id": "domain_usarmymil",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_patrick_heffernan",
+      "target_id": "addr_patrick_heffernan_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_patrick_heffernan_1",
+      "target_id": "street_3845_paddington_place",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_patrick_heffernan_1",
+      "target_id": "city_st_augustine",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_st_augustine",
+      "target_id": "state_fl",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_fl",
+      "target_id": "country_us",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_patrick_heffernan_1",
+      "target_id": "postal_code_32092",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_patrick_heffernan",
+      "target_id": "addr_patrick_heffernan_2",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_patrick_heffernan_2",
+      "target_id": "street_3845_paddington_placenst_augustine_fl_32092",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kevin_murphy",
+      "target_id": "phone_kevin_murphy_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kevin_murphy_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kevin_murphy_1",
+      "target_id": "area_202",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kevin_murphy",
+      "target_id": "phone_kevin_murphy_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kevin_murphy_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kevin_murphy_2",
+      "target_id": "area_404",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kevin_murphy",
+      "target_id": "email_kevman00hotmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_kevman00hotmailcom",
+      "target_id": "domain_hotmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kevin_murphy",
+      "target_id": "email_kevman000gmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_kevman000gmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kevin_murphy",
+      "target_id": "addr_kevin_murphy_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_kevin_murphy_1",
+      "target_id": "street_414_constitution_ave_ne",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_kevin_murphy_1",
+      "target_id": "city_washington_dc",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_washington_dc",
+      "target_id": "state_dc",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_dc",
+      "target_id": "country_united_states",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "phone_drew_sechrist_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_drew_sechrist_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_drew_sechrist_1",
+      "target_id": "area_415",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "phone_drew_sechrist_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_drew_sechrist_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_drew_sechrist_2",
+      "target_id": "area_415",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "phone_drew_sechrist_3",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_drew_sechrist_3",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_drew_sechrist_3",
+      "target_id": "area_415",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "phone_drew_sechrist_4",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "email_dsechristsalesforcecom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_dsechristsalesforcecom",
+      "target_id": "domain_salesforcecom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "email_drewsechristgmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_drewsechristgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "email_drewkuuzuucom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_drewkuuzuucom",
+      "target_id": "domain_kuuzuucom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "org_salesforcecom_inc",
+      "relation": "employed_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "addr_drew_sechrist_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_drew_sechrist_1",
+      "target_id": "street_0810_door_85_lagunan1998_broadway_1106",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_drew_sechrist_1",
+      "target_id": "city_san_francisco",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_san_francisco",
+      "target_id": "state_ca",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "addr_drew_sechrist_2",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_drew_sechrist_2",
+      "target_id": "street_address",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_drew_sechrist_2",
+      "target_id": "city_san_francisco",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_drew_sechrist",
+      "target_id": "addr_drew_sechrist_3",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_drew_sechrist_3",
+      "target_id": "street_1998_broadway_1106_laguna_nsan_francisco_can0810_door_85",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_grant_service",
+      "target_id": "phone_grant_service_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_grant_service_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_grant_service_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jordan_naveh",
+      "target_id": "phone_jordan_naveh_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jordan_naveh_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jordan_naveh_1",
+      "target_id": "area_412",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jordan_naveh",
+      "target_id": "email_jordannavehgmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_jordannavehgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_damon_tweedy",
+      "target_id": "phone_damon_tweedy_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_damon_tweedy_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_damon_tweedy_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jon_thorpe",
+      "target_id": "phone_jon_thorpe_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jon_thorpe_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jon_thorpe_1",
+      "target_id": "area_407",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jon_thorpe",
+      "target_id": "phone_jon_thorpe_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jon_thorpe_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jon_thorpe_2",
+      "target_id": "area_407",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jon_thorpe",
+      "target_id": "email_jonthrpyahoocom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_jonthrpyahoocom",
+      "target_id": "domain_yahoocom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jon_thorpe",
+      "target_id": "addr_jon_thorpe_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_jon_thorpe_1",
+      "target_id": "street_2023_new_stonecastle_terrace",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_jon_thorpe_1",
+      "target_id": "city_winter_park",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_winter_park",
+      "target_id": "state_fl",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_fl",
+      "target_id": "country_united_states",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_andrew_dykers",
+      "target_id": "phone_andrew_dykers_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_andrew_dykers_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_andrew_dykers_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_andrew_dykers",
+      "target_id": "email_andrewdykershotmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_andrewdykershotmailcom",
+      "target_id": "domain_hotmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_andrew_dykers",
+      "target_id": "addr_andrew_dykers_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_andrew_dykers_1",
+      "target_id": "street_310_1208_mlk_blvd",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_andrew_dykers_1",
+      "target_id": "city_chapel_hill",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_chapel_hill",
+      "target_id": "state_nc",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_nc",
+      "target_id": "country_united_states",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_andrew_dykers_1",
+      "target_id": "postal_code_27514",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_andrew_dykers",
+      "target_id": "addr_andrew_dykers_2",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_andrew_dykers_2",
+      "target_id": "street_1208_mlk_blvd_310nchapel_hill_ncn27514",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_wes_brown",
+      "target_id": "phone_wes_brown_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_wes_brown_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_wes_brown_1",
+      "target_id": "area_678",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_dan_vanhemert",
+      "target_id": "phone_dan_vanhemert_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dan_vanhemert_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dan_vanhemert_1",
+      "target_id": "area_720",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_steve_sokolow",
+      "target_id": "phone_steve_sokolow_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_sokolow_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_sokolow_1",
+      "target_id": "area_609",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_monica_martini",
+      "target_id": "email_mmartini2003hotmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_mmartini2003hotmailcom",
+      "target_id": "domain_hotmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_dave_moore",
+      "target_id": "phone_dave_moore_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dave_moore_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dave_moore_1",
+      "target_id": "area_650",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_john_sefler",
+      "target_id": "phone_john_sefler_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_john_sefler_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_john_sefler_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_john_sefler",
+      "target_id": "email_johnsefleryahoocom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_johnsefleryahoocom",
+      "target_id": "domain_yahoocom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_john_sefler",
+      "target_id": "email_jseflerredhatcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_jseflerredhatcom",
+      "target_id": "domain_redhatcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_ian_truslove",
+      "target_id": "phone_ian_truslove_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_ian_truslove_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_ian_truslove_1",
+      "target_id": "area_775",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_ian_truslove",
+      "target_id": "email_iantruslovegmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_iantruslovegmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jason_brown",
+      "target_id": "phone_jason_brown_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jason_brown_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jason_brown_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jason_brown",
+      "target_id": "email_jayson2000009yahoocom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_jayson2000009yahoocom",
+      "target_id": "domain_yahoocom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joe_guetler",
+      "target_id": "phone_joe_guetler_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_joe_guetler_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_joe_guetler_1",
+      "target_id": "area_773",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joe_guetler",
+      "target_id": "email_jguetlergmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_jguetlergmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joe_guetler",
+      "target_id": "email_joeaxiomadvertisingcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_joeaxiomadvertisingcom",
+      "target_id": "domain_axiomadvertisingcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_russell_babb",
+      "target_id": "phone_russell_babb_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_russell_babb_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_russell_babb_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_russell_babb",
+      "target_id": "phone_russell_babb_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_russell_babb_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_russell_babb_2",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_russell_babb",
+      "target_id": "phone_russell_babb_3",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_russell_babb_3",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_russell_babb_3",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_russell_babb",
+      "target_id": "email_russell_babbyahoocom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_russell_babbyahoocom",
+      "target_id": "domain_yahoocom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_josh_hirsch",
+      "target_id": "phone_josh_hirsch_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_josh_hirsch_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_josh_hirsch_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joshua_charles_thomson",
+      "target_id": "phone_joshua_charles_thomson_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_joshua_charles_thomson_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_joshua_charles_thomson_1",
+      "target_id": "area_917",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joshua_charles_thomson",
+      "target_id": "email_jctmauiyahoocom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_jctmauiyahoocom",
+      "target_id": "domain_yahoocom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joshua_charles_thomson",
+      "target_id": "addr_joshua_charles_thomson_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_joshua_charles_thomson_1",
+      "target_id": "street_address",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_joshua_charles_thomson_1",
+      "target_id": "city_chilmark",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_chilmark",
+      "target_id": "state_ma",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_ma",
+      "target_id": "country_us",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joshua_charles_thomson",
+      "target_id": "addr_joshua_charles_thomson_2",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_joshua_charles_thomson_2",
+      "target_id": "street_address",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_joshua_charles_thomson_2",
+      "target_id": "city_chilmark",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_chilmark",
+      "target_id": "state_massachusetts",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_massachusetts",
+      "target_id": "country_us",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_stephenie_gordon",
+      "target_id": "phone_stephenie_gordon_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_stephenie_gordon_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_stephenie_gordon_1",
+      "target_id": "area_404",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_stephenie_gordon",
+      "target_id": "email_stephenieschlesingerassociatescom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_stephenieschlesingerassociatescom",
+      "target_id": "domain_schlesingerassociatescom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_stephenie_gordon",
+      "target_id": "addr_stephenie_gordon_1",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_stephenie_gordon_1",
+      "target_id": "street_2309_capehart_circle",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "addr_stephenie_gordon_1",
+      "target_id": "city_atlanta",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "city_atlanta",
+      "target_id": "state_ga",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "state_ga",
+      "target_id": "country_united_states",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_ron_unger",
+      "target_id": "phone_ron_unger_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_ron_unger_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_ron_unger_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_ron_unger",
+      "target_id": "email_ronungerworksmartcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_ronungerworksmartcom",
+      "target_id": "domain_worksmartcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_mike_hoitomt",
+      "target_id": "phone_mike_hoitomt_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_mike_hoitomt_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_mike_hoitomt_1",
+      "target_id": "area_715",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_ella_latreille",
+      "target_id": "phone_ella_latreille_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_ella_latreille",
+      "target_id": "org_allstate",
+      "relation": "employed_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_magali_neighboor_lamarre",
+      "target_id": "phone_magali_neighboor_lamarre_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_magali_neighboor_lamarre_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_magali_neighboor_lamarre_1",
+      "target_id": "area_954",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_david_moody",
+      "target_id": "phone_david_moody_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_david_moody_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_david_moody_1",
+      "target_id": "area_336",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_david_moody",
+      "target_id": "org_bioclean",
+      "relation": "employed_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_vincenzo_di_somma",
+      "target_id": "phone_vincenzo_di_somma_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jesus_rodriguez",
+      "target_id": "phone_jesus_rodriguez_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jesus_rodriguez_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jesus_rodriguez_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jesus_rodriguez",
+      "target_id": "org_greenstar_landscaping",
+      "relation": "employed_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_robin_robinson",
+      "target_id": "email_robinrobinsonoutlookcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_robinrobinsonoutlookcom",
+      "target_id": "domain_outlookcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_robin_robinson",
+      "target_id": "org_masters_swimmer",
+      "relation": "employed_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_steve_bonack",
+      "target_id": "phone_steve_bonack_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_bonack_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_bonack_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_steve_bonack",
+      "target_id": "phone_steve_bonack_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_bonack_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_bonack_2",
+      "target_id": "area_704",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_steve_bonack",
+      "target_id": "phone_steve_bonack_3",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_bonack_3",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_steve_bonack_3",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_andrea_abatemarco",
+      "target_id": "phone_andrea_abatemarco_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_andrea_abatemarco_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_andrea_abatemarco_1",
+      "target_id": "area_248",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_johann_gevers",
+      "target_id": "phone_johann_gevers_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_leon_goshorn",
+      "target_id": "phone_leon_goshorn_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_leon_goshorn",
+      "target_id": "org_brandco",
+      "relation": "employed_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_christine_kobelka",
+      "target_id": "phone_christine_kobelka_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_christine_kobelka_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_christine_kobelka_1",
+      "target_id": "area_415",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kelly_hugunin",
+      "target_id": "phone_kelly_hugunin_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kelly_hugunin_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kelly_hugunin_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kelly_hugunin",
+      "target_id": "email_khuguningmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_khuguningmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joseph_keil",
+      "target_id": "phone_joseph_keil_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_joseph_keil_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_joseph_keil_1",
+      "target_id": "area_202",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_joseph_keil",
+      "target_id": "email_jkeil777partcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_jkeil777partcom",
+      "target_id": "domain_777partcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_dillon_wescousin",
+      "target_id": "phone_dillon_wescousin_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dillon_wescousin_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dillon_wescousin_1",
+      "target_id": "area_303",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_mike_yani",
+      "target_id": "phone_mike_yani_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_mike_yani_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_mike_yani_1",
+      "target_id": "area_808",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jeff_lynn",
+      "target_id": "phone_jeff_lynn_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jeff_lynn_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jeff_lynn_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jeff_lynn",
+      "target_id": "phone_jeff_lynn_2",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jeff_lynn_2",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_jeff_lynn_2",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_jeff_lynn",
+      "target_id": "email_lynnjehotmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_lynnjehotmailcom",
+      "target_id": "domain_hotmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_paul_tippett",
+      "target_id": "phone_paul_tippett_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_paul_tippett_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_paul_tippett_1",
+      "target_id": "area_919",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_kari_woodall",
+      "target_id": "phone_kari_woodall_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kari_woodall_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_kari_woodall_1",
+      "target_id": "area_608",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_dev_gupta",
+      "target_id": "phone_dev_gupta_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dev_gupta_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_dev_gupta_1",
+      "target_id": "area_415",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_donovan_simmons",
+      "target_id": "phone_donovan_simmons_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_donovan_simmons_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_donovan_simmons_1",
+      "target_id": "area_512",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_donovan_simmons",
+      "target_id": "email_dmsimmonshotmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_dmsimmonshotmailcom",
+      "target_id": "domain_hotmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_donovan_simmons",
+      "target_id": "email_donovansimmonsyahoocom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_donovansimmonsyahoocom",
+      "target_id": "domain_yahoocom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_isabella_yani",
+      "target_id": "phone_isabella_yani_1",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_isabella_yani_1",
+      "target_id": "cc_1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "phone_isabella_yani_1",
+      "target_id": "area_602",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "person_isabella_yani",
+      "target_id": "email_isabellayaniyahoocom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    },
+    {
+      "source_id": "email_isabellayaniyahoocom",
+      "target_id": "domain_yahoocom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_contacts_v1"
+      }
+    }
+  ]
+}

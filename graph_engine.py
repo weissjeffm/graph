@@ -78,6 +78,22 @@ class GraphEngine:
         edges_count = 0
 
         # Phase 1: Nodes
+        stream_id = data.get("stream_id")
+        if stream_id:
+            stream_name = data.get("name") or stream_id
+            stream_props = {
+                "stream_id": stream_id,
+                "description": data.get("description", ""),
+                "icon": data.get("icon", "📦")
+            }
+            self.upsert_node(
+                node_id=stream_id,
+                node_type="SchemaStream",
+                name=stream_name,
+                properties=stream_props
+            )
+            nodes_count += 1
+
         for n in data.get("nodes", []):
             self.upsert_node(
                 node_id=n.get("id"),
@@ -88,6 +104,26 @@ class GraphEngine:
             nodes_count += 1
 
         # Phase 2: Edges
+        if stream_id:
+            for n in data.get("nodes", []):
+                ntype = n.get("type")
+                if ntype in ("NodeType", "Type"):
+                    self.upsert_edge(
+                        source_id=stream_id,
+                        target_id=n.get("id"),
+                        relation="defines_type",
+                        properties={"stream_id": stream_id}
+                    )
+                    edges_count += 1
+                elif ntype in ("RelationType", "DerivedRelation"):
+                    self.upsert_edge(
+                        source_id=stream_id,
+                        target_id=n.get("id"),
+                        relation="defines_relation",
+                        properties={"stream_id": stream_id}
+                    )
+                    edges_count += 1
+
         for e in data.get("edges", []):
             self.upsert_edge(
                 source_id=e["source_id"],
@@ -124,6 +160,22 @@ class GraphEngine:
 
         # Phase 1: Upsert all nodes across all files first
         for data in payloads:
+            stream_id = data.get("stream_id")
+            if stream_id:
+                stream_name = data.get("name") or stream_id
+                stream_props = {
+                    "stream_id": stream_id,
+                    "description": data.get("description", ""),
+                    "icon": data.get("icon", "📦")
+                }
+                self.upsert_node(
+                    node_id=stream_id,
+                    node_type="SchemaStream",
+                    name=stream_name,
+                    properties=stream_props
+                )
+                nodes_count += 1
+
             for n in data.get("nodes", []):
                 self.upsert_node(
                     node_id=n.get("id"),
@@ -135,6 +187,27 @@ class GraphEngine:
 
         # Phase 2: Upsert all edges across all files
         for data in payloads:
+            stream_id = data.get("stream_id")
+            if stream_id:
+                for n in data.get("nodes", []):
+                    ntype = n.get("type")
+                    if ntype in ("NodeType", "Type"):
+                        self.upsert_edge(
+                            source_id=stream_id,
+                            target_id=n.get("id"),
+                            relation="defines_type",
+                            properties={"stream_id": stream_id}
+                        )
+                        edges_count += 1
+                    elif ntype in ("RelationType", "DerivedRelation"):
+                        self.upsert_edge(
+                            source_id=stream_id,
+                            target_id=n.get("id"),
+                            relation="defines_relation",
+                            properties={"stream_id": stream_id}
+                        )
+                        edges_count += 1
+
             for e in data.get("edges", []):
                 self.upsert_edge(
                     source_id=e["source_id"],
@@ -204,20 +277,26 @@ class GraphEngine:
 
     def is_registered_relation(self, relation: str) -> bool:
         """Checks whether a relation name is formally declared in the schema or as an inverse."""
-        if not self._registered_relations_cache:
+        if not hasattr(self, "_registered_relations_cache") or self._registered_relations_cache is None:
             self.refresh_relation_cache()
+        if relation in self._registered_relations_cache or relation in self._inverses_cache:
+            return True
+        # Live fallback check: re-query DB to catch relations added live
+        self.refresh_relation_cache()
         return relation in self._registered_relations_cache or relation in self._inverses_cache
 
     def is_symmetric_relation(self, relation: str) -> bool:
         """Checks whether a relation is symmetric (undirected, e.g. spouse_of)."""
-        if not self._registered_relations_cache:
+        if not hasattr(self, "_symmetric_cache") or self._symmetric_cache is None:
             self.refresh_relation_cache()
+        if relation in self._symmetric_cache:
+            return True
+        self.refresh_relation_cache()
         return relation in self._symmetric_cache
 
     def get_registered_relations(self) -> List[str]:
         """Returns a sorted list of registered RelationType, DerivedRelation, and declared inverse names."""
-        if not self._registered_relations_cache:
-            self.refresh_relation_cache()
+        self.refresh_relation_cache()
         return sorted(list(self._registered_relations_cache | set(self._inverses_cache.keys())))
 
     def register_relation_type(self, name: str, properties: Optional[Dict[str, Any]] = None) -> str:
@@ -290,8 +369,9 @@ class GraphEngine:
                     # Check for standard composite value conventions
                     if "start" in val and "end" in val:
                         return f"{val['start']} → {val['end']}"
-                    if "lat" in val and "lng" in val:
-                        return f"({val['lat']}, {val['lng']})"
+                    if "lat" in val and ("lng" in val or "lon" in val):
+                        lng_val = val.get("lng", val.get("lon"))
+                        return f"({val['lat']}, {lng_val})"
                     if "amount" in val:
                         curr = val.get("currency", "USD")
                         return f"{val['amount']} {curr}"
@@ -316,17 +396,18 @@ class GraphEngine:
 
     def get_type_fields(self, type_name_or_id: str) -> List[Dict[str, Any]]:
         """
-        Returns declared fields for a NodeType or ValueType from schema :has_field edges.
+        Returns declared fields for a NodeType or ValueType from schema :has_field edges,
+        with fallback to inspecting properties.fields on the schema node itself.
         """
         sql = """
         SELECT e.properties as edge_props, v.name as target_type, v.properties as target_props
         FROM edges e
         JOIN nodes n ON e.source_id = n.id
         JOIN nodes v ON e.target_id = v.id
-        WHERE (n.name = ? OR n.id = ? OR n.id = ('node_' || lower(?))) AND e.relation = 'has_field';
+        WHERE (n.name = ? OR n.id = ? OR n.id = ('node_' || lower(?)) OR n.id = ('val_' || lower(?)) OR n.id = ('val_' || replace(lower(?), ' ', '_'))) AND e.relation = 'has_field';
         """
         try:
-            rows = self.conn.execute(sql, (type_name_or_id, type_name_or_id, type_name_or_id)).fetchall()
+            rows = self.conn.execute(sql, (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id)).fetchall()
             fields = []
             for r in rows:
                 eprops = json.loads(r["edge_props"] or "{}")
@@ -338,6 +419,56 @@ class GraphEngine:
                     "primitive": vprops.get("primitive", False),
                     "description": eprops.get("description") or vprops.get("description", "")
                 })
+            if not fields:
+                # Fallback: check schema node's properties for a declared 'fields' dictionary
+                node_row = self.conn.execute(
+                    "SELECT properties FROM nodes WHERE (name = ? OR id = ? OR id = ('node_' || lower(?)) OR id = ('val_' || lower(?)) OR id = ('val_' || replace(lower(?), ' ', '_'))) AND type IN ('NodeType', 'Type', 'ValueType') LIMIT 1;",
+                    (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id)
+                ).fetchone()
+                if node_row and node_row["properties"]:
+                    p = json.loads(node_row["properties"])
+                    if "fields" in p and isinstance(p["fields"], dict):
+                        for fname, fdef in p["fields"].items():
+                            fdef_str = str(fdef).strip()
+                            fdef_l = fdef_str.lower()
+                            req = "required" in fdef_l
+                            m = re.match(r'^([a-zA-Z0-9_<>]+)', fdef_str)
+                            token = m.group(1).lower() if m else fdef_l
+                            if token in ("geopoint", "geo_point") or "geopoint" in fdef_l or "geo_point" in fdef_l:
+                                ftype = "GeoPoint"
+                            elif token in ("money", "currency") or "money" in fdef_l:
+                                ftype = "Money"
+                            elif token in ("timerange", "time_range") or "timerange" in fdef_l or "time_range" in fdef_l:
+                                ftype = "TimeRange"
+                            elif token in ("int", "integer"):
+                                ftype = "Integer"
+                            elif token in ("float", "number", "decimal", "double"):
+                                ftype = "Float"
+                            elif token in ("bool", "boolean"):
+                                ftype = "Boolean"
+                            elif token in ("date", "datetime", "timestamp"):
+                                ftype = "DateTime"
+                            elif token in ("json", "dict", "map"):
+                                ftype = "JSON"
+                            elif "int" in fdef_l and "point" not in fdef_l:
+                                ftype = "Integer"
+                            elif "float" in fdef_l or "decimal" in fdef_l:
+                                ftype = "Float"
+                            elif "bool" in fdef_l:
+                                ftype = "Boolean"
+                            elif "date" in fdef_l or "time" in fdef_l:
+                                ftype = "DateTime"
+                            elif "json" in fdef_l or "dict" in fdef_l:
+                                ftype = "JSON"
+                            else:
+                                ftype = "String"
+                            fields.append({
+                                "name": fname,
+                                "type": ftype,
+                                "required": req,
+                                "primitive": ftype in ("String", "Integer", "Float", "Boolean", "DateTime", "JSON"),
+                                "description": str(fdef)
+                            })
             return fields
         except Exception:
             return []
@@ -346,6 +477,34 @@ class GraphEngine:
         """
         Returns a dictionary of dummy/starter properties for a NodeType based on schema declarations.
         """
+        if type_name_or_id == "NodeType":
+            return {
+                "name": "Vehicle",
+                "description": "A motorized passenger vehicle",
+                "format_string": "$make $model ($year)",
+                "aliases": "Car, Automobile",
+                "fields": {
+                    "make": "string (required)",
+                    "model": "string (required)",
+                    "year": "integer (optional)"
+                }
+            }
+        elif type_name_or_id == "RelationType":
+            return {
+                "name": "owns",
+                "description": "Indicates ownership of an asset",
+                "inverse": "owned_by",
+                "symmetric": False,
+                "aliases": "possesses, holds"
+            }
+        elif type_name_or_id == "ValueType":
+            return {
+                "name": "Rating",
+                "description": "Star rating score from 1 to 5",
+                "primitive": True,
+                "format_string": "$score"
+            }
+
         fields = self.get_type_fields(type_name_or_id)
         if not fields:
             # Fallback: check if node has format_string or field declarations in properties
@@ -389,7 +548,7 @@ class GraphEngine:
                 if "death" in fn_l: return ""
                 return "2026-09-13T12:00:00Z"
             elif ft == "GeoPoint":
-                return {"lat": 40.7128, "lng": -74.0060}
+                return {"lat": 0.0, "lng": 0.0}
             elif ft == "Money":
                 return {"amount": 25.0, "currency": "USD"}
             elif ft == "TimeRange":
@@ -481,10 +640,23 @@ class GraphEngine:
         If name is omitted, it is computed using the Type's format_string and properties.
         Returns the node_id.
         """
-        if not node_id:
-            node_id = self.generate_node_id(node_type)
         if properties is None:
             properties = {}
+
+        if not node_id:
+            raw_name = name or properties.get("name", "")
+            if node_type == "NodeType" and raw_name:
+                cname = re.sub(r'[^a-zA-Z0-9_]', '', str(raw_name).lower())
+                node_id = f"node_{cname}" if cname else self.generate_node_id(node_type)
+            elif node_type == "RelationType" and raw_name:
+                cname = re.sub(r'[^a-zA-Z0-9_]', '', str(raw_name).lower())
+                node_id = f"rel_{cname}" if cname else self.generate_node_id(node_type)
+            elif node_type == "ValueType" and raw_name:
+                cname = re.sub(r'[^a-zA-Z0-9_]', '', str(raw_name).lower())
+                node_id = f"val_{cname}" if cname else self.generate_node_id(node_type)
+            else:
+                node_id = self.generate_node_id(node_type)
+
         if not name:
             name = self.format_node_label(node_type, properties, fallback_name="", node_id=node_id)
             
@@ -499,6 +671,72 @@ class GraphEngine:
             updated_at = unixepoch();
         """
         self.conn.execute(sql, (node_id, node_type, name, props_json))
+
+        # Auto-sync :has_field edges if creating a NodeType or ValueType with declared fields
+        if node_type in ("NodeType", "ValueType") and "fields" in properties:
+            fields_def = properties["fields"]
+            if isinstance(fields_def, str):
+                try:
+                    fields_def = json.loads(fields_def)
+                except Exception:
+                    fields_def = {}
+            if isinstance(fields_def, dict):
+                for fname, ftype_val in fields_def.items():
+                    f_raw = str(ftype_val).strip()
+                    f_clean = f_raw.lower()
+                    req = "required" in f_clean
+                    m = re.match(r'^([a-zA-Z0-9_<>]+)', f_raw)
+                    token = m.group(1).lower() if m else f_clean
+
+                    target_val = "val_string"
+                    if token in ("geopoint", "geo_point") or "geopoint" in f_clean or "geo_point" in f_clean:
+                        target_val = "val_geo_point"
+                    elif token in ("timerange", "time_range") or "timerange" in f_clean or "time_range" in f_clean:
+                        target_val = "val_time_range"
+                    elif token in ("money", "currency") or "money" in f_clean:
+                        target_val = "val_money"
+                    elif token in ("int", "integer"):
+                        target_val = "val_integer"
+                    elif token in ("float", "number", "decimal", "double"):
+                        target_val = "val_float"
+                    elif token in ("bool", "boolean"):
+                        target_val = "val_boolean"
+                    elif token in ("date", "datetime", "timestamp"):
+                        target_val = "val_datetime"
+                    elif token in ("json", "dict", "map"):
+                        target_val = "val_json"
+                    elif "int" in f_clean and "point" not in f_clean:
+                        target_val = "val_integer"
+                    elif "float" in f_clean or "decimal" in f_clean:
+                        target_val = "val_float"
+                    elif "bool" in f_clean:
+                        target_val = "val_boolean"
+                    elif "date" in f_clean or "time" in f_clean:
+                        target_val = "val_datetime"
+                    elif "json" in f_clean or "dict" in f_clean:
+                        target_val = "val_json"
+                    elif "string" in f_clean or "text" in f_clean:
+                        target_val = "val_string"
+                    else:
+                        custom_cand = f"val_{token}"
+                        if self.conn.execute("SELECT 1 FROM nodes WHERE id = ?;", (custom_cand,)).fetchone():
+                            target_val = custom_cand
+                    target_exists = self.conn.execute("SELECT 1 FROM nodes WHERE id = ?;", (target_val,)).fetchone()
+                    if target_exists:
+                        try:
+                            self.upsert_edge(node_id, target_val, "has_field", {
+                                "name": fname,
+                                "required": req,
+                                "description": str(ftype_val)
+                            })
+                        except Exception:
+                            pass
+
+        if node_type in ("NodeType", "Type", "ValueType"):
+            self.refresh_format_cache()
+        if node_type in ("RelationType", "DerivedRelation", "Type"):
+            self.refresh_relation_cache()
+
         return node_id
 
     def upsert_edge(self, source_id: str, target_id: str, relation: str, properties: Optional[Dict[str, Any]] = None):
@@ -665,19 +903,19 @@ class GraphEngine:
 
     def get_schema_vocabulary(self) -> Dict[str, List[str]]:
         """Returns the dynamic vocabulary of all schema types, relations, value types, and property keys."""
-        # 1. Registered Schema NodeTypes and MetaTypes
-        meta_types = [r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes;").fetchall()]
-        seed_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type', 'ValueType');").fetchall()]
-        node_types = sorted(list(set(meta_types + seed_types)))
+        # 1. Value Types
+        value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]
+
+        # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType instances)
+        meta_types = [r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type != 'ValueType';").fetchall()]
+        seed_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()]
+        node_types = sorted(list((set(meta_types) | set(seed_types)) - set(value_types)))
             
-        # 2. Registered Schema RelationTypes, Inverses & DerivedRelations
+        # 3. Registered Schema RelationTypes, Inverses & DerivedRelations
         relations = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');").fetchall()]
         inverses = list(self.get_inverses_map().keys())
         edge_instances = [r[0] for r in self.conn.execute("SELECT DISTINCT relation FROM edges;").fetchall()]
         all_relations = sorted(list(set(relations + inverses + edge_instances)))
-
-        # 3. Value Types
-        value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]
 
         # 4. Property keys across all nodes
         keys = [r[0] for r in self.conn.execute("SELECT DISTINCT key FROM nodes, json_each(nodes.properties);").fetchall()]
@@ -688,6 +926,55 @@ class GraphEngine:
             "value_types": sorted(value_types),
             "property_keys": sorted(keys)
         }
+
+    def get_schema_streams(self) -> List[Dict[str, Any]]:
+        """Returns all SchemaStream nodes from the graph along with their declared node types and relation types."""
+        query = """
+            SELECT s.id, s.name, s.properties,
+                   (SELECT GROUP_CONCAT(n.name) FROM edges e JOIN nodes n ON e.target_id = n.id WHERE e.source_id = s.id AND e.relation = 'defines_type') as declared_types,
+                   (SELECT GROUP_CONCAT(r.name) FROM edges e2 JOIN nodes r ON e2.target_id = r.id WHERE e2.source_id = s.id AND e2.relation = 'defines_relation') as declared_relations
+            FROM nodes s
+            WHERE s.type = 'SchemaStream'
+            ORDER BY s.name ASC;
+        """
+        rows = self.conn.execute(query).fetchall()
+        streams = []
+        for r in rows:
+            props = json.loads(r["properties"] or "{}")
+            types = [t.strip() for t in (r["declared_types"] or "").split(",") if t.strip()]
+            relations = [t.strip() for t in (r["declared_relations"] or "").split(",") if t.strip()]
+            streams.append({
+                "id": r["id"],
+                "name": r["name"],
+                "icon": props.get("icon", "📦"),
+                "description": props.get("description", ""),
+                "declared_types": sorted(list(set(types))),
+                "declared_relations": sorted(list(set(relations))),
+                "properties": props
+            })
+        return streams
+
+    def get_stream_node_types(self, stream_id: str) -> List[str]:
+        """Returns all NodeType names declared by a given SchemaStream."""
+        query = """
+            SELECT DISTINCT n.name
+            FROM edges e
+            JOIN nodes n ON e.target_id = n.id
+            WHERE e.source_id = ? AND e.relation = 'defines_type';
+        """
+        rows = self.conn.execute(query, (stream_id,)).fetchall()
+        return [r["name"] for r in rows]
+
+    def get_stream_relation_types(self, stream_id: str) -> List[str]:
+        """Returns all RelationType and DerivedRelation names declared by a given SchemaStream."""
+        query = """
+            SELECT DISTINCT n.name
+            FROM edges e
+            JOIN nodes n ON e.target_id = n.id
+            WHERE e.source_id = ? AND e.relation = 'defines_relation';
+        """
+        rows = self.conn.execute(query, (stream_id,)).fetchall()
+        return [r["name"] for r in rows]
 
     def validate_dataset(self, data: Dict[str, Any]) -> Tuple[bool, List[str], List[str]]:
         """
@@ -707,7 +994,7 @@ class GraphEngine:
         warnings = []
 
         vocab = self.get_schema_vocabulary()
-        registered_node_types = set(vocab["node_types"])
+        registered_node_types = set(vocab["node_types"]) | set(vocab.get("value_types", [])) | {"ValueType"}
         registered_relations = set(vocab["edge_relations"])
 
         # Fetch required fields for all node types
@@ -782,6 +1069,8 @@ class GraphEngine:
         self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (node_id, node_id))
         self.conn.execute("DELETE FROM nodes WHERE id = ?;", (node_id,))
         self.conn.commit()
+        self.refresh_relation_cache()
+        self.refresh_format_cache()
 
     def delete_edge_by_id(self, edge_id: int):
         """Deletes a specific edge by its primary key ID."""

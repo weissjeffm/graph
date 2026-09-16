@@ -1,0 +1,3264 @@
+{
+  "name": "Primary Calendar Events",
+  "description": "Imported calendar schedule (40 events) with time ranges, recurrence rules, reminders, and attendees.",
+  "stream_id": "stream_data_calendar_v1",
+  "nodes": [
+    {
+      "id": "calendar_primary_calendar",
+      "type": "Calendar",
+      "name": "Primary Calendar",
+      "properties": {
+        "name": "Primary Calendar",
+        "is_primary": true,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_3bdf8492130f",
+      "type": "CalendarEvent",
+      "name": "Swim",
+      "properties": {
+        "title": "Swim",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_d7fad4fe38",
+      "type": "TimeRange",
+      "name": "2021-04-27T05:35:00-04:00 - 2021-04-27T07:10:00-04:00",
+      "properties": {
+        "start_time": "2021-04-27T05:35:00-04:00",
+        "end_time": "2021-04-27T07:10:00-04:00",
+        "duration_seconds": 5700,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_3bdf8492130f",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": null,
+        "until": "2021-09-23T09:34:59+00:00",
+        "by_day": "TU,TH",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_11ace0bd18f7",
+      "type": "CalendarEvent",
+      "name": "Bass lesson",
+      "properties": {
+        "title": "Bass lesson",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_9b7ccf7250",
+      "type": "TimeRange",
+      "name": "2021-05-19T13:00:00-04:00 - 2021-05-19T13:30:00-04:00",
+      "properties": {
+        "start_time": "2021-05-19T13:00:00-04:00",
+        "end_time": "2021-05-19T13:30:00-04:00",
+        "duration_seconds": 1800,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_11ace0bd18f7",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": 4,
+        "until": null,
+        "by_day": "WE",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rem_11ace0bd18f7_1",
+      "type": "EventReminder",
+      "name": "10m before",
+      "properties": {
+        "minutes_before": 10,
+        "method": "display",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_eea932c4d1cc",
+      "type": "CalendarEvent",
+      "name": "Parent management training (ADHD)",
+      "properties": {
+        "title": "Parent management training (ADHD)",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_ea89b685f9",
+      "type": "TimeRange",
+      "name": "2025-01-13T12:00:00-05:00 - 2025-01-13T13:00:00-05:00",
+      "properties": {
+        "start_time": "2025-01-13T12:00:00-05:00",
+        "end_time": "2025-01-13T13:00:00-05:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_eea932c4d1cc",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": null,
+        "until": "2025-02-18T17:00:00+00:00",
+        "by_day": "MO",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rem_eea932c4d1cc_1",
+      "type": "EventReminder",
+      "name": "60m before",
+      "properties": {
+        "minutes_before": 60,
+        "method": "display",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_a5a0e87080e8",
+      "type": "CalendarEvent",
+      "name": "🎸 Bass lesson",
+      "properties": {
+        "title": "🎸 Bass lesson",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_ca43374c16",
+      "type": "TimeRange",
+      "name": "2021-12-01T13:00:00-05:00 - 2021-12-01T14:00:00-05:00",
+      "properties": {
+        "start_time": "2021-12-01T13:00:00-05:00",
+        "end_time": "2021-12-01T14:00:00-05:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_a5a0e87080e8",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": null,
+        "until": "2023-07-05T03:59:59+00:00",
+        "by_day": "WE",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rem_a5a0e87080e8_1",
+      "type": "EventReminder",
+      "name": "30m before",
+      "properties": {
+        "minutes_before": 30,
+        "method": "display",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_72b3fa22d95f",
+      "type": "CalendarEvent",
+      "name": "🏊‍♂️Swim",
+      "properties": {
+        "title": "🏊‍♂️Swim",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_c2f431d91a",
+      "type": "TimeRange",
+      "name": "2023-04-10T06:00:00-04:00 - 2023-04-10T07:00:00-04:00",
+      "properties": {
+        "start_time": "2023-04-10T06:00:00-04:00",
+        "end_time": "2023-04-10T07:00:00-04:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_72b3fa22d95f",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": null,
+        "until": "2024-10-03T03:59:59+00:00",
+        "by_day": "TU,TH",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_92ded4ba4255",
+      "type": "CalendarEvent",
+      "name": "Swim Class",
+      "properties": {
+        "title": "Swim Class",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_96f76412ff",
+      "type": "TimeRange",
+      "name": "2012-06-11T16:30:00-04:00 - 2012-06-11T17:30:00-04:00",
+      "properties": {
+        "start_time": "2012-06-11T16:30:00-04:00",
+        "end_time": "2012-06-11T17:30:00-04:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_92ded4ba4255",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": null,
+        "until": "2012-06-27T20:30:00+00:00",
+        "by_day": "MO,WE",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_jcc",
+      "type": "Place",
+      "name": "JCC",
+      "properties": {
+        "name": "JCC",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_danidumagmailcom",
+      "type": "EmailAddress",
+      "name": "daniduma@gmail.com",
+      "properties": {
+        "address": "daniduma@gmail.com",
+        "local_part": "daniduma",
+        "display_name": "Dani Duma",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "domain_gmailcom",
+      "type": "DomainName",
+      "name": "gmail.com",
+      "properties": {
+        "name": "gmail.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_jeffreymweissgmailcom",
+      "type": "EmailAddress",
+      "name": "jeffrey.m.weiss@gmail.com",
+      "properties": {
+        "address": "jeffrey.m.weiss@gmail.com",
+        "local_part": "jeffrey.m.weiss",
+        "display_name": "jeffrey.m.weiss@gmail.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_83876b726f62",
+      "type": "CalendarEvent",
+      "name": "Little Gym",
+      "properties": {
+        "title": "Little Gym",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_12f6d8e8e2",
+      "type": "TimeRange",
+      "name": "2012-05-01T11:00:00-04:00 - 2012-05-01T12:00:00-04:00",
+      "properties": {
+        "start_time": "2012-05-01T11:00:00-04:00",
+        "end_time": "2012-05-01T12:00:00-04:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_83876b726f62",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": null,
+        "until": "2012-06-05T15:00:00+00:00",
+        "by_day": "TU",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_9c4446dffc60",
+      "type": "CalendarEvent",
+      "name": "Bass lesson",
+      "properties": {
+        "title": "Bass lesson",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_89bbcec44b",
+      "type": "TimeRange",
+      "name": "2021-06-16T12:55:00-04:00 - 2021-06-16T13:55:00-04:00",
+      "properties": {
+        "start_time": "2021-06-16T12:55:00-04:00",
+        "end_time": "2021-06-16T13:55:00-04:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_9c4446dffc60",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": 22,
+        "until": null,
+        "by_day": "WE",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rem_9c4446dffc60_1",
+      "type": "EventReminder",
+      "name": "10m before",
+      "properties": {
+        "minutes_before": 10,
+        "method": "display",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_c566a7946c4c",
+      "type": "CalendarEvent",
+      "name": "Snack, leotard, flip flops",
+      "properties": {
+        "title": "Snack, leotard, flip flops",
+        "description": "Snack: 2 cookies, chocolate milk each, straw bottle for Gus, polar Xpress cup serena",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_d1be7005bd",
+      "type": "TimeRange",
+      "name": "2020-02-13T14:30:00-05:00 - 2020-02-13T15:30:00-05:00",
+      "properties": {
+        "start_time": "2020-02-13T14:30:00-05:00",
+        "end_time": "2020-02-13T15:30:00-05:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_c566a7946c4c",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": 2,
+        "until": null,
+        "by_day": "TH",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_86b4732c3491",
+      "type": "CalendarEvent",
+      "name": "Volleyball DSA",
+      "properties": {
+        "title": "Volleyball DSA",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_56275af52e",
+      "type": "TimeRange",
+      "name": "2018-01-21T14:00:00-05:00 - 2018-01-21T15:30:00-05:00",
+      "properties": {
+        "start_time": "2018-01-21T14:00:00-05:00",
+        "end_time": "2018-01-21T15:30:00-05:00",
+        "duration_seconds": 5400,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "rrule_86b4732c3491",
+      "type": "RecurrenceRule",
+      "name": "Repeats WEEKLY",
+      "properties": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "count": null,
+        "until": "2018-06-17T03:59:59+00:00",
+        "by_day": "SU",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_b743ef4d1a8e",
+      "type": "CalendarEvent",
+      "name": "CALL SEGURO - DETALHES  / Danielle Duma Weiss / H23-275-6",
+      "properties": {
+        "title": "CALL SEGURO - DETALHES  / Danielle Duma Weiss / H23-275-6",
+        "description": "Reunião do Microsoft Teams \nIngressar: https://teams.microsoft.com/meet/281421176834171?p=xbUF4UWJ4JURrL605S\nID da Reunião: 281 421 176 834 171\nSenha: fZ7B4Cn7\nAjuda: https://aka.ms/JoinTeamsMeeting?omkt=pt-BR\nReferência do sistema: https://teams.microsoft.com/l/meetup-join/19%3ameeting_NzM0YzIwOGUtZGFhMS00MzRmLWI1MGUtMTY3YzgzMmJmNjhm%40thread.v2/0?context=%7b%22Tid%22%3a%22c6ce8e51-6a30-49da-9624-af7fdb8c4716%22%2c%22Oid%22%3a%22b01235bc-826b-407f-a642-30411daea060%22%7d\n________________________________\n\n________________________________\n\n________________________________\n________________________________\nPara organizadores\nOpções de reunião: https://teams.microsoft.com/meetingOptions/?organizerId=b01235bc-826b-407f-a642-30411daea060&tenantId=c6ce8e51-6a30-49da-9624-af7fdb8c4716&threadId=19_meeting_NzM0YzIwOGUtZGFhMS00MzRmLWI1MGUtMTY3YzgzMmJmNjhm@thread.v2&messageId=0&language=pt-BR\n\n\n\n_____________________________________________\nFrom: me=jweiss.com@mailgun.jweiss.com <me=jweiss.com@mailgun.jweiss.com> On Behalf Of Jeff Weiss\nSent: Wednesday, May 6, 2026 10:11 AM\nTo: Aline Thome <athome@fink.com.br>\nSubject: Re: SEGURO - DETALHES / Danielle Duma Weiss / H23-275-6\n\n\n*** Este é um e-mail externo, tenha cautela. Não abra anexos ou clique em links de remetentes desconhecidos. ***\n\n\n\nHi Aline -\n\nOk let's set up a time to chat, are you available tomorrow sometime between 11am-1pm (EDT)?\n\nI think I understand the basics of the inventory - I'm listing the contents, model numbers, replacement cost (in brazil). For items over\n$1500 i need the receipt to prove the value. However, this only proves the amount *I paid* and not the amount *to replace in Brazil*. Just want to make sure that isn't a problem.\n\nFor groups of items (for example, 30 T-shirts), I do not have to list individually. For small low cost \"junk drawer\" items, I do not have to list them at all, I just accept they are not insured.\n\nI am not clear on exactly what needs to be grouped vs separate, I'm not sure exactly what would trigger the insurance company to think I'm doing \"risk selection\". That's what we can chat more about.\n\nThanks!\n\nJeff\n\n\nAline Thome <athome@fink.com.br> writes:\n\n> Bom dia senhor Jeff e senhora Danielle, tudo bem?\n>\n> A lista de seguro de uma mudança deve conter pertences domésticos de \n> ordem genérica, porém, quanto melhor e maior detalhamento lhe \n> garantirá uma análise mais apurado e real. Desse modo é entendido que \n> todos os ambientes contenham pertences de uso pessoal e doméstico. \n> Sendo assim, a lista que contenha apenas itens específicos poderá ter \n> taxas diferenciadas, questionamentos adicionais por parte da \n> seguradora, o que leva a mesma a entender que houve seleção de risco, \n> e ainda poderá ser negada a emissão da cobertura. Itens não \n> mencionados e/ou não valorados são considerados não segurados e, por \n> consequência, não serão reembolsados em um eventual processo de \n> avaria.\n>\n> Já em relação a lista para a alfandega, faremos ela posteriormente a \n> embalagem da sua mudança de acordo com o packing list que a equipe de \n> embalagem fará na sua residência, após a conclusão da listagem (lista\n> DSI) enviaremos aos seus cuidados com todas as instruções para \n> completar o documento. Esta lista não tem relação com a sua lista de \n> seguro e em nenhum momento a alfandega terá acesso a ela.\n>\n> Seguimos a disposição e no aguardo dos seus comentários.\n>\n> Atenciosamente.\n>\n> Aline Thomé\n> Moving coordination\n>\n>\n>\n> FAIM Plus Top Performer and ICEFAT certified, with 100% conformity as \n> per EY quality programs Av. Cardeal Santiago Luiz Copello 81 Vila \n> Leopoldina - 05308-000 - São Paulo SP - Brasil\n> Dir: +55 11 3839 5425  Tel.: +55 11 3839-5425\n>\n>\n> fink.com.br\n>\n>\n>\n>\n>\n> Esta mensagem pode conter informações confidenciais. Caso tenha \n> recebido este e-mail por engano, por favor, notifique o remetente e apague o original. Qualquer outro uso da mensagem é proibido.\n> This e-mail may contain confidential information. If you have received \n> this in error, please notify the sender immediately and delete this e-mail. Any other use of the email by you is prohibited.\n>\n>\n>\n>\n> -----Original Message-----\n> From: Aline Thome\n> Sent: Monday, April 27, 2026 4:40 PM\n> To: Jeff Weiss <me@jweiss.com>\n> Cc: Danielle Weiss <daniduma@gmail.com>\n> Subject: SEGURO - DETALHES / Danielle Duma Weiss / H23-275-6\n>\n> Boa tarde senhor @Jeff Weiss tudo bem?\n>\n> Se desejar podemos agendar um call para alinhar os principais relativo \n> ao seguro e a lista para alfandega,\n>\n> Poderia me indicar o melhor dia e horário para lhe enviar o convite?\n>\n> - deadline para envio da lista de seguro: 24/05!!!\n>\n> Atenciosamente.\n>\n> Aline Thomé\n> Moving coordination\n>\n>\n>\n> FAIM Plus Top Performer and ICEFAT certified, with 100% conformity as \n> per EY quality programs Av. Cardeal Santiago Luiz Copello 81 Vila \n> Leopoldina - 05308-000 - São Paulo SP - Brasil\n> Dir: +55 11 3839 5425  Tel.: +55 11 3839-5425\n>\n>\n> fink.com.br\n>\n>\n>\n>\n>\n> Esta mensagem pode conter informações confidenciais. Caso tenha recebido este e-mail por engano, por favor, notifique o remetente e apague o original. Qualquer outro uso da mensagem é proibido.\n> This e-mail may contain confidential information. If you have received this in error, please notify the sender immediately and delete this e-mail. Any other use of the email by you is prohibited.\n>\n>\n>\n>\n> -----Original Message-----\n> From: me=jweiss.com@mailgun.jweiss.com \n> <me=jweiss.com@mailgun.jweiss.com> On Behalf Of Jeff Weiss\n> Sent: Monday, April 27, 2026 3:47 PM\n> To: Jessica Good <Jessica.Good@hilldrup.com>\n> Cc: Aline Thome <athome@fink.com.br>; Danielle Weiss \n> <daniduma@gmail.com>; INTL EXPORT <INTLExport@hilldrup.com>\n> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>\n> [Geralmente, você não obtém emails de me@jweiss.com. Saiba por que \n> isso é importante em https://aka.ms/LearnAboutSenderIdentification ]\n>\n> *** Este é um e-mail externo, tenha cautela. Não abra anexos ou clique \n> em links de remetentes desconhecidos. ***\n>\n>\n>\n> Hi Aline,\n> I did receive a set of pdfs a few weeks ago, that sort of hints at \n> what is needed as documentation for the insurance. There is an \n> spreadsheet with some sample items on it, and some instructions in \n> portuguese that I translated. I think I sort of get the idea how to \n> make the list. My remaining questions are about lower value items, \n> like contents of a 'junk drawer' - can I just leave it out, if i don't \n> care if it's insured, or it's more work to document than the item is \n> worth?\n>\n> So then my other question is how do the documentation for insurance and for brazil customs, overlap? Are they the same list? Am I responsible for both sets of documentation? Thanks!\n>\n> Jeff\n>\n> Jessica Good <Jessica.Good@hilldrup.com> writes:\n>\n>> Hi Jeff!\n>>\n>> Great, all set on my side! :)\n>>\n>> I am going to go out on a limb and say that you are referring to a valued inventory? If so, @Aline Thome, could you please assist?\n>>\n>> Thank you!\n>>\n>> Jessica Good\n>>\n>> Import/Export Coordinator\n>>\n>>\n>>\n>> 703.441.7272\n>>\n>> Hilldrup | Hilldrup.com\n>>\n>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>\n>> 1L-sig-hill.PNG\n>>\n>> Logo Banner Small.png\n>>\n>>\n>>\n>> The information contained in this message and any attachment may be \n>> proprietary, confidential, and privileged or subject to the work \n>> product doctrine and thus protected from disclosure. If the reader of \n>> this message is not the intended recipient, or an employee or agent \n>> responsible for delivering this message to the intended recipient, \n>> you are hereby notified that any dissemination, distribution or \n>> copying\n> of this communication is strictly prohibited. If you have received \n> this communication in error, please notify me immediately by replying \n> to this message and deleting it and all copies and backups thereof. \n> Click the links to view our Data Privacy Protection Policy , Social \n> Responsibility Policy , Anti-Trust Charter and International SLAs .\n>>\n>> ---------------------------------------------------------------------\n>> -\n>> ---------------------------------------------------\n>> From: me=jweiss.com@mailgun.jweiss.com \n>> <me=jweiss.com@mailgun.jweiss.com> on behalf of Jeff Weiss \n>> <me@jweiss.com>\n>> Sent: Monday, April 27, 2026 1:48 PM\n>> To: Jessica Good <Jessica.Good@hilldrup.com>\n>> Cc: Danielle Weiss <daniduma@gmail.com>; Aline Thome \n>> <athome@fink.com.br>; INTL EXPORT <INTLExport@hilldrup.com>\n>> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>>\n>> [EXTERNAL EMAIL] DO NOT CLICK links or attachments unless you recognize the sender and know the content is safe.\n>>\n>> Hi Jessica,\n>> Yes those dates work! Also, can you have someone forward me the \n>> instructions for inventory? I don't think I received that yet. Thanks!\n>>\n>> Jeff\n>>\n>> Jessica Good <Jessica.Good@hilldrup.com> writes:\n>>\n>>> Hi Jeff!\n>>>\n>>> I just wanted to see if you had any concerns with the below schedule :\n>>>\n>>> Regarding the packing / sailing - yes, we can plan to use that \n>>> sailing (July 7th departure) and plan to pack June 23rd - June 26th + June 29th (if needed). If those dates work for you, I will get them on my schedule! We can always adjust if needed as we get closer!\n>>>\n>>> Thank you! 🙂\n>>>\n>>> Jessica Good\n>>>\n>>> Import/Export Coordinator\n>>>\n>>>\n>>>\n>>> 703.441.7272\n>>>\n>>> Hilldrup | Hilldrup.com\n>>>\n>>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>>\n>>> 1L-sig-hill.PNG\n>>>\n>>> Logo Banner Small.png\n>>>\n>>>\n>>>\n>>> The information contained in this message and any attachment may be \n>>> proprietary, confidential, and privileged or subject to the\n>> work\n>>> product doctrine and thus protected from disclosure. If the reader \n>>> of this message is not the intended recipient, or an employee or \n>>> agent responsible for delivering this message to the intended \n>>> recipient, you are hereby notified that any dissemination, \n>>> distribution or copying of this communication is strictly \n>>> prohibited. If you have received this communication in error, please \n>>> notify me immediately\n>> by\n>>> replying to this message and deleting it and all copies and backups \n>>> thereof. Click the links to view our Data Privacy Protection Policy , Social Responsibility Policy  , Anti-Trust Charter  and International SLAs .\n>>>\n>>> --------------------------------------------------------------------\n>>> -\n>>> ----------------------------------------------------\n>>> From: Jessica Good <Jessica.Good@hilldrup.com>\n>>> Sent: Tuesday, April 14, 2026 3:08 PM\n>>> To: Jeff Weiss <me@jweiss.com>\n>>> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>>>\n>>> Perfect, thank you so much!\n>>>\n>>> Jessica Good\n>>>\n>>> Import/Export Coordinator\n>>>\n>>>\n>>>\n>>> 703.441.7272\n>>>\n>>> Hilldrup | Hilldrup.com\n>>>\n>>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>>\n>>> 1L-sig-hill.PNG\n>>>\n>>> Logo Banner Small.png\n>>>\n>>>\n>>>\n>>> The information contained in this message and any attachment may be \n>>> proprietary, confidential, and privileged or subject to the\n>> work\n>>> product doctrine and thus protected from disclosure. If the reader \n>>> of this message is not the intended recipient, or an employee or \n>>> agent responsible for delivering this message to the intended \n>>> recipient, you are hereby notified that any dissemination, \n>>> distribution or copying of this communication is strictly \n>>> prohibited. If you have received this communication in error, please \n>>> notify me immediately\n>> by\n>>> replying to this message and deleting it and all copies and backups \n>>> thereof. Click the links to view our Data Privacy Protection Policy , Social Responsibility Policy  , Anti-Trust Charter  and International SLAs .\n>>>\n>>> --------------------------------------------------------------------\n>>> -\n>>> ----------------------------------------------------\n>>> From: me=jweiss.com@mailgun.jweiss.com \n>>> <me=jweiss.com@mailgun.jweiss.com> on behalf of Jeff Weiss \n>>> <me@jweiss.com>\n>>> Sent: Tuesday, April 14, 2026 2:55 PM\n>>> To: Jessica Good <Jessica.Good@hilldrup.com>\n>>> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>>>\n>>> [EXTERNAL EMAIL] DO NOT CLICK links or attachments unless you recognize the sender and know the content is safe.\n>>>\n>>> Hi Jessica,\n>>>\n>>> Got the EIN for Danille:\n>>> \"We assigned you an employer identification number (EIN) Your EIN is \n>>> 42-1907982. The name control associated with this EIN is WEIS.\"\n>>>\n>>> Jeff\n>>>\n>>> Jessica Good <Jessica.Good@hilldrup.com> writes:\n>>>\n>>>> Hi Jeff!\n>>>>\n>>>> Great minds! 🙂\n>>>>\n>>>> Regarding the EIN - yes, a simple and silly step, but very much needed.\n>>>>\n>>>> Regarding the packing / sailing - yes, we can plan to use that \n>>>> sailing (July 7th departure) and plan to pack June 23rd - June 26th\n>>>> +\n>> June\n>>>> 29th (if needed). If those dates work for you, I will get them on my schedule! We can always adjust if needed as we get closer!\n>>>>\n>>>> Aline, could you please assist Jeff with the inventory / insurance process?\n>>>>\n>>>> Thank you!\n>>>>\n>>>> Jessica Good\n>>>>\n>>>> Import/Export Coordinator\n>>>>\n>>>>\n>>>>\n>>>> 703.441.7272\n>>>>\n>>>> Hilldrup | Hilldrup.com\n>>>>\n>>>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>>>\n>>>> 1L-sig-hill.PNG\n>>>>\n>>>> Logo Banner Small.png\n>>>>\n>>>>\n>>>>\n>>>> The information contained in this message and any attachment may be \n>>>> proprietary, confidential, and privileged or subject to the\n>>> work\n>>>> product doctrine and thus protected from disclosure. If the reader \n>>>> of this message is not the intended recipient, or an employee or \n>>>> agent responsible for delivering this message to the intended \n>>>> recipient, you are hereby notified that any dissemination, \n>>>> distribution\n>> or\n>>>> copying of this communication is strictly prohibited. If you have \n>>>> received this communication in error, please notify me immediately\n>>> by\n>>>> replying to this message and deleting it and all copies and backups \n>>>> thereof. Click the links to view our Data Privacy Protection Policy\n>> ,\n>>>> Social Responsibility Policy  , Anti-Trust Charter  and International SLAs .\n>>>>\n>>>> -------------------------------------------------------------------\n>>>> -\n>>>> -----------------------------------------------------\n>>>> From: me=jweiss.com@mailgun.jweiss.com \n>>>> <me=jweiss.com@mailgun.jweiss.com> on behalf of Jeff Weiss \n>>>> <me@jweiss.com>\n>>>> Sent: Tuesday, April 14, 2026 11:16 AM\n>>>> To: Jessica Good <Jessica.Good@hilldrup.com>\n>>>> Cc: Danielle Weiss <daniduma@gmail.com>; Aline Thome \n>>>> <athome@fink.com.br>; Adriana Almeida <aalmeida@fink.com.br>; \n>>>> Francisco Sousa <fsousa@fink.com.br>\n>>>> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>>>>\n>>>> [EXTERNAL EMAIL] DO NOT CLICK links or attachments unless you recognize the sender and know the content is safe.\n>>>>\n>>>> Hi Jessica,\n>>>>\n>>>> Just saw your email as I was writing you back!\n>>>>\n>>>> Thanks for the details. We will apply for the EIN (seems like it's \n>>>> pretty much just a formality and not that difficult) and will send \n>>>> that along as soon as we get it.\n>>>>\n>>>> It's turning out that the renovations we're doing on the house in \n>>>> Brazil are taking longer than expected (shocker!), and they may not \n>>>> be complete by the time we arrive July 25. That doesn't mean we \n>>>> can't have our stuff delivered, just that there's no rush because \n>>>> we'll have to stay somewhere else for a while. So it may be \n>>>> worthwhile to ship later than we originally planned. So for now \n>>>> let's look at that 2nd ship, that leaves July 7. For that one, we'd be packing around June 23 right?\n>>>>\n>>>> Also, I'm thinking about inventory. We have a LOT of work to do to \n>>>> unbox new items and record all our stuff for insurance purposes. \n>>>> I'd like to get started, so I need to know exactly what information \n>>>> I need to record. Can you send instructions on how to do the inventory? Thanks!\n>>>>\n>>>> Jeff\n>>>>\n>>>> Jessica Good <Jessica.Good@hilldrup.com> writes:\n>>>>\n>>>>> Hi Jeff!\n>>>>>\n>>>>> On the POA, is that Danielle's SS# listed? If so, could you file (or have her file) for an EIN? CBP requires EINs for export clearance.\n>>>>> (Instructions attached)\n>>>>>\n>>>>> For some reason, the transit time is shorter in the summer. If you \n>>>>> want to pack in June but arrive after July 25th, the shipment\n>>> would\n>>>>> either have to sit in storage in the US or Brazil. But if you are \n>>>>> flexible in packing dates, we can try to avoid that! Below are a \n>>>>> list of current sailings - these are not final dates and do not \n>>>>> account for delays or customs. If you want, we can schedule 5 days \n>>>>> now,\n>> and\n>>>> as\n>>>>> the time gets closer we can adjust the dates if needed to fit the right sailing schedule.\n>>>>>\n>>>>> To better understand the below (assuming you are not familiar), \n>>>>> the first ship pictured is estimated to sail on June 30th and\n>>> estimated\n>>>> to\n>>>>> arrive on July 25th (then will undergo customs procedures) I would \n>>>>> need to return the containers to the port by June 25th so a\n>> good\n>>>>> packing start date would be June 17th .\n>>>>>\n>>>>> Please let me know if you have any questions! 🙂\n>>>>>\n>>>>> *\n>>>>>\n>>>>> Jessica Good\n>>>>>\n>>>>> Import/Export Coordinator\n>>>>>\n>>>>>\n>>>>>\n>>>>> 703.441.7272\n>>>>>\n>>>>> Hilldrup | Hilldrup.com\n>>>>>\n>>>>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>>>>\n>>>>> 1L-sig-hill.PNG\n>>>>>\n>>>>> Logo Banner Small.png\n>>>>>\n>>>>>\n>>>>>\n>>>>> The information contained in this message and any attachment may \n>>>>> be proprietary, confidential, and privileged or subject to the\n>>>> work\n>>>>> product doctrine and thus protected from disclosure. If the reader \n>>>>> of this message is not the intended recipient, or an employee\n>> or\n>>>>> agent responsible for delivering this message to the intended \n>>>>> recipient, you are hereby notified that any dissemination,\n>> distribution\n>>> or\n>>>>> copying of this communication is strictly prohibited. If you have \n>>>>> received this communication in error, please notify me\n>> immediately\n>>>> by\n>>>>> replying to this message and deleting it and all copies and \n>>>>> backups thereof. Click the links to view our Data Privacy \n>>>>> Protection\n>> Policy\n>>> ,\n>>>>> Social Responsibility Policy  , Anti-Trust Charter  and International SLAs .\n>>>>>\n>>>>> ------------------------------------------------------------------\n>>>>> -\n>>>>> ------------------------------------------------------\n>>>>> From: me=jweiss.com@mailgun.jweiss.com \n>>>>> <me=jweiss.com@mailgun.jweiss.com> on behalf of Jeff Weiss \n>>>>> <me@jweiss.com>\n>>>>> Sent: Tuesday, April 7, 2026 12:55 PM\n>>>>> To: Jessica Good <Jessica.Good@hilldrup.com>\n>>>>> Cc: Danielle Weiss <daniduma@gmail.com>; Aline Thome \n>>>>> <athome@fink.com.br>; Adriana Almeida <aalmeida@fink.com.br>; \n>>>>> Francisco Sousa <fsousa@fink.com.br>\n>>>>> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>>>>>\n>>>>> [EXTERNAL EMAIL] DO NOT CLICK links or attachments unless you recognize the sender and know the content is safe.\n>>>>>\n>>>>> Sorry I forgot to mention the pack out date. Let's go with June 3.\n>>>>>\n>>>>> Check my logic and assumptions here. Shipment time (we were told) \n>>>>> is\n>>>>> 60-70 days. We want the shipment to arrive *after* we get to \n>>>>> Brazil, and we arrive July 25. Is starting June 3 a good choice to \n>>>>> satisfy those requirements? As long as we can be pretty sure it \n>>>>> won't arrive before we do, we'll go with that.\n>>>>>\n>>>>> Thanks!\n>>>>>\n>>>>> Jeff and Dani\n>>>>>\n>>>>> Jessica Good <Jessica.Good@hilldrup.com> writes:\n>>>>>\n>>>>>> Good Morning Jeff & Denielle,\n>>>>>>\n>>>>>> I hope this email finds you well!\n>>>>>>\n>>>>>> I am pleased to announce that we have received approval to \n>>>>>> proceed with the packing and loading of your shipment, on behalf\n>> of\n>>>>> Fink!\n>>>>>>\n>>>>>> Please let me know when you would like the pack out to take place\n>>>>>> - We will need to place 5 days on our schedule to make sure\n>>> the\n>>>>>> team is able to complete everything in a timely manner with care.\n>>>>>>\n>>>>>> I will need a copy of your passport and the POA form attached.\n>>>>>>\n>>>>>> Please let me know if you have any questions!\n>>>>>>\n>>>>>> Thank you! 🙂\n>>>>>>\n>>>>>> Jessica Good\n>>>>>>\n>>>>>> Import/Export Coordinator\n>>>>>>\n>>>>>>\n>>>>>>\n>>>>>> 703.441.7272\n>>>>>>\n>>>>>> Hilldrup | Hilldrup.com\n>>>>>>\n>>>>>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>>>>>\n>>>>>> 1L-sig-hill.PNG\n>>>>>>\n>>>>>> Logo Banner Small.png\n>>>>>>\n>>>>>>\n>>>>>>\n>>>>>> The information contained in this message and any attachment may \n>>>>>> be proprietary, confidential, and privileged or subject to the\n>>>>> work\n>>>>>> product doctrine and thus protected from disclosure. If the \n>>>>>> reader of this message is not the intended recipient, or an \n>>>>>> employee\n>>> or\n>>>>>> agent responsible for delivering this message to the intended \n>>>>>> recipient, you are hereby notified that any dissemination,\n>>> distribution\n>>>> or\n>>>>>> copying of this communication is strictly prohibited. If you have \n>>>>>> received this communication in error, please notify me\n>>> immediately\n>>>>> by\n>>>>>> replying to this message and deleting it and all copies and \n>>>>>> backups thereof. Click the links to view our Data Privacy \n>>>>>> Protection\n>>> Policy\n>>>> ,\n>>>>>> Social Responsibility Policy  , Anti-Trust Charter  and International SLAs .\n>>>>>>\n>>>>>> -----------------------------------------------------------------\n>>>>>> -\n>>>>>> -------------------------------------------------------\n>>>>>> From: Jessica Good <Jessica.Good@hilldrup.com>\n>>>>>> Sent: Tuesday, February 3, 2026 3:10 PM\n>>>>>> To: Jeff Weiss <me@jweiss.com>\n>>>>>> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>>>>>>\n>>>>>> Hi Jeff!\n>>>>>>\n>>>>>> We can absolutely repack the new items!!! We can even do all of \n>>>>>> them, if you’d like, to play it extra safe! That is no problem at\n>>> all! 😊\n>>>>>>\n>>>>>> -----------------------------------------------------------------\n>>>>>> -\n>>>>>> -------------------------------------------------------\n>>>>>> From: me=jweiss.com@mailgun.jweiss.com \n>>>>>> <me=jweiss.com@mailgun.jweiss.com> on behalf of Jeff Weiss \n>>>>>> <me@jweiss.com>\n>>>>>> Sent: Tuesday, February 3, 2026 15:04\n>>>>>> To: Jessica Good <Jessica.Good@hilldrup.com>\n>>>>>> Subject: Re: Export / Danielle Duma Weiss / H23-275-6\n>>>>>>\n>>>>>> [EXTERNAL EMAIL] DO NOT CLICK links or attachments unless you recognize the sender and know the content is safe.\n>>>>>>\n>>>>>> Hi Jessica,\n>>>>>>\n>>>>>> It's no problem to open the boxes so you can see what's inside.\n>>>>>>\n>>>>>> Francisco (the Fink rep we're talking to) told us it's better not \n>>>>>> to leave too many new items in original packaging because it \n>>>>>> triggers customs issues where we might get charged very expensive \n>>>>>> import taxes. Some new items are allowed, but if it's, say half \n>>>>>> new items they may not accept it. Our plan was to unpack \n>>>>>> everything shortly before pickup, so that it can stay neatly \n>>>>>> stacked and out of the way until then.\n>>>>>>\n>>>>>> I realize that repacking that stuff is extra work for your crew \n>>>>>> but I'm told it is worth the extra cost to avoid the import taxes.\n>>>>>> Since original boxes suggest to customs agents that items are \n>>>>>> \"new\" whereas repacked items, it's impossible for them to know.\n>>>>>>\n>>>>>> If you have any suggestions to make the process easier or more \n>>>>>> efficient, let me know!\n>>>>>>\n>>>>>> Thanks,\n>>>>>> Jeff\n>>>>>>\n>>>>>> Jessica Good <Jessica.Good@hilldrup.com> writes:\n>>>>>>\n>>>>>>> Good Afternoon Jeff!\n>>>>>>>\n>>>>>>> You can leave the new items as it! No need to take them out of \n>>>>>>> their original boxes! Are the items that are in boxes, that you\n>>>> intend\n>>>>>> to\n>>>>>>> take, (assuming those are not new) sealed? The surveyor would \n>>>>>>> love to see what is in them, but you can also explain what is in\n>>>> them\n>>>>>> as\n>>>>>>> well. The packing team will need to \"inspect\" each box, so they will need to be unsealed prior to packing/loading.\n>>>>>>>\n>>>>>>> I have scheduled your survey for Feb 10th at 10am.\n>>>>>>>\n>>>>>>> If you have any other questions, feel free to reach out! 🙂\n>>>>>>>\n>>>>>>> Thank you & have a great day!!\n>>>>>>>\n>>>>>>> Jessica Good\n>>>>>>>\n>>>>>>> Import/Export Coordinator\n>>>>>>>\n>>>>>>>\n>>>>>>>\n>>>>>>> 703.441.7272\n>>>>>>>\n>>>>>>> Hilldrup | Hilldrup.com\n>>>>>>>\n>>>>>>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>>>>>>\n>>>>>>> 1L-sig-hill.PNG\n>>>>>>>\n>>>>>>> Logo Banner Small.png\n>>>>>>>\n>>>>>>>\n>>>>>>>\n>>>>>>> The information contained in this message and any attachment may \n>>>>>>> be proprietary, confidential, and privileged or subject to\n>> the\n>>>>>> work\n>>>>>>> product doctrine and thus protected from disclosure. If the \n>>>>>>> reader of this message is not the intended recipient, or an\n>> employee\n>>>> or\n>>>>>>> agent responsible for delivering this message to the intended \n>>>>>>> recipient, you are hereby notified that any dissemination,\n>>>> distribution\n>>>>> or\n>>>>>>> copying of this communication is strictly prohibited. If you \n>>>>>>> have received this communication in error, please notify me\n>>>> immediately\n>>>>>> by\n>>>>>>> replying to this message and deleting it and all copies and \n>>>>>>> backups thereof. Click the links to view our Data Privacy \n>>>>>>> Protection\n>>>> Policy\n>>>>> ,\n>>>>>>> Social Responsibility Policy  , Anti-Trust Charter  and International SLAs .\n>>>>>>>\n>>>>>>> ----------------------------------------------------------------\n>>>>>>> -\n>>>>>>> --------------------------------------------------------\n>>>>>>\n>>>>>> Jessica Good\n>>>>>>\n>>>>>> Import/Export Coordinator\n>>>>>>\n>>>>>>\n>>>>>>\n>>>>>> 703.441.7272\n>>>>>>\n>>>>>> Hilldrup | Hilldrup.com\n>>>>>>\n>>>>>> Facebook  |  LinkedIn  |  X  |  Instagram\n>>>>>>\n>>>>>> 1L-sig-hill.PNG\n>>>>>>\n>>>>>> Logo Banner Small.png\n>>>>>>\n>>>>>>\n>>>>>>\n>>>>>> The information contained in this message and any attachment may \n>>>>>> be proprietary, confidential, and privileged or subject to the\n>>>>> work\n>>>>>> product doctrine and thus protected from disclosure. If the \n>>>>>> reader of this message is not the intended recipient, or an \n>>>>>> employee\n>>> or\n>>>>>> agent responsible for delivering this message to the intended \n>>>>>> recipient, you are hereby notified that any dissemination,\n>>> distribution\n>>>> or\n>>>>>> copying of this communication is strictly prohibited. If you have \n>>>>>> received this communication in error, please notify me\n>>> immediately\n>>>>> by\n>>>>>> replying to this message and deleting it and all copies and \n>>>>>> backups thereof. Click the links to view our Data Privacy \n>>>>>> Protection\n>>> Policy\n>>>> ,\n>>>>>> Social Responsibility Policy  , Anti-Trust Charter  and International SLAs .\n>>>>>>\n>>>>>>> From: me=jweiss.com@mailgun.jweiss.com \n>>>>>>> <me=jweiss.com@mailgun.jweiss.com> on behalf of Jeff Weiss \n>>>>>>> <me@jweiss.com>\n>>>>>>> Sent: Tuesday, February 3, 2026 12:03 PM\n>>>>>>> To: Jessica Good <Jessica.Good@hilldrup.com>\n>>>>>>> Cc: Danielle Weiss <daniduma@gmail.com>\n>>>>>>> Subject: Re: Danielle Duma Weiss /H23-275-6 - Pre-Move Survey\n>>>>>>>\n>>>>>>> [EXTERNAL EMAIL] DO NOT CLICK links or attachments unless you recognize the sender and know the content is safe.\n>>>>>>>\n>>>>>>> Hi Jessica,\n>>>>>>> Thanks for reaching out!\n>>>>>>>\n>>>>>>> Question: we have a lot of new items still boxed, including \n>>>>>>> furniture. Will they need to be unboxed and/or spread out before \n>>>>>>> the survey? What about smaller items like kitchen tools? The \n>>>>>>> house we're moving to is significantly bigger, so right now our \n>>>>>>> garage and spare bedroom is filled with boxes of stuff we intend \n>>>>>>> to take. We're not taking everything though, most of our current furniture is NOT going.\n>>>>>>>\n>>>>>>> Bedrooms: 5\n>>>>>>> Home sqft: Current is 3400, destination is 6000.\n>>>>>>> Cell phone #: (919)225-4328\n>>>>>>> Destination address: Rua Eduardo Sprada 3439 No. 19, Campo \n>>>>>>> Comprido, Curitiba PR 81210-370, Brazil Preferred Survey Date:\n>>>>>>> Tue Feb 10 (morning) Preferred Packing Date: End of May (looking \n>>>>>>> to arrive at destination around July 20-25, will firm up exact \n>>>>>>> dates soon)\n>>>>>>>\n>>>>>>> Thanks!\n>>>>>>> Jeff\n>>>>>>>\n>>>>>>> Jessica.Good@hilldrup.com writes:\n>>>>>>>\n>>>>>>>> Hello,\n>>>>>>>>\n>>>>>>>> Hilldrup International will be happy to provide you with a \n>>>>>>>> pre-move survey of the household goods that you are interested \n>>>>>>>> in relocating. To allow us to check scheduling availability for \n>>>>>>>> this survey, could you please help us confirm the below\n> information? Please note the survey will normally take c. 60-120 \n> minutes, depending on the size of your home and should be scheduled a \n> minimum of 72 hours before your pack out date:\n>>>>>>>>\n>>>>>>>> We also ask for your preferred date and time to complete the \n>>>>>>>> survey, which usually takes between 60 – 120 minutes depending \n>>>>>>>> on the size of your home. Feel free to include a few options so that we can do our best to accommodate your request.\n>>>>>>>>\n>>>>>>>>  Origin address:     3614 Pickett rd Durham, NC United States of America\n>>>>>>>>\n>>>>>>>>\n>>>>>>>>  # of Bedrooms:    Please confirm\n>>>>>>>>  Total home square ft.:     Please confirm\n>>>>>>>>  Cell phone#:     Please confirm\n>>>>>>>>  Destination address:     , Brazil\n>>>>>>>>  Preferred Date/Time of Survey:     Please confirm\n>>>>>>>>  Preferred Packing Date(s):     Please confirm\n>>>>>>>>\n>>>>>>>> Our pre-move surveys are performed virtually (like Skype or\n>>>>>>>> Facetime) via the use of your cell phone. You can use an Apple \n>>>>>>>> product (iOS9 or newer) OR an Android (Jellybean or newer) with \n>>>>>>>> Wi-Fi connection preferred (must be registered in the United States, not overseas).  Mobile data can be used; however, your carrier’s charges may apply.\n>>>>>>>>\n>>>>>>>> You will need to be at the residence or storage unit so you can \n>>>>>>>> show the surveyor all items. Opening closets and cabinets will \n>>>>>>>> also be requested so that we can view any and all contents that \n>>>>>>>> will be moved. Please make sure you have a tape measurer handy in case anything needs to be measured, that your cell phone is fully charged and it’s connected to a strong Wi-Fi network.\n>>>>>>>>\n>>>>>>>> Once the scheduled date and time is confirmed, Hilldrup’s \n>>>>>>>> surveyor will contact you at that agreed upon time to begin the \n>>>>>>>> survey. Our surveyor will then walk you through the process which our customers love for its ease and convenience.\n>>>>>>>>\n>>>>>>>> Thank you, and please let us know if you have any questions. We look forward to assisting you!\n>>>>>>>>\n>>>>>>>> Best Regards,\n>>>>>>>>\n>>>>>>>> Jessica Good\n>>>>>>>> (703) - 441-7272\n>>>>>>\n>>>>>> [4. Export POA.pdf --- application/pdf; Export POA.pdf]...\n>>>>>\n>>>>> [4. EIN Instructions.pdf --- application/pdf; EIN Instructions.pdf]...\n>\n> [2. message/rfc822]...\n>\n> [3. Insurance List - Willis Towers Watson Model (Valued Inventory)_114717.xlsx --- application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; Insurance List - Willis Towers Watson Model (Valued Inventory)_114717.xlsx]...\n>\n> [4. Instructions - Application For Insurance (Seguros SURA S.A.) - Fink (English)_114711.pdf --- application/pdf; Instructions - Application For Insurance (Seguros SURA S.A.) - Fink (English)_114711.pdf]...\n>\n> [5. INSTRUÇÃO PARA EMISSÃO DE SEGURO-julho 2023 update_114659.pdf --- application/pdf; INSTRUÇÃO PARA EMISSÃO DE SEGURO-julho 2023 update_114659.pdf]...",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_9f8418217e",
+      "type": "TimeRange",
+      "name": "2026-05-07T13:00:00-04:00 - 2026-05-07T13:30:00-04:00",
+      "properties": {
+        "start_time": "2026-05-07T13:00:00-04:00",
+        "end_time": "2026-05-07T13:30:00-04:00",
+        "duration_seconds": 1800,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_reuniao_do_microsoft_teams",
+      "type": "Place",
+      "name": "Reunião do Microsoft Teams",
+      "properties": {
+        "name": "Reunião do Microsoft Teams",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_athomefinkcombr",
+      "type": "EmailAddress",
+      "name": "athome@fink.com.br",
+      "properties": {
+        "address": "athome@fink.com.br",
+        "local_part": "athome",
+        "display_name": "athome",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "domain_finkcombr",
+      "type": "DomainName",
+      "name": "fink.com.br",
+      "properties": {
+        "name": "fink.com.br",
+        "is_subdomain": true,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "person_me",
+      "type": "Person",
+      "name": "Jeff Weiss",
+      "properties": {
+        "name": "Jeff Weiss",
+        "first_name": "Jeff",
+        "last_name": "Weiss",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_mejweisscom",
+      "type": "EmailAddress",
+      "name": "me@jweiss.com",
+      "properties": {
+        "address": "me@jweiss.com",
+        "local_part": "me",
+        "display_name": "Jeff Weiss",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "domain_jweisscom",
+      "type": "DomainName",
+      "name": "jweiss.com",
+      "properties": {
+        "name": "jweiss.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_d1f1c791b90a",
+      "type": "CalendarEvent",
+      "name": "Butters and Penny vet appointment",
+      "properties": {
+        "title": "Butters and Penny vet appointment",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_05964b51eb",
+      "type": "TimeRange",
+      "name": "2014-04-15T12:30:00+00:00 - 2014-04-15T13:30:00+00:00",
+      "properties": {
+        "start_time": "2014-04-15T12:30:00+00:00",
+        "end_time": "2014-04-15T13:30:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_new_hope",
+      "type": "Place",
+      "name": "New Hope",
+      "properties": {
+        "name": "New Hope",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_6ea403a15d80",
+      "type": "CalendarEvent",
+      "name": "Blo hair appointment",
+      "properties": {
+        "title": "Blo hair appointment",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_26d96ac4af",
+      "type": "TimeRange",
+      "name": "2012-05-04T12:30:00+00:00 - 2012-05-04T13:30:00+00:00",
+      "properties": {
+        "start_time": "2012-05-04T12:30:00+00:00",
+        "end_time": "2012-05-04T13:30:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_6e7f16a14ae4",
+      "type": "CalendarEvent",
+      "name": "Flight to Raleigh (AA 956)",
+      "properties": {
+        "title": "Flight to Raleigh (AA 956)",
+        "description": "American flight 956\nMiami MIA 9:40pm (local time) - Raleigh RDU 11:53pm (local time)\n\nConfirmation number: JABETB",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_1424f5e10b",
+      "type": "TimeRange",
+      "name": "2018-01-07T02:40:00+00:00 - 2018-01-07T04:53:00+00:00",
+      "properties": {
+        "start_time": "2018-01-07T02:40:00+00:00",
+        "end_time": "2018-01-07T04:53:00+00:00",
+        "duration_seconds": 7980,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_miami_mia",
+      "type": "Place",
+      "name": "Miami MIA",
+      "properties": {
+        "name": "Miami MIA",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_unknownorganizercalendargooglecom",
+      "type": "EmailAddress",
+      "name": "unknownorganizer@calendar.google.com",
+      "properties": {
+        "address": "unknownorganizer@calendar.google.com",
+        "local_part": "unknownorganizer",
+        "display_name": "unknownorganizer@calendar.google.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "domain_calendargooglecom",
+      "type": "DomainName",
+      "name": "calendar.google.com",
+      "properties": {
+        "name": "calendar.google.com",
+        "is_subdomain": true,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_f1c81bd5804f",
+      "type": "CalendarEvent",
+      "name": "Reservation at Vin Rouge",
+      "properties": {
+        "title": "Reservation at Vin Rouge",
+        "description": "Vin Rouge\n2010 Hillsborough Rd.\nDurham, NC  27705, Durham, North Carolina, United States, 27705\n+1 919-416-0406",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_84468d75c1",
+      "type": "TimeRange",
+      "name": "2016-04-19T21:30:00+00:00 - 2016-04-19T22:30:00+00:00",
+      "properties": {
+        "start_time": "2016-04-19T21:30:00+00:00",
+        "end_time": "2016-04-19T22:30:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_vin_rouge_2010_hillsborough_rd",
+      "type": "Place",
+      "name": "Vin Rouge, 2010 Hillsborough Rd.\nDurham, NC  27705, Durham, North Carolina, United States, 27705",
+      "properties": {
+        "name": "Vin Rouge, 2010 Hillsborough Rd.\nDurham, NC  27705, Durham, North Carolina, United States, 27705",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_e7d4c7b2adfb",
+      "type": "CalendarEvent",
+      "name": "Jeff Weiss and Gus Kokos",
+      "properties": {
+        "title": "Jeff Weiss and Gus Kokos",
+        "description": "Event Name: 15 Minute Conversation\n\nLocation: This is a Google Meet web conference.\nYou can join this meeting from your computer, tablet, or smartphone.\nhttps://calendly.com/events/842c1ecd-b4b9-4f3d-b4e9-e76c19cf611d/google_meet\n\nPlease share anything that will help prepare for our meeting.: +19192254328\n\nNeed to make changes to this event?\nCancel: https://calendly.com/cancellations/3d8d7203-234d-4eaa-907b-78e235ba1ecd\nReschedule: https://calendly.com/reschedulings/3d8d7203-234d-4eaa-907b-78e235ba1ecd\n\nPowered by Calendly.com",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_d6b382c4f4",
+      "type": "TimeRange",
+      "name": "2023-02-13T10:30:00-05:00 - 2023-02-13T10:45:00-05:00",
+      "properties": {
+        "start_time": "2023-02-13T10:30:00-05:00",
+        "end_time": "2023-02-13T10:45:00-05:00",
+        "duration_seconds": 900,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_google_meet_instructions_in_de",
+      "type": "Place",
+      "name": "Google Meet (instructions in description)",
+      "properties": {
+        "name": "Google Meet (instructions in description)",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_gusodiintech",
+      "type": "EmailAddress",
+      "name": "gus@odiin.tech",
+      "properties": {
+        "address": "gus@odiin.tech",
+        "local_part": "gus",
+        "display_name": "gus",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "domain_odiintech",
+      "type": "DomainName",
+      "name": "odiin.tech",
+      "properties": {
+        "name": "odiin.tech",
+        "is_subdomain": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "person_jeff",
+      "type": "Person",
+      "name": "Jeff",
+      "properties": {
+        "name": "Jeff",
+        "first_name": "Jeff",
+        "last_name": "",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_72b792f3a39c",
+      "type": "CalendarEvent",
+      "name": "CFSE QE Hangout",
+      "properties": {
+        "title": "CFSE QE Hangout",
+        "description": "Let's chat a bit and go over what you did the previous week and are planning to do this week. Add your items to the etherpad: http://cfse.etherpad.corp.redhat.com/1",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_941aa720eb",
+      "type": "TimeRange",
+      "name": "2013-01-16T09:30:00-05:00 - 2013-01-16T10:30:00-05:00",
+      "properties": {
+        "start_time": "2013-01-16T09:30:00-05:00",
+        "end_time": "2013-01-16T10:30:00-05:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_ogmacielgmailcom",
+      "type": "EmailAddress",
+      "name": "og.maciel@gmail.com",
+      "properties": {
+        "address": "og.maciel@gmail.com",
+        "local_part": "og.maciel",
+        "display_name": "Og Maciel",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_cswiiigmailcom",
+      "type": "EmailAddress",
+      "name": "cswiii@gmail.com",
+      "properties": {
+        "address": "cswiii@gmail.com",
+        "local_part": "cswiii",
+        "display_name": "cswiii@gmail.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_preethitgmailcom",
+      "type": "EmailAddress",
+      "name": "preethit@gmail.com",
+      "properties": {
+        "address": "preethit@gmail.com",
+        "local_part": "preethit",
+        "display_name": "preethit@gmail.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_haikhovsepiangmailcom",
+      "type": "EmailAddress",
+      "name": "haik.hovsepian@gmail.com",
+      "properties": {
+        "address": "haik.hovsepian@gmail.com",
+        "local_part": "haik.hovsepian",
+        "display_name": "haik.hovsepian@gmail.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_ghaisweetgmailcom",
+      "type": "EmailAddress",
+      "name": "ghaisweet@gmail.com",
+      "properties": {
+        "address": "ghaisweet@gmail.com",
+        "local_part": "ghaisweet",
+        "display_name": "ghaisweet@gmail.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_gkhachikyangmailcom",
+      "type": "EmailAddress",
+      "name": "gkhachikyan@gmail.com",
+      "properties": {
+        "address": "gkhachikyan@gmail.com",
+        "local_part": "gkhachikyan",
+        "display_name": "gkhachikyan@gmail.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_kannanchandrasekargmailcom",
+      "type": "EmailAddress",
+      "name": "kannan.chandrasekar@gmail.com",
+      "properties": {
+        "address": "kannan.chandrasekar@gmail.com",
+        "local_part": "kannan.chandrasekar",
+        "display_name": "kannan.chandrasekar@gmail.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_8fc53786736f",
+      "type": "CalendarEvent",
+      "name": "Bank of America Appointment",
+      "properties": {
+        "title": "Bank of America Appointment",
+        "description": "Thank you for scheduling an appointment with us! \n\nYour appointment confirmation number is 151632826. We'll meet you at 3200 Shannon Rd, Durham, NC 27707.\n\nPlease cancel or edit this calendar invite if there are any changes to your appointment.\n\n-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-\nDo not edit this section of the description.\n\nThis event has a video call.\nJoin: https://meet.google.com/gsq-jesz-ufe\n-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_f1c83ebac5",
+      "type": "TimeRange",
+      "name": "2021-04-13T14:30:00+00:00 - 2021-04-13T15:00:00+00:00",
+      "properties": {
+        "start_time": "2021-04-13T14:30:00+00:00",
+        "end_time": "2021-04-13T15:00:00+00:00",
+        "duration_seconds": 1800,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_3200_shannon_rd_durham_nc_2770",
+      "type": "Place",
+      "name": "3200 Shannon Rd, Durham, NC 27707",
+      "properties": {
+        "name": "3200 Shannon Rd, Durham, NC 27707",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_e4f05422c664",
+      "type": "CalendarEvent",
+      "name": "Kevin Murphy and Audrey Koehler wedding",
+      "properties": {
+        "title": "Kevin Murphy and Audrey Koehler wedding",
+        "description": "",
+        "status": "TENTATIVE",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_a17e0aa0f4",
+      "type": "TimeRange",
+      "name": "2011-10-01T18:00:00+00:00 - 2011-10-02T00:00:00+00:00",
+      "properties": {
+        "start_time": "2011-10-01T18:00:00+00:00",
+        "end_time": "2011-10-02T00:00:00+00:00",
+        "duration_seconds": 21600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "person_danielle_duma",
+      "type": "Person",
+      "name": "Danielle Duma",
+      "properties": {
+        "name": "Danielle Duma",
+        "first_name": "Danielle",
+        "last_name": "Duma",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_8973e4e784d2",
+      "type": "CalendarEvent",
+      "name": "Flight to Raleigh (AA 4358)",
+      "properties": {
+        "title": "Flight to Raleigh (AA 4358)",
+        "description": "American flight 4358\nPittsburgh PIT 1:45pm (local time) - Raleigh RDU 2:57pm (local time)\n\nConfirmation number: LSCBHF",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_3b2aed15ca",
+      "type": "TimeRange",
+      "name": "2018-08-15T17:45:00+00:00 - 2018-08-15T18:57:00+00:00",
+      "properties": {
+        "start_time": "2018-08-15T17:45:00+00:00",
+        "end_time": "2018-08-15T18:57:00+00:00",
+        "duration_seconds": 4320,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_pittsburgh_pit",
+      "type": "Place",
+      "name": "Pittsburgh PIT",
+      "properties": {
+        "name": "Pittsburgh PIT",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_db94d42a441c",
+      "type": "CalendarEvent",
+      "name": "Teamlogic 63316 Chapel Hill, NC #S3",
+      "properties": {
+        "title": "Teamlogic 63316 Chapel Hill, NC #S3",
+        "description": "PM - Aakash Shekhar\n\n\n John Potash is inviting you to a scheduled Zoom meeting.\n\nJoin Zoom Meeting\nhttps://kaseya.zoom.us/j/92119283932?pwd=K6L0uopKmanBNXr03zC3tmnWOFWbdS.1&from=addon\n\nMeeting ID: 921 1928 3932\nPasscode: 886893\n\n---\n\nOne tap mobile\n+13462487799,,92119283932# US (Houston)\n+16694449171,,92119283932# US\n\n---\n\nDial by your location\n• +1 346 248 7799 US (Houston)\n• +1 669 444 9171 US\n• +1 669 900 6833 US (San Jose)\n• +1 719 359 4580 US\n• +1 253 205 0468 US\n• +1 253 215 8782 US (Tacoma)\n• +1 507 473 4847 US\n• +1 564 217 2000 US\n• +1 646 876 9923 US (New York)\n• +1 646 931 3860 US\n• +1 689 278 1000 US\n• +1 301 715 8592 US (Washington DC)\n• +1 305 224 1968 US\n• +1 309 205 3325 US\n• +1 312 626 6799 US (Chicago)\n• +1 360 209 5623 US\n• +1 386 347 5053 US\n• 833 928 4609 US Toll-free\n• 833 928 4610 US Toll-free\n• 877 853 5247 US Toll-free\n• 888 788 0099 US Toll-free\n• 833 548 0276 US Toll-free\n• 833 548 0282 US Toll-free\n• 833 928 4608 US Toll-free\n\nMeeting ID: 921 1928 3932\n\nFind your local number: https://kaseya.zoom.us/u/addyE9Jjmi\n\n---\n\nJoin by SIP\n• 92119283932@zoomcrc.com\n\n---\n\nJoin by H.323\n• 162.255.37.11 (US West)\n• 162.255.36.11 (US East)\n• 115.114.131.7 (India Mumbai)\n• 115.114.115.7 (India Hyderabad)\n• 213.19.144.110 (Amsterdam Netherlands)\n• 213.244.140.110 (Germany)\n• 103.122.166.55 (Australia Sydney)\n• 103.122.167.55 (Australia Melbourne)\n• 149.137.40.110 (Singapore)\n• 64.211.144.160 (Brazil)\n• 159.124.132.243 (Mexico)\n• 159.124.168.213 (Canada Toronto)\n• 65.39.152.160 (Canada Vancouver)\n• 207.226.132.110 (Japan Tokyo)\n• 149.137.24.110 (Japan Osaka)\n\nMeeting ID: 921 1928 3932\nPasscode: 886893\n\n\n\nImportant Notice: This email is intended to be received only by persons entitled to receive the confidential and legally privileged information it presumptively contains, and this notice constitutes identification as such. Any reading, disclosure, copying, distribution or use of this information by or to someone who is not the intended recipient, is prohibited. If you received this email in error, please notify us immediately at legal@kaseya.com, and then delete it. To opt-out of receiving emails Please click here<https://info.kaseya.com/email-subscription-center.html>. The term 'this e-mail' includes any and all attachments.",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_dde30812c3",
+      "type": "TimeRange",
+      "name": "2024-10-04T09:00:00-04:00 - 2024-10-04T09:55:00-04:00",
+      "properties": {
+        "start_time": "2024-10-04T09:00:00-04:00",
+        "end_time": "2024-10-04T09:55:00-04:00",
+        "duration_seconds": 3300,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_johnpotashkaseyacom",
+      "type": "EmailAddress",
+      "name": "john.potash@kaseya.com",
+      "properties": {
+        "address": "john.potash@kaseya.com",
+        "local_part": "john.potash",
+        "display_name": "john.potash",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "domain_kaseyacom",
+      "type": "DomainName",
+      "name": "kaseya.com",
+      "properties": {
+        "name": "kaseya.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_fbarsobateamlogicitcom",
+      "type": "EmailAddress",
+      "name": "fbarsoba@teamlogicit.com",
+      "properties": {
+        "address": "fbarsoba@teamlogicit.com",
+        "local_part": "fbarsoba",
+        "display_name": "fbarsoba@teamlogicit.com",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "domain_teamlogicitcom",
+      "type": "DomainName",
+      "name": "teamlogicit.com",
+      "properties": {
+        "name": "teamlogicit.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_onboardingreminderskaseyacom",
+      "type": "EmailAddress",
+      "name": "onboardingreminders@kaseya.com",
+      "properties": {
+        "address": "onboardingreminders@kaseya.com",
+        "local_part": "onboardingreminders",
+        "display_name": "Onboarding Reminders",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "email_gabrielapurcellkaseyacom",
+      "type": "EmailAddress",
+      "name": "gabriela.purcell@kaseya.com",
+      "properties": {
+        "address": "gabriela.purcell@kaseya.com",
+        "local_part": "gabriela.purcell",
+        "display_name": "Gabriela Purcell",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_ce4ac4154b89",
+      "type": "CalendarEvent",
+      "name": "Durham Connects newborn visiting program",
+      "properties": {
+        "title": "Durham Connects newborn visiting program",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_aa05fa476a",
+      "type": "TimeRange",
+      "name": "2011-01-25T19:00:00+00:00 - 2011-01-25T20:00:00+00:00",
+      "properties": {
+        "start_time": "2011-01-25T19:00:00+00:00",
+        "end_time": "2011-01-25T20:00:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_home",
+      "type": "Place",
+      "name": "Home",
+      "properties": {
+        "name": "Home",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_b143c79a4db1",
+      "type": "CalendarEvent",
+      "name": "Duke School - back to school night",
+      "properties": {
+        "title": "Duke School - back to school night",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_3fde08cee8",
+      "type": "TimeRange",
+      "name": "2017-09-14T22:30:00+00:00 - 2017-09-15T00:30:00+00:00",
+      "properties": {
+        "start_time": "2017-09-14T22:30:00+00:00",
+        "end_time": "2017-09-15T00:30:00+00:00",
+        "duration_seconds": 7200,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_34db76b286cd",
+      "type": "CalendarEvent",
+      "name": "Andreza's baby shower",
+      "properties": {
+        "title": "Andreza's baby shower",
+        "description": "Buy target Gift card",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_ba277de37f",
+      "type": "TimeRange",
+      "name": "2012-05-02T21:30:00+00:00 - 2012-05-02T22:30:00+00:00",
+      "properties": {
+        "start_time": "2012-05-02T21:30:00+00:00",
+        "end_time": "2012-05-02T22:30:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_vivaldis_house_107_elmview_dr",
+      "type": "Place",
+      "name": "Vivaldi's House 107 Elmview Dr Cary NC 27519",
+      "properties": {
+        "name": "Vivaldi's House 107 Elmview Dr Cary NC 27519",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_93b4a7b7ca1b",
+      "type": "CalendarEvent",
+      "name": "Olivia's Welcome Picnic Lake Crabtree County Park - Dogwood shelter1400 Aviation Parkway Morresville, NC 27560",
+      "properties": {
+        "title": "Olivia's Welcome Picnic Lake Crabtree County Park - Dogwood shelter1400 Aviation Parkway Morresville, NC 27560",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_5216d30b64",
+      "type": "TimeRange",
+      "name": "2012-09-29T15:00:00+00:00 - 2012-09-29T21:00:00+00:00",
+      "properties": {
+        "start_time": "2012-09-29T15:00:00+00:00",
+        "end_time": "2012-09-29T21:00:00+00:00",
+        "duration_seconds": 21600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_30feb56cc258",
+      "type": "CalendarEvent",
+      "name": "Work meeting",
+      "properties": {
+        "title": "Work meeting",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_5e46048e2d",
+      "type": "TimeRange",
+      "name": "2019-09-25T14:45:00+00:00 - 2019-09-25T16:30:00+00:00",
+      "properties": {
+        "start_time": "2019-09-25T14:45:00+00:00",
+        "end_time": "2019-09-25T16:30:00+00:00",
+        "duration_seconds": 6300,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_6cd3a3c9fc6d",
+      "type": "CalendarEvent",
+      "name": "Green card interview",
+      "properties": {
+        "title": "Green card interview",
+        "description": "",
+        "status": "TENTATIVE",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_a6ac21ab23",
+      "type": "TimeRange",
+      "name": "2011-03-03T18:00:00+00:00 - 2011-03-03T19:00:00+00:00",
+      "properties": {
+        "start_time": "2011-03-03T18:00:00+00:00",
+        "end_time": "2011-03-03T19:00:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_6ea58beda73e",
+      "type": "CalendarEvent",
+      "name": "Jeff - Pickett Primary Care",
+      "properties": {
+        "title": "Jeff - Pickett Primary Care",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_75a2972a2a",
+      "type": "TimeRange",
+      "name": "2015-08-31T12:00:00+00:00 - 2015-08-31T13:00:00+00:00",
+      "properties": {
+        "start_time": "2015-08-31T12:00:00+00:00",
+        "end_time": "2015-08-31T13:00:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_d2e2e292ed91",
+      "type": "CalendarEvent",
+      "name": "Dinner",
+      "properties": {
+        "title": "Dinner",
+        "description": "",
+        "status": "TENTATIVE",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_e64b4c62a5",
+      "type": "TimeRange",
+      "name": "2012-02-16T00:00:00+00:00 - 2012-02-16T03:00:00+00:00",
+      "properties": {
+        "start_time": "2012-02-16T00:00:00+00:00",
+        "end_time": "2012-02-16T03:00:00+00:00",
+        "duration_seconds": 10800,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_marcelo_and_anas",
+      "type": "Place",
+      "name": "Marcelo and Ana's",
+      "properties": {
+        "name": "Marcelo and Ana's",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_449983b97e5a",
+      "type": "CalendarEvent",
+      "name": "Condo closing",
+      "properties": {
+        "title": "Condo closing",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_d7402d08f1",
+      "type": "TimeRange",
+      "name": "2018-05-31T14:00:00+00:00 - 2018-05-31T15:00:00+00:00",
+      "properties": {
+        "start_time": "2018-05-31T14:00:00+00:00",
+        "end_time": "2018-05-31T15:00:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_111_cloister_ct_ste_100_first",
+      "type": "Place",
+      "name": "111 Cloister Ct. Ste. 100 (First Floor), Chapel Hill, nc",
+      "properties": {
+        "name": "111 Cloister Ct. Ste. 100 (First Floor), Chapel Hill, nc",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_5c372bf1ac1a",
+      "type": "CalendarEvent",
+      "name": "Ashley",
+      "properties": {
+        "title": "Ashley",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_3a56de4522",
+      "type": "TimeRange",
+      "name": "2026-05-19T10:00:00-04:00 - 2026-05-19T11:00:00-04:00",
+      "properties": {
+        "start_time": "2026-05-19T10:00:00-04:00",
+        "end_time": "2026-05-19T11:00:00-04:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_b44230749ecd",
+      "type": "CalendarEvent",
+      "name": "UNC vs Duke",
+      "properties": {
+        "title": "UNC vs Duke",
+        "description": "",
+        "status": "TENTATIVE",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_4aa6f80022",
+      "type": "TimeRange",
+      "name": "2012-02-09T02:00:56+00:00 - 2012-02-09T04:00:56+00:00",
+      "properties": {
+        "start_time": "2012-02-09T02:00:56+00:00",
+        "end_time": "2012-02-09T04:00:56+00:00",
+        "duration_seconds": 7200,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_d7aee88eedd6",
+      "type": "CalendarEvent",
+      "name": "Appointment at Renaissance Family Dentistry",
+      "properties": {
+        "title": "Appointment at Renaissance Family Dentistry",
+        "description": "Please call Renaissance Family Dentistry at (919) 544-7777 if you are unable to make this appointment. See you then! -- This appointment reminder provided as a service of Demandforce, Inc.",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_1492b73672",
+      "type": "TimeRange",
+      "name": "2013-10-01T12:00:00+00:00 - 2013-10-01T13:00:00+00:00",
+      "properties": {
+        "start_time": "2013-10-01T12:00:00+00:00",
+        "end_time": "2013-10-01T13:00:00+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_5832_fayetteville_road_suite_1",
+      "type": "Place",
+      "name": "5832 Fayetteville Road, Suite 101, Durham, NC 27713",
+      "properties": {
+        "name": "5832 Fayetteville Road, Suite 101, Durham, NC 27713",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_4d8a05c7900e",
+      "type": "CalendarEvent",
+      "name": "NC swimming official clinic",
+      "properties": {
+        "title": "NC swimming official clinic",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_0cf4cda9d7",
+      "type": "TimeRange",
+      "name": "2021-09-15T23:30:00+00:00 - 2021-09-16T01:00:00+00:00",
+      "properties": {
+        "start_time": "2021-09-15T23:30:00+00:00",
+        "end_time": "2021-09-16T01:00:00+00:00",
+        "duration_seconds": 5400,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_virtual",
+      "type": "Place",
+      "name": "Virtual",
+      "properties": {
+        "name": "Virtual",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_fef7d2bded12",
+      "type": "CalendarEvent",
+      "name": "Meet Sarada at Wilshire Place for showing",
+      "properties": {
+        "title": "Meet Sarada at Wilshire Place for showing",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_39244d379f",
+      "type": "TimeRange",
+      "name": "2012-06-16T17:00:00+00:00 - 2012-06-16T17:30:00+00:00",
+      "properties": {
+        "start_time": "2012-06-16T17:00:00+00:00",
+        "end_time": "2012-06-16T17:30:00+00:00",
+        "duration_seconds": 1800,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_113_conner_drive_27514",
+      "type": "Place",
+      "name": "113 Conner Drive, 27514",
+      "properties": {
+        "name": "113 Conner Drive, 27514",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_943fb20e91e0",
+      "type": "CalendarEvent",
+      "name": "Ose demo",
+      "properties": {
+        "title": "Ose demo",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_023e8ec61c",
+      "type": "TimeRange",
+      "name": "2014-06-26T15:00:51+00:00 - 2014-06-26T16:00:51+00:00",
+      "properties": {
+        "start_time": "2014-06-26T15:00:51+00:00",
+        "end_time": "2014-06-26T16:00:51+00:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_17013ff487c3",
+      "type": "CalendarEvent",
+      "name": "Meet w Fernando",
+      "properties": {
+        "title": "Meet w Fernando",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_a1380e4e53",
+      "type": "TimeRange",
+      "name": "2024-08-22T10:30:00-04:00 - 2024-08-22T11:30:00-04:00",
+      "properties": {
+        "start_time": "2024-08-22T10:30:00-04:00",
+        "end_time": "2024-08-22T11:30:00-04:00",
+        "duration_seconds": 3600,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_341fbb6d4836",
+      "type": "CalendarEvent",
+      "name": "Dr McCrary",
+      "properties": {
+        "title": "Dr McCrary",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_6b417e6e3a",
+      "type": "TimeRange",
+      "name": "2025-07-03T12:30:00-04:00 - 2025-07-03T13:00:00-04:00",
+      "properties": {
+        "start_time": "2025-07-03T12:30:00-04:00",
+        "end_time": "2025-07-03T13:00:00-04:00",
+        "duration_seconds": 1800,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_eb31d8f3ed3d",
+      "type": "CalendarEvent",
+      "name": "Lyla bat mitzvah",
+      "properties": {
+        "title": "Lyla bat mitzvah",
+        "description": "",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_9777d2e722",
+      "type": "TimeRange",
+      "name": "2024-10-25T16:00:00-04:00 - 2024-10-27T16:00:00-04:00",
+      "properties": {
+        "start_time": "2024-10-25T16:00:00-04:00",
+        "end_time": "2024-10-27T16:00:00-04:00",
+        "duration_seconds": 172800,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_stowe",
+      "type": "Place",
+      "name": "Stowe",
+      "properties": {
+        "name": "Stowe",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "cal_event_183591873348",
+      "type": "CalendarEvent",
+      "name": "Restaurante Arriba Baja",
+      "properties": {
+        "title": "Restaurante Arriba Baja",
+        "description": "Casa Eclipse Hotel Xcaret México\n \" Solo Adultos\"\nAl Aire Libre\nEdificio rodeado de Agua con Cascada\nCocina de Baja California \nChef Sheyla Alvarado Galardonada con Estrella Michelin 2025",
+        "status": "CONFIRMED",
+        "is_all_day": false,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "timerange_70d47f7130",
+      "type": "TimeRange",
+      "name": "2025-11-23T20:30:00-05:00 - 2025-11-23T22:30:00-05:00",
+      "properties": {
+        "start_time": "2025-11-23T20:30:00-05:00",
+        "end_time": "2025-11-23T22:30:00-05:00",
+        "duration_seconds": 7200,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "place_carretera_chetumal_puerto_juar",
+      "type": "Place",
+      "name": "Carretera Chetumal Puerto Juárez km 282, Playa del Carmen, Q. Roo  Playa del Carmen, ROO México 77710",
+      "properties": {
+        "name": "Carretera Chetumal Puerto Juárez km 282, Playa del Carmen, Q. Roo  Playa del Carmen, ROO México 77710",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "cal_event_3bdf8492130f",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_3bdf8492130f",
+      "target_id": "timerange_d7fad4fe38",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_3bdf8492130f",
+      "target_id": "rrule_3bdf8492130f",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_11ace0bd18f7",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_11ace0bd18f7",
+      "target_id": "timerange_9b7ccf7250",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_11ace0bd18f7",
+      "target_id": "rrule_11ace0bd18f7",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_11ace0bd18f7",
+      "target_id": "rem_11ace0bd18f7_1",
+      "relation": "has_reminder",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_eea932c4d1cc",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_eea932c4d1cc",
+      "target_id": "timerange_ea89b685f9",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_eea932c4d1cc",
+      "target_id": "rrule_eea932c4d1cc",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_eea932c4d1cc",
+      "target_id": "rem_eea932c4d1cc_1",
+      "relation": "has_reminder",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_a5a0e87080e8",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_a5a0e87080e8",
+      "target_id": "timerange_ca43374c16",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_a5a0e87080e8",
+      "target_id": "rrule_a5a0e87080e8",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_a5a0e87080e8",
+      "target_id": "rem_a5a0e87080e8_1",
+      "relation": "has_reminder",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b3fa22d95f",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b3fa22d95f",
+      "target_id": "timerange_c2f431d91a",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b3fa22d95f",
+      "target_id": "rrule_72b3fa22d95f",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_92ded4ba4255",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_92ded4ba4255",
+      "target_id": "timerange_96f76412ff",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_92ded4ba4255",
+      "target_id": "rrule_92ded4ba4255",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_92ded4ba4255",
+      "target_id": "place_jcc",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_92ded4ba4255",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_danidumagmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_92ded4ba4255",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_92ded4ba4255",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_jeffreymweissgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_83876b726f62",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_83876b726f62",
+      "target_id": "timerange_12f6d8e8e2",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_83876b726f62",
+      "target_id": "rrule_83876b726f62",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_83876b726f62",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_83876b726f62",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_83876b726f62",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_9c4446dffc60",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_9c4446dffc60",
+      "target_id": "timerange_89bbcec44b",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_9c4446dffc60",
+      "target_id": "rrule_9c4446dffc60",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_9c4446dffc60",
+      "target_id": "rem_9c4446dffc60_1",
+      "relation": "has_reminder",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_c566a7946c4c",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_c566a7946c4c",
+      "target_id": "timerange_d1be7005bd",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_c566a7946c4c",
+      "target_id": "rrule_c566a7946c4c",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_86b4732c3491",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_86b4732c3491",
+      "target_id": "timerange_56275af52e",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_86b4732c3491",
+      "target_id": "rrule_86b4732c3491",
+      "relation": "repeats_with",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b743ef4d1a8e",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b743ef4d1a8e",
+      "target_id": "timerange_9f8418217e",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b743ef4d1a8e",
+      "target_id": "place_reuniao_do_microsoft_teams",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b743ef4d1a8e",
+      "target_id": "email_athomefinkcombr",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_athomefinkcombr",
+      "target_id": "domain_finkcombr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b743ef4d1a8e",
+      "target_id": "person_me",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b743ef4d1a8e",
+      "target_id": "email_mejweisscom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_mejweisscom",
+      "target_id": "domain_jweisscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "email_mejweisscom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "timerange_05964b51eb",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "place_new_hope",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "person_me",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "person_me",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d1f1c791b90a",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea403a15d80",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea403a15d80",
+      "target_id": "timerange_26d96ac4af",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea403a15d80",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea403a15d80",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea403a15d80",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6e7f16a14ae4",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6e7f16a14ae4",
+      "target_id": "timerange_1424f5e10b",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6e7f16a14ae4",
+      "target_id": "place_miami_mia",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6e7f16a14ae4",
+      "target_id": "email_unknownorganizercalendargooglecom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_unknownorganizercalendargooglecom",
+      "target_id": "domain_calendargooglecom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6e7f16a14ae4",
+      "target_id": "person_me",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6e7f16a14ae4",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f1c81bd5804f",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f1c81bd5804f",
+      "target_id": "timerange_84468d75c1",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f1c81bd5804f",
+      "target_id": "place_vin_rouge_2010_hillsborough_rd",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f1c81bd5804f",
+      "target_id": "email_unknownorganizercalendargooglecom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f1c81bd5804f",
+      "target_id": "person_me",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f1c81bd5804f",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e7d4c7b2adfb",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e7d4c7b2adfb",
+      "target_id": "timerange_d6b382c4f4",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e7d4c7b2adfb",
+      "target_id": "place_google_meet_instructions_in_de",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e7d4c7b2adfb",
+      "target_id": "email_gusodiintech",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_gusodiintech",
+      "target_id": "domain_odiintech",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e7d4c7b2adfb",
+      "target_id": "person_jeff",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e7d4c7b2adfb",
+      "target_id": "email_gusodiintech",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e7d4c7b2adfb",
+      "target_id": "email_mejweisscom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "timerange_941aa720eb",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_ogmacielgmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_ogmacielgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_cswiiigmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_cswiiigmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_preethitgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_preethitgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_haikhovsepiangmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_haikhovsepiangmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_ogmacielgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_ghaisweetgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_ghaisweetgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_gkhachikyangmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_gkhachikyangmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_kannanchandrasekargmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_kannanchandrasekargmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_72b792f3a39c",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8fc53786736f",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8fc53786736f",
+      "target_id": "timerange_f1c83ebac5",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8fc53786736f",
+      "target_id": "place_3200_shannon_rd_durham_nc_2770",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8fc53786736f",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8fc53786736f",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8fc53786736f",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "timerange_a17e0aa0f4",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "person_me",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "person_danielle_duma",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "person_danielle_duma",
+      "target_id": "email_danidumagmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "person_me",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_e4f05422c664",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8973e4e784d2",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8973e4e784d2",
+      "target_id": "timerange_3b2aed15ca",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8973e4e784d2",
+      "target_id": "place_pittsburgh_pit",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8973e4e784d2",
+      "target_id": "email_unknownorganizercalendargooglecom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_8973e4e784d2",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_db94d42a441c",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_db94d42a441c",
+      "target_id": "timerange_dde30812c3",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_db94d42a441c",
+      "target_id": "email_johnpotashkaseyacom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_johnpotashkaseyacom",
+      "target_id": "domain_kaseyacom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_db94d42a441c",
+      "target_id": "email_fbarsobateamlogicitcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_fbarsobateamlogicitcom",
+      "target_id": "domain_teamlogicitcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_db94d42a441c",
+      "target_id": "email_mejweisscom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_db94d42a441c",
+      "target_id": "email_onboardingreminderskaseyacom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_onboardingreminderskaseyacom",
+      "target_id": "domain_kaseyacom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_db94d42a441c",
+      "target_id": "email_gabrielapurcellkaseyacom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "email_gabrielapurcellkaseyacom",
+      "target_id": "domain_kaseyacom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ce4ac4154b89",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ce4ac4154b89",
+      "target_id": "timerange_aa05fa476a",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ce4ac4154b89",
+      "target_id": "place_home",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ce4ac4154b89",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ce4ac4154b89",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ce4ac4154b89",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b143c79a4db1",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b143c79a4db1",
+      "target_id": "timerange_3fde08cee8",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b143c79a4db1",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b143c79a4db1",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b143c79a4db1",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_34db76b286cd",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_34db76b286cd",
+      "target_id": "timerange_ba277de37f",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_34db76b286cd",
+      "target_id": "place_vivaldis_house_107_elmview_dr",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_34db76b286cd",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_34db76b286cd",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_34db76b286cd",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_93b4a7b7ca1b",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_93b4a7b7ca1b",
+      "target_id": "timerange_5216d30b64",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_93b4a7b7ca1b",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_93b4a7b7ca1b",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_93b4a7b7ca1b",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_30feb56cc258",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_30feb56cc258",
+      "target_id": "timerange_5e46048e2d",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_30feb56cc258",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_30feb56cc258",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_30feb56cc258",
+      "target_id": "person_danielle_duma",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_30feb56cc258",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "timerange_a6ac21ab23",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "person_me",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "person_danielle_duma",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "person_me",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6cd3a3c9fc6d",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea58beda73e",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea58beda73e",
+      "target_id": "timerange_75a2972a2a",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea58beda73e",
+      "target_id": "email_danidumagmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea58beda73e",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ea58beda73e",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d2e2e292ed91",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d2e2e292ed91",
+      "target_id": "timerange_e64b4c62a5",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d2e2e292ed91",
+      "target_id": "place_marcelo_and_anas",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d2e2e292ed91",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "timerange_d7402d08f1",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "place_111_cloister_ct_ste_100_first",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "person_me",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "person_me",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_449983b97e5a",
+      "target_id": "email_danidumagmailcom",
+      "relation": "has_attendee",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_5c372bf1ac1a",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_5c372bf1ac1a",
+      "target_id": "timerange_3a56de4522",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b44230749ecd",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b44230749ecd",
+      "target_id": "timerange_4aa6f80022",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d7aee88eedd6",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d7aee88eedd6",
+      "target_id": "timerange_1492b73672",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d7aee88eedd6",
+      "target_id": "place_5832_fayetteville_road_suite_1",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_4d8a05c7900e",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_4d8a05c7900e",
+      "target_id": "timerange_0cf4cda9d7",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_4d8a05c7900e",
+      "target_id": "place_virtual",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_fef7d2bded12",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_fef7d2bded12",
+      "target_id": "timerange_39244d379f",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_fef7d2bded12",
+      "target_id": "place_113_conner_drive_27514",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_943fb20e91e0",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_943fb20e91e0",
+      "target_id": "timerange_023e8ec61c",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_17013ff487c3",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_17013ff487c3",
+      "target_id": "timerange_a1380e4e53",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_341fbb6d4836",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_341fbb6d4836",
+      "target_id": "timerange_6b417e6e3a",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_eb31d8f3ed3d",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_eb31d8f3ed3d",
+      "target_id": "timerange_9777d2e722",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_eb31d8f3ed3d",
+      "target_id": "place_stowe",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_183591873348",
+      "target_id": "calendar_primary_calendar",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_183591873348",
+      "target_id": "timerange_70d47f7130",
+      "relation": "occurs_during",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_183591873348",
+      "target_id": "place_carretera_chetumal_puerto_juar",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    }
+  ]
+}

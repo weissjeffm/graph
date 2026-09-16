@@ -1,0 +1,3251 @@
+{
+  "name": "Personal & Professional Emails",
+  "description": "Imported email messages (40 items) with sender/recipient connections, mailboxes, threads, and domains.",
+  "stream_id": "stream_data_email_v1",
+  "nodes": [
+    {
+      "id": "mailbox_inbox",
+      "type": "Mailbox",
+      "name": "INBOX",
+      "properties": {
+        "name": "INBOX",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_whats_up_276f0597",
+      "type": "EmailThread",
+      "name": "what's up",
+      "properties": {
+        "subject": "what's up",
+        "last_activity": "2018-10-18T13:12:39-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_29f9df5f773a",
+      "type": "EmailMessage",
+      "name": "what's up",
+      "properties": {
+        "subject": "what's up",
+        "sent_at": "2018-10-18T13:12:39-04:00",
+        "message_id": "CAD1YAYyXa4uvEE5C0perh-9RYF+oPgBBF-k4pqQ9uKNihG7yrQ@mail.gmail.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "How are you doing? I'm fine. I checked your mailbox and watered your plants.",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_jeffreymweissgmailcom",
+      "type": "EmailAddress",
+      "name": "jeffrey.m.weiss@gmail.com",
+      "properties": {
+        "address": "jeffrey.m.weiss@gmail.com",
+        "local_part": "jeffrey.m.weiss",
+        "display_name": "Jeff Weiss",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_gmailcom",
+      "type": "DomainName",
+      "name": "gmail.com",
+      "properties": {
+        "name": "gmail.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "person_me",
+      "type": "Person",
+      "name": "Jeff Weiss",
+      "properties": {
+        "name": "Jeff Weiss",
+        "first_name": "Jeff",
+        "last_name": "Weiss",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_jweisshomejweisscom",
+      "type": "EmailAddress",
+      "name": "jweiss@home.jweiss.com",
+      "properties": {
+        "address": "jweiss@home.jweiss.com",
+        "local_part": "jweiss",
+        "display_name": "jweiss",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_homejweisscom",
+      "type": "DomainName",
+      "name": "home.jweiss.com",
+      "properties": {
+        "name": "home.jweiss.com",
+        "is_subdomain": true,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_howdy_0f112804",
+      "type": "EmailThread",
+      "name": "howdy",
+      "properties": {
+        "subject": "howdy",
+        "last_activity": "2018-10-21T12:35:50+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_62855a891220",
+      "type": "EmailMessage",
+      "name": "howdy",
+      "properties": {
+        "subject": "howdy",
+        "sent_at": "2018-10-21T12:35:50+00:00",
+        "message_id": "5f5d36ecd1c7b8b7b75b55dc28656ea84d326351.camel@lookingglasscyber.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "next morning test, is anyone getting through?",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_jweisslookingglasscybercom",
+      "type": "EmailAddress",
+      "name": "jweiss@lookingglasscyber.com",
+      "properties": {
+        "address": "jweiss@lookingglasscyber.com",
+        "local_part": "jweiss",
+        "display_name": "Jeff Weiss",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_lookingglasscybercom",
+      "type": "DomainName",
+      "name": "lookingglasscyber.com",
+      "properties": {
+        "name": "lookingglasscyber.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_mejweisscom",
+      "type": "EmailAddress",
+      "name": "me@jweiss.com",
+      "properties": {
+        "address": "me@jweiss.com",
+        "local_part": "me",
+        "display_name": "me@jweiss.com",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_jweisscom",
+      "type": "DomainName",
+      "name": "jweiss.com",
+      "properties": {
+        "name": "jweiss.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_jeff_please_add_me_to_your_l_de0c77cd",
+      "type": "EmailThread",
+      "name": "Jeff, please add me to your LinkedIn network",
+      "properties": {
+        "subject": "Jeff, please add me to your LinkedIn network",
+        "last_activity": "2018-10-22T13:23:28+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_4ce053d805b6",
+      "type": "EmailMessage",
+      "name": "Jeff, please add me to your LinkedIn network",
+      "properties": {
+        "subject": "Jeff, please add me to your LinkedIn network",
+        "sent_at": "2018-10-22T13:23:28+00:00",
+        "message_id": "1217193904.73663.1540214608478.JavaMail.app@lor1-app13119.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Hi Jeff, I'd like to join your LinkedIn network. Christian Jurado Software Engineer at Verscend You have 2 connections in common. View profile: https://www.linkedin.com/comm/in/christian-jurado-53791081?midToken=AQEbpj15wWQGSw&trk=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta&trkEmail=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta-null-2p8k4%7Ejnkc0c4q%7E1i-null-neptune%2Fprofile%7Evanity%2Ev",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_invitationslinkedincom",
+      "type": "EmailAddress",
+      "name": "invitations@linkedin.com",
+      "properties": {
+        "address": "invitations@linkedin.com",
+        "local_part": "invitations",
+        "display_name": "Christian Jurado",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_linkedincom",
+      "type": "DomainName",
+      "name": "linkedin.com",
+      "properties": {
+        "name": "linkedin.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_conference_breakfasts_and_bo_52c7e781",
+      "type": "EmailThread",
+      "name": "Conference Breakfasts and Book Fair",
+      "properties": {
+        "subject": "Conference Breakfasts and Book Fair",
+        "last_activity": "2018-10-22T13:50:54-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_dda7a73ed85b",
+      "type": "EmailMessage",
+      "name": "Conference Breakfasts and Book Fair",
+      "properties": {
+        "subject": "Conference Breakfasts and Book Fair",
+        "sent_at": "2018-10-22T13:50:54-04:00",
+        "message_id": "EF42644F-C8BF-498A-8E7D-A5E88823AD6F@gmail.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "Hello all, Happy Monday! Thanks for all the help with Fall Festival and lunch time volunteering. The way we work together is what makes Duke school such an amazing place! Duke School needs help in the coming weeks again. The Teacher appreciation committee is working hard on Conference Breakfasts for this week. Below is a link to the sign up genius for items needed (to be collected in car line on W",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_lovemercygmailcom",
+      "type": "EmailAddress",
+      "name": "lovemercy@gmail.com",
+      "properties": {
+        "address": "lovemercy@gmail.com",
+        "local_part": "lovemercy",
+        "display_name": "Love Anderson",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_terygunterdukeschoolorg",
+      "type": "EmailAddress",
+      "name": "tery.gunter@dukeschool.org",
+      "properties": {
+        "address": "tery.gunter@dukeschool.org",
+        "local_part": "tery.gunter",
+        "display_name": "Tery Gunter",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_dukeschoolorg",
+      "type": "DomainName",
+      "name": "dukeschool.org",
+      "properties": {
+        "name": "dukeschool.org",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_danielheuserdukeschoolorg",
+      "type": "EmailAddress",
+      "name": "daniel.heuser@dukeschool.org",
+      "properties": {
+        "address": "daniel.heuser@dukeschool.org",
+        "local_part": "daniel.heuser",
+        "display_name": "daniel.heuser",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_cloudbees_enterprise_jenkins_0410e98f",
+      "type": "EmailThread",
+      "name": "CloudBees, Enterprise Jenkins Company- Customer Success Architect Opportunity",
+      "properties": {
+        "subject": "CloudBees, Enterprise Jenkins Company- Customer Success Architect Opportunity",
+        "last_activity": "2018-10-22T22:28:24+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_907c99df4ee5",
+      "type": "EmailMessage",
+      "name": "CloudBees, Enterprise Jenkins Company- Customer Success Architect Opportunity",
+      "properties": {
+        "subject": "CloudBees, Enterprise Jenkins Company- Customer Success Architect Opportunity",
+        "sent_at": "2018-10-22T22:28:24+00:00",
+        "message_id": "1546227103.762680.1540247304136.JavaMail.app@ltx1-app10549.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "You have unanswered InMail from Lindsey Joyce Senior Talent Acquisition Consultant at CloudBees, The Enterprise Jenkins Company Lindsey Joyce Senior Talent Acquisition Consultant at CloudBees, The Enterprise Jenkins Company ..................................... \"Dear Jeff, I am conducting a search for a Customer Success Architect at CloudBees and thought that your profile looked like an excellent ",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_inmail_hit_replylinkedincom",
+      "type": "EmailAddress",
+      "name": "inmail-hit-reply@linkedin.com",
+      "properties": {
+        "address": "inmail-hit-reply@linkedin.com",
+        "local_part": "inmail-hit-reply",
+        "display_name": "Lindsey via LinkedIn",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_looking_to_connect_amazing_c_95e51775",
+      "type": "EmailThread",
+      "name": "Looking to Connect - Amazing Clojure/ClojureScript Opportunity with Sallie Mae Bank",
+      "properties": {
+        "subject": "Looking to Connect - Amazing Clojure/ClojureScript Opportunity with Sallie Mae Bank",
+        "last_activity": "2018-10-23T00:45:17+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_94aff18e7caf",
+      "type": "EmailMessage",
+      "name": "Looking to Connect - Amazing Clojure/ClojureScript Opportunity with Sallie Mae Bank",
+      "properties": {
+        "subject": "Looking to Connect - Amazing Clojure/ClojureScript Opportunity with Sallie Mae Bank",
+        "sent_at": "2018-10-23T00:45:17+00:00",
+        "message_id": "819206074.677388.1540255517913.JavaMail.app@lor1-app13119.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Looking to Connect - Amazing Clojure/ClojureScript Opportunity with Sallie Mae Bank Dear Jeff, <br> <br> I hope this message finds you well. I just came across your profile and was really impressed with your Clojure and ClojureScript experience. I am trying to network with the country&#39;s top developers and seek out their expertise regarding a great opportunity I have with my client. Can we conn",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_foxsublett_weekly_review_oct_4d6670a2",
+      "type": "EmailThread",
+      "name": "Fox/Sublett Weekly Review (October 15-19)",
+      "properties": {
+        "subject": "Fox/Sublett Weekly Review (October 15-19)",
+        "last_activity": "2018-10-23T06:03:37-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_0bd2b549cbed",
+      "type": "EmailMessage",
+      "name": "Fwd: Fox/Sublett Weekly Review (October 15-19)",
+      "properties": {
+        "subject": "Fwd: Fox/Sublett Weekly Review (October 15-19)",
+        "sent_at": "2018-10-23T06:03:37-04:00",
+        "message_id": "CAKEbew+7HCkAo-uNfuB38xzbf5EresS6ZNZf6TFV0K4g8Qs2NA@mail.gmail.com",
+        "in_reply_to": "CADx9Ry6j_GrySuSR1-LFV4YC4hti5sy1O0wccPFcbXoqSDJWmA@mail.gmail.com",
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "---------- Forwarded message --------- From: Michelle Fox <michellefox1@gmail.com> Date: Mon, Oct 22, 2018 at 8:07 PM Subject: Re: Fox/Sublett Weekly Review (October 15-19) To: Danielle Duma Weiss <daniduma@gmail.com> Hi Dani! Thanks for reaching out and sorry it has taken me so long to get back to you. We are enjoying this year's class so much. Gus is a kind and thoughtful friend. He plays well w",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_danidumagmailcom",
+      "type": "EmailAddress",
+      "name": "daniduma@gmail.com",
+      "properties": {
+        "address": "daniduma@gmail.com",
+        "local_part": "daniduma",
+        "display_name": "Dani Duma",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_sr_java_developer_at_blue_cr_0603f358",
+      "type": "EmailThread",
+      "name": "Sr. Java Developer at Blue Cross NC and 9 other jobs for you.",
+      "properties": {
+        "subject": "Sr. Java Developer at Blue Cross NC and 9 other jobs for you.",
+        "last_activity": "2018-10-23T14:53:00+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_130b91e8dd8d",
+      "type": "EmailMessage",
+      "name": "Sr. Java Developer at Blue Cross NC and 9 other jobs for you.",
+      "properties": {
+        "subject": "Sr. Java Developer at Blue Cross NC and 9 other jobs for you.",
+        "sent_at": "2018-10-23T14:53:00+00:00",
+        "message_id": "128415476.127152.1540306380210.JavaMail.app@lva1-app1953.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "---------------------------------------------------------------- Java Software Engineer DISYS Cary, North Carolina, United States 1 alum View job: https://www.linkedin.com/comm/jobs/view/908502236?recommendedFlavor=SCHOOL_RECRUIT&refId=f7dd41f9-b880-4e62-8a06-0638516fb87a&trk=eml-jymbii-organic-job-card&midToken=AQEbpj15wWQGSw&trkEmail=eml-jobs_jymbii_digest-null-12-null-null-2p8k4%7Ejnlun7n0%7Egq",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_jobs_listingslinkedincom",
+      "type": "EmailAddress",
+      "name": "jobs-listings@linkedin.com",
+      "properties": {
+        "address": "jobs-listings@linkedin.com",
+        "local_part": "jobs-listings",
+        "display_name": "LinkedIn",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_8380cd8ab6b2",
+      "type": "EmailMessage",
+      "name": "Jeff, please add me to your LinkedIn network",
+      "properties": {
+        "subject": "Jeff, please add me to your LinkedIn network",
+        "sent_at": "2018-10-24T05:31:06+00:00",
+        "message_id": "980198594.1246397.1540359066070.JavaMail.app@lva1-app1948.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "Hi Jeff, I'd like to join your LinkedIn network. Aleksandr Varlamov Solution Architect | Virtualization | Cloud | DevOps You have 3 connections in common. View profile: https://www.linkedin.com/comm/in/aleksandr-varlamov?midToken=AQEbpj15wWQGSw&trk=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta&trkEmail=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta-null-2p8k4%7Ejnmq0hyz%7E8j-null-neptune%2Fpr",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_duke_school_tads_application_5c525680",
+      "type": "EmailThread",
+      "name": "Duke School: TADS Application deadline!",
+      "properties": {
+        "subject": "Duke School: TADS Application deadline!",
+        "last_activity": "2018-10-24T09:51:50+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_c88c50197645",
+      "type": "EmailMessage",
+      "name": "Duke School: TADS Application deadline!",
+      "properties": {
+        "subject": "Duke School: TADS Application deadline!",
+        "sent_at": "2018-10-24T09:51:50+00:00",
+        "message_id": "DM5PR1601MB1353ACC712BBCA21B6F755DDF5F60@DM5PR1601MB1353.namprd16.prod.outlook.com",
+        "in_reply_to": "DM5PR1601MB13533299D5795E068128176EF5F60@DM5PR1601MB1353.namprd16.prod.outlook.com",
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Dear Families, Thank you so much for your replies on referrals and sibling applications! While I don't want to fill up your email inbox, there are a few more emails during admissions season that you will be receiving from me. In this email, I want to let you know that I am the administrator in charge of our Indexed Tuition program. The TADS application for the 2019-2020 is open and ready! If you a",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_lindavargasdukeschoolorg",
+      "type": "EmailAddress",
+      "name": "linda.vargas@dukeschool.org",
+      "properties": {
+        "address": "linda.vargas@dukeschool.org",
+        "local_part": "Linda.Vargas",
+        "display_name": "Linda Vargas",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_admitdukeschoolorg",
+      "type": "EmailAddress",
+      "name": "admit@dukeschool.org",
+      "properties": {
+        "address": "admit@dukeschool.org",
+        "local_part": "admit",
+        "display_name": "admit",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_invitation_planetarium_sat_o_3b0537a9",
+      "type": "EmailThread",
+      "name": "Invitation: Planetarium @ Sat Oct 27, 2018 5:20pm - 6:20pm (EDT) (me@jweiss.com)",
+      "properties": {
+        "subject": "Invitation: Planetarium @ Sat Oct 27, 2018 5:20pm - 6:20pm (EDT) (me@jweiss.com)",
+        "last_activity": "2018-10-24T12:44:34+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_6dee18e02efb",
+      "type": "EmailMessage",
+      "name": "Invitation: Planetarium @ Sat Oct 27, 2018 5:20pm - 6:20pm (EDT) (me@jweiss.com)",
+      "properties": {
+        "subject": "Invitation: Planetarium @ Sat Oct 27, 2018 5:20pm - 6:20pm (EDT) (me@jweiss.com)",
+        "sent_at": "2018-10-24T12:44:34+00:00",
+        "message_id": "0000000000002d1c260578f8d99c@google.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "You have been invited to the following event. Title: Planetarium When: Sat Oct 27, 2018 5:20pm – 6:20pm Eastern Time - New York Calendar: me@jweiss.com Who: * Dani Duma - organizer * David Weiss * me@jweiss.com * Susan Weiss Event details: https://www.google.com/calendar/event?action=VIEW&eid=bG5lcHQ2djRxMWxlbW52ZzIyNXBjMG84aDQgbWVAandlaXNzLmNvbQ&tok=MTgjZGFuaWR1bWFAZ21haWwuY29tZDAxMThlOWJhNzkwZWM",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_dlweiss0622gmailcom",
+      "type": "EmailAddress",
+      "name": "dlweiss0622@gmail.com",
+      "properties": {
+        "address": "dlweiss0622@gmail.com",
+        "local_part": "dlweiss0622",
+        "display_name": "David Weiss",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_slweiss0622gmailcom",
+      "type": "EmailAddress",
+      "name": "slweiss0622@gmail.com",
+      "properties": {
+        "address": "slweiss0622@gmail.com",
+        "local_part": "slweiss0622",
+        "display_name": "Susan Weiss",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_test3_fd61a03a",
+      "type": "EmailThread",
+      "name": "test3",
+      "properties": {
+        "subject": "test3",
+        "last_activity": "2018-10-20T22:06:31-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_4f75e672de26",
+      "type": "EmailMessage",
+      "name": "test3",
+      "properties": {
+        "subject": "test3",
+        "sent_at": "2018-10-20T22:06:31-04:00",
+        "message_id": "CAD1YAYwy7Jg3grnPhqYRCskMdYPx1qwFtGhF5PgZ+v_Exqxseg@mail.gmail.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "test3",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_mehomejweisscom",
+      "type": "EmailAddress",
+      "name": "me@home.jweiss.com",
+      "properties": {
+        "address": "me@home.jweiss.com",
+        "local_part": "me",
+        "display_name": "me",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_jeff_connecting_with_ibm_9c5155f1",
+      "type": "EmailThread",
+      "name": "Jeff connecting with IBM",
+      "properties": {
+        "subject": "Jeff connecting with IBM",
+        "last_activity": "2018-10-24T19:06:09+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_67bebed90741",
+      "type": "EmailMessage",
+      "name": "Jeff connecting with IBM",
+      "properties": {
+        "subject": "Jeff connecting with IBM",
+        "sent_at": "2018-10-24T19:06:09+00:00",
+        "message_id": "953857890.1037072.1540407969161.JavaMail.app@ltx1-app10519.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Jeff connecting with IBM Hope you are doing well today Jeff. <br> <br> I know you are a former IBMer and I wanted to reach out to let you know about an opportunity that is new to IBM. We have some really innovative and advanced projects going on within our Z systems team and we are expanding our talent. The work that you have done at Red Hat, IBM and more recently LookingGlass Cyber Solutions intr",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_working_at_herdius_75af277b",
+      "type": "EmailThread",
+      "name": "Working at Herdius",
+      "properties": {
+        "subject": "Working at Herdius",
+        "last_activity": "2018-10-25T14:43:45+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_1e22bcabcb66",
+      "type": "EmailMessage",
+      "name": "Working at Herdius",
+      "properties": {
+        "subject": "Working at Herdius",
+        "sent_at": "2018-10-25T14:43:45+00:00",
+        "message_id": "1531338638.3343163.1540478625698.JavaMail.app@lva1-app1948.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Hi Jeff,<br> <br> I found myself on your Github after surfing through some old Two Sigma libraries and really took an interest in your profile. I founded a Berlin based company called Herdius hence why I am getting in touch. <br> <br> At Herdius we do homomorphic DKG to interconnect blockchains on the private key level. Now if we go one step further to the product side, we are creating a wallet th",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_hit_reply_premium_inmaillinkedincom",
+      "type": "EmailAddress",
+      "name": "hit-reply-premium-inmail@linkedin.com",
+      "properties": {
+        "address": "hit-reply-premium-inmail@linkedin.com",
+        "local_part": "hit-reply-premium-inmail",
+        "display_name": "Balazs Deme",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_c3efc8cb6c91",
+      "type": "EmailMessage",
+      "name": "Jeff, please add me to your LinkedIn network",
+      "properties": {
+        "subject": "Jeff, please add me to your LinkedIn network",
+        "sent_at": "2018-10-25T14:47:22+00:00",
+        "message_id": "1916727694.3352555.1540478842971.JavaMail.app@lva1-app1948.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "Hi Jeff, I'd like to join your LinkedIn network. Balazs Deme (We are hiring!) Founder & CEO of Herdius You have 2 connections in common. View profile: https://www.linkedin.com/comm/in/balazs-deme-06579450?midToken=AQEbpj15wWQGSw&trk=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta&trkEmail=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta-null-2p8k4%7Ejnop5rdp%7E59-null-neptune%2Fprofile%7Evanity%2",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_c8120b3b3606",
+      "type": "EmailMessage",
+      "name": "Jeff, please add me to your LinkedIn network",
+      "properties": {
+        "subject": "Jeff, please add me to your LinkedIn network",
+        "sent_at": "2018-10-25T23:14:17+00:00",
+        "message_id": "2095349410.2050767.1540509257263.JavaMail.app@ltx1-app10519.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Hi Jeff, I'd like to join your LinkedIn network. Kristina Vanover Tech Recruiter by Day, Gamer by Night You have 2 connections in common. View profile: https://www.linkedin.com/comm/in/kristinavanover?midToken=AQEbpj15wWQGSw&trk=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta&trkEmail=eml-email_m2m_invite_single_01-hero-5-prof%7Ecta-null-2p8k4%7Ejnp7fmou%7Ewu-null-neptune%2Fprofile%7Evanity%2Evie",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_invitation_dinner_411_west_c_a2e3e7c3",
+      "type": "EmailThread",
+      "name": "Invitation: Dinner  411 West -Chapel Hill @ Sat Oct 27, 2018 6:30pm - 7:30pm (EDT) (me@jweiss.com)",
+      "properties": {
+        "subject": "Invitation: Dinner  411 West -Chapel Hill @ Sat Oct 27, 2018 6:30pm - 7:30pm (EDT) (me@jweiss.com)",
+        "last_activity": "2018-10-26T18:54:10+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_715a2baf9e0c",
+      "type": "EmailMessage",
+      "name": "Invitation: Dinner  411 West -Chapel Hill @ Sat Oct 27, 2018 6:30pm - 7:30pm (EDT) (me@jweiss.com)",
+      "properties": {
+        "subject": "Invitation: Dinner  411 West -Chapel Hill @ Sat Oct 27, 2018 6:30pm - 7:30pm (EDT) (me@jweiss.com)",
+        "sent_at": "2018-10-26T18:54:10+00:00",
+        "message_id": "000000000000aa79ca0579263e46@google.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "You have been invited to the following event. Title: Dinner 411 West -Chapel Hill When: Sat Oct 27, 2018 6:30pm – 7:30pm Eastern Time - New York Calendar: me@jweiss.com Who: * Dani Duma - organizer * David Weiss * me@jweiss.com * Susan Weiss Event details: https://www.google.com/calendar/event?action=VIEW&eid=OWIwMGZwdnB2OXJpNnFsZzA5a29yNjVqYW8gbWVAandlaXNzLmNvbQ&tok=MTgjZGFuaWR1bWFAZ21haWwuY29tZT",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_payment_reminder_523bedcf",
+      "type": "EmailThread",
+      "name": "Payment Reminder",
+      "properties": {
+        "subject": "Payment Reminder",
+        "last_activity": "2018-10-27T09:11:16-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_2081fd9b277b",
+      "type": "EmailMessage",
+      "name": "Payment Reminder",
+      "properties": {
+        "subject": "Payment Reminder",
+        "sent_at": "2018-10-27T09:11:16-04:00",
+        "message_id": "20181027131114.2A49ECD755A@entpit01smxs05.entapps.local",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "<html> <head> <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"> </head> <body> <div style=\"color: black; font-family: Calibri; font-size: 16px;\"><img style=\"margin: 0; border: 0; padding: 0; display: block;\" src=\"https://www.myloancare.com//images/en-US/AmericanFinancial/Special_Message.jpg\" width=\"582\" height=\"265\"> <br> <img style=\"margin: 0; border: 0; padding: 0; display: blo",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_customersupportmyloancarecom",
+      "type": "EmailAddress",
+      "name": "customersupport@myloancare.com",
+      "properties": {
+        "address": "customersupport@myloancare.com",
+        "local_part": "customersupport",
+        "display_name": "customersupport",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_myloancarecom",
+      "type": "DomainName",
+      "name": "myloancare.com",
+      "properties": {
+        "name": "myloancare.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_applied_0c79a9c2",
+      "type": "EmailThread",
+      "name": "Applied",
+      "properties": {
+        "subject": "Applied",
+        "last_activity": "2018-10-28T04:05:27+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_58d9274dbf02",
+      "type": "EmailMessage",
+      "name": "Applied",
+      "properties": {
+        "subject": "Applied",
+        "sent_at": "2018-10-28T04:05:27+00:00",
+        "message_id": "1273577361.3061998.1540699527261.JavaMail.app@ltx1-app10519.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "Applied Hello,<br> <br> My name is Danielle Wilson (email: danielle.265602@infosys.com) Senior Technical Recruiter with Infosy. We are looking for Employees with backgrounds in Data Warehousing, Java, Testers, Networking, Big Data, ETL, Informatica, Teredata, Business Intelligence and more&#x2026;.<br> <br> If you have interest I will need a copy of your resume ASAP please. You will be a direct em",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_ec05a28b7e12",
+      "type": "EmailMessage",
+      "name": "Applied",
+      "properties": {
+        "subject": "Applied",
+        "sent_at": "2018-10-28T04:28:42+00:00",
+        "message_id": "1809187679.3063917.1540700922218.JavaMail.app@ltx1-app10519.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Applied Hello,<br> <br> I have a Tester positions in a Automation or Selenium environments.<br> We are interviewing next week. If you have interest in a direct role like this.<br> What day and time can you interview? Can you also send a copy of your resume.<br> <br> Danielle Wilson<br> Professional Recruiter at Infosys Go here to reply: https://www.linkedin.com/comm/messaging/thread/64621621568120",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_senior_devops_opportunity_in_dd13062e",
+      "type": "EmailThread",
+      "name": "Senior DevOps Opportunity in Raleigh!!!!",
+      "properties": {
+        "subject": "Senior DevOps Opportunity in Raleigh!!!!",
+        "last_activity": "2018-10-29T19:35:48+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_2fb338a05edf",
+      "type": "EmailMessage",
+      "name": "Senior DevOps Opportunity in Raleigh!!!!",
+      "properties": {
+        "subject": "Senior DevOps Opportunity in Raleigh!!!!",
+        "sent_at": "2018-10-29T19:35:48+00:00",
+        "message_id": "1059569171.3827308.1540841748248.JavaMail.app@ltx1-app10519.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Senior DevOps Opportunity in Raleigh!!!! Hi Jeff, <br> <br> I think you&#x2019;d be a really good fit for a Senior DevOps Transformation Engineer position I have in Raleigh, NC. This is an awesome opportunity with a Fortune 5 company and I think you have the skills and experience we are looking for! The pay is also really high, let&#x2019;s talk about whether there&#x2019;s a rate we can offer for",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_kristina_vanovers_invitation_c48318d8",
+      "type": "EmailThread",
+      "name": "Kristina Vanover's invitation is waiting for your response",
+      "properties": {
+        "subject": "Kristina Vanover's invitation is waiting for your response",
+        "last_activity": "2018-10-30T12:28:25+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_c8484f010c3a",
+      "type": "EmailMessage",
+      "name": "Kristina Vanover's invitation is waiting for your response",
+      "properties": {
+        "subject": "Kristina Vanover's invitation is waiting for your response",
+        "sent_at": "2018-10-30T12:28:25+00:00",
+        "message_id": "1221115646.127108.1540902505970.JavaMail.app@ltx1-app10549.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "Hi Jeff, Accept: https://www.linkedin.com/comm/mynetwork/invite-accept/invitationId/6461358230634319873/sharedKey/e0MvFsIT/?trk=eml-comm_invm-b-accept-newinvite&amp;midToken=AQEbpj15wWQGSw&amp;trkEmail=eml-email_m2m_invite_reminder_02-null-1-null-null-2p8k4%7Ejnvpkbed%7E1z-null-neptune%2Fmynetwork%2Einvite%7Eaccept&amp;lipi=urn%3Ali%3Apage%3Aemail_email_m2m_invite_reminder_02%3BK1DhQbugTNqT9bF63Qx",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_messages_noreplylinkedincom",
+      "type": "EmailAddress",
+      "name": "messages-noreply@linkedin.com",
+      "properties": {
+        "address": "messages-noreply@linkedin.com",
+        "local_part": "messages-noreply",
+        "display_name": "Kristina Vanover (via LinkedIn)",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_testing_send_caced3ca",
+      "type": "EmailThread",
+      "name": "testing send",
+      "properties": {
+        "subject": "testing send",
+        "last_activity": "2018-10-21T02:25:06+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_ca8f2505a150",
+      "type": "EmailMessage",
+      "name": "testing send",
+      "properties": {
+        "subject": "testing send",
+        "sent_at": "2018-10-21T02:25:06+00:00",
+        "message_id": "e7bc8a5ca4221daad860b9182de49774f9b1137f.camel@lookingglasscyber.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "did you receive?",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_your_2019_taxes_07bd7566",
+      "type": "EmailThread",
+      "name": "Your 2019 Taxes",
+      "properties": {
+        "subject": "Your 2019 Taxes",
+        "last_activity": "2018-10-30T19:36:26+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_9945748d4407",
+      "type": "EmailMessage",
+      "name": "Your 2019 Taxes",
+      "properties": {
+        "subject": "Your 2019 Taxes",
+        "sent_at": "2018-10-30T19:36:26+00:00",
+        "message_id": "lshSbgqhQPeaqs90vzHS9A@ismtpd0019p1iad2.sendgrid.net",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Hey , A while back you signed up for Visor ( http://t.dripemail2.com/c/eyJhY2NvdW50X2lkIjoiOTM3MDkwNSIsImRlbGl2ZXJ5X2lkIjoiNDE0OTU5MTMwNyIsInVybCI6Imh0dHBzOi8vbGFuZGluZy52aXNvci5jb20vZWFybHktYWNjZXNzP3V0bV9tZWRpdW09RW1haWxcdTAwMjZ1dG1fY29udGVudD1lYXJseS1iaXJkXHUwMDI2X19zPW9xMXZjZ2JxcWZuamVzdmFwdTJoIn0 ), we pair experienced tax professionals and technology to get your maximum refund. Great news, w",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_noreplyvisorcom",
+      "type": "EmailAddress",
+      "name": "noreply@visor.com",
+      "properties": {
+        "address": "noreply@visor.com",
+        "local_part": "noreply",
+        "display_name": "Visor Tax Team",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_visorcom",
+      "type": "DomainName",
+      "name": "visor.com",
+      "properties": {
+        "name": "visor.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_vanguard_funds_important_inf_a9d5dc62",
+      "type": "EmailThread",
+      "name": "VANGUARD FUNDS Important Information",
+      "properties": {
+        "subject": "VANGUARD FUNDS Important Information",
+        "last_activity": "2018-10-30T07:11:43-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_54a3571282f3",
+      "type": "EmailMessage",
+      "name": "VANGUARD FUNDS Important Information",
+      "properties": {
+        "subject": "VANGUARD FUNDS Important Information",
+        "sent_at": "2018-10-30T07:11:43-04:00",
+        "message_id": "F5.44.08270.17C38DB5@jsppvlmosa03.broadridge.net",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xhtml\"> <head> <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"> <!--[if !mso]><!--> <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"> <!--<![endif]--> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_idproxyvotecom",
+      "type": "EmailAddress",
+      "name": "id@proxyvote.com",
+      "properties": {
+        "address": "id@proxyvote.com",
+        "local_part": "id",
+        "display_name": "VANGUARD BROKERAGE SERVICES",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_proxyvotecom",
+      "type": "DomainName",
+      "name": "proxyvote.com",
+      "properties": {
+        "name": "proxyvote.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_your_projected_electricity_c_eea60425",
+      "type": "EmailThread",
+      "name": "Your projected electricity cost for 10/12 - 11/11",
+      "properties": {
+        "subject": "Your projected electricity cost for 10/12 - 11/11",
+        "last_activity": "2018-10-28T00:32:32+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_b64d9f7e2c60",
+      "type": "EmailMessage",
+      "name": "Your projected electricity cost for 10/12 - 11/11",
+      "properties": {
+        "subject": "Your projected electricity cost for 10/12 - 11/11",
+        "sent_at": "2018-10-28T00:32:32+00:00",
+        "message_id": "1706259750.7673.1540686752743@ip-10-0-62-207.ec2.internal",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "<table width=\"700\" bgcolor=\"#e6e6e6\" cellpadding=\"0\" cellspacing=\"0\"> <tbody > <tr> <td width=\"30\" align=\"center\" valign=\"top\">&nbsp;</td> <td> <table width=\"640\" border=\"0\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" style=\"font-family: Arial, sans-serif\"> <tbody> <tr><td> <table cellpadding=\"0\" cellspacing=\"0\"> <tr> <td style=\"display:none !important;visibility:hidden;mso-hide:all;font-size:1",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_usagealertsduke_energyusagealertcom",
+      "type": "EmailAddress",
+      "name": "usagealerts@duke-energyusagealert.com",
+      "properties": {
+        "address": "usagealerts@duke-energyusagealert.com",
+        "local_part": "UsageAlerts",
+        "display_name": "Duke Energy Usage Alerts",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_duke_energyusagealertcom",
+      "type": "DomainName",
+      "name": "duke-energyusagealert.com",
+      "properties": {
+        "name": "duke-energyusagealert.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_jewish_community_campus_wide_1f08ecff",
+      "type": "EmailThread",
+      "name": "Jewish Community Campus-Wide Security",
+      "properties": {
+        "subject": "Jewish Community Campus-Wide Security",
+        "last_activity": "2018-10-29T16:38:04+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_b7a1beb889e9",
+      "type": "EmailMessage",
+      "name": "Jewish Community Campus-Wide Security",
+      "properties": {
+        "subject": "Jewish Community Campus-Wide Security",
+        "sent_at": "2018-10-29T16:38:04+00:00",
+        "message_id": "d0sqMmClTJmYPlnLwbpoaQ@ismtpd0002p1lon1.sendgrid.net",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional //EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"><head> <!--[if gte mso 9]><xml> <o:OfficeDocumentSettings> <o:AllowPNG/> <o:PixelsPerInch>96</o:PixelsPerInch> </o:OfficeDocumentSettings> </xml>",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_engagesupportdaxkoengagecom",
+      "type": "EmailAddress",
+      "name": "engagesupport@daxkoengage.com",
+      "properties": {
+        "address": "engagesupport@daxkoengage.com",
+        "local_part": "engagesupport",
+        "display_name": "Jill Madsen, Jewish Federation of Durham-Chapel Hill CEO",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_daxkoengagecom",
+      "type": "DomainName",
+      "name": "daxkoengage.com",
+      "properties": {
+        "name": "daxkoengage.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_your_psnc_energy_bill_is_ava_1c98e686",
+      "type": "EmailThread",
+      "name": "Your PSNC Energy Bill is Available",
+      "properties": {
+        "subject": "Your PSNC Energy Bill is Available",
+        "last_activity": "2018-10-30T16:37:41-06:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_8c136e696bca",
+      "type": "EmailMessage",
+      "name": "Your PSNC Energy Bill is Available",
+      "properties": {
+        "subject": "Your PSNC Energy Bill is Available",
+        "sent_at": "2018-10-30T16:37:41-06:00",
+        "message_id": "5714d67a-3678-4954-a05b-33f664e0cd63@ind1s01mta979.xt.local",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "To view this email as a web page, go to the link below, or copy and paste it into your browser's address window. http://view.messages.psncenergy.com/?qs=605d634b10ef34647895114597dc27a85fdd5f5fdc88bb21b2577523298f2448521015a8801611e3e6b3f38aa5790a27fbb9764faa0f37beb359f4f29a0e10aab3bd70267887d349 To view this email as a web page http://view.messages.psncenergy.com/?qs=605d634b10ef34647895114597dc2",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_replymessagespsncenergycom",
+      "type": "EmailAddress",
+      "name": "reply@messages.psncenergy.com",
+      "properties": {
+        "address": "reply@messages.psncenergy.com",
+        "local_part": "reply",
+        "display_name": "PSNC Energy Customer Service",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_messagespsncenergycom",
+      "type": "DomainName",
+      "name": "messages.psncenergy.com",
+      "properties": {
+        "name": "messages.psncenergy.com",
+        "is_subdomain": true,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_weissjpsncenergyjweisscom",
+      "type": "EmailAddress",
+      "name": "weissj.psncenergy@jweiss.com",
+      "properties": {
+        "address": "weissj.psncenergy@jweiss.com",
+        "local_part": "WEISSJ.PSNCENERGY",
+        "display_name": "weissj.psncenergy",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_amazon_prime_and_prime_air_o_0102d846",
+      "type": "EmailThread",
+      "name": "Amazon Prime and Prime Air Opportunity",
+      "properties": {
+        "subject": "Amazon Prime and Prime Air Opportunity",
+        "last_activity": "2018-10-30T23:10:16+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_3afc9356e8dd",
+      "type": "EmailMessage",
+      "name": "Amazon Prime and Prime Air Opportunity",
+      "properties": {
+        "subject": "Amazon Prime and Prime Air Opportunity",
+        "sent_at": "2018-10-30T23:10:16+00:00",
+        "message_id": "1395858873.4230755.1540941016207.JavaMail.app@lor1-app13119.prod.linkedin.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Amazon Prime and Prime Air Opportunity Hi Jeff, <br> <br> Amazon&#39;s Prime and Prime Air organization is seeking experienced engineers to join our teams in the Seattle, WA offices. <br> <br> In joining us you will have the opportunity to invent, design, and build the software that will define the experience for Amazon customers and influence the future of Prime and Prime Air. <br> <br> If this s",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_dmws_halloween_party_and_par_e9ddd9b9",
+      "type": "EmailThread",
+      "name": "DMWS Halloween party and parade",
+      "properties": {
+        "subject": "DMWS Halloween party and parade",
+        "last_activity": "2018-10-30T19:25:59-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_22b0faad0741",
+      "type": "EmailMessage",
+      "name": "Fwd: DMWS Halloween party and parade",
+      "properties": {
+        "subject": "Fwd: DMWS Halloween party and parade",
+        "sent_at": "2018-10-30T19:25:59-04:00",
+        "message_id": "CAKEbewKF5fVu7M-43Oew5qa5adnV3Yn1RcrbbkLbVcwaP0ZNjg@mail.gmail.com",
+        "in_reply_to": "CADx9Ry4Y0qiC-=Ks7AsvJkDuLdUXoGZ8tZ8UY9E6wGmvJLgCKA@mail.gmail.com",
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "---------- Forwarded message --------- From: Michelle Fox <michellefox1@gmail.com> Date: Tue, Oct 30, 2018 at 5:46 PM Subject: DMWS Halloween party and parade To: Seth Asbill <saasbill@gmail.com>, Amanda Sublett < alsublett2003@gmail.com>, Caroline Daniels <carolinetdaniels@gmail.com>, Cathy Acevedo <cwacevedo33@gmail.com>, Cathy Chase Peete < catchase13@gmail.com>, Christa Swisher Riboh <christa.",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_important_security_update_3526b682",
+      "type": "EmailThread",
+      "name": "Important: Security Update",
+      "properties": {
+        "subject": "Important: Security Update",
+        "last_activity": "2018-10-25T21:34:55+02:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_bc10f3a1fe77",
+      "type": "EmailMessage",
+      "name": "Important: Security Update",
+      "properties": {
+        "subject": "Important: Security Update",
+        "sent_at": "2018-10-25T21:34:55+02:00",
+        "message_id": "E1gFlPD-000A1F-Ve@cpanel03.serverhive.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "<html> <head> <title></title> </head> <body> <h1> <a class=\"c-logo c-sgl-stk-uhfLogo\" data-m=\"{&quot;cN&quot;:&quot;GlobalNav_Logo_cont&quot;,&quot;cT&quot;:&quot;Container&quot;,&quot;id&quot;:&quot;c3c3c2m1r1a1&quot;,&quot;sN&quot;:3,&quot;aN&quot;:&quot;c3c2m1r1a1&quot;}\" href=\"https://www.microsoft.com\" id=\"uhfLogo\" itemprop=\"url\"> <img alt=\"\" class=\"c-image\" itemprop=\"logo\" itemscope=\"itemsco",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msamicrosoftcpanel03serverhivecom",
+      "type": "EmailAddress",
+      "name": "msa.microsoft@cpanel03.serverhive.com",
+      "properties": {
+        "address": "msa.microsoft@cpanel03.serverhive.com",
+        "local_part": "msa.microsoft",
+        "display_name": "MSA Microsoft",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_cpanel03serverhivecom",
+      "type": "DomainName",
+      "name": "cpanel03.serverhive.com",
+      "properties": {
+        "name": "cpanel03.serverhive.com",
+        "is_subdomain": true,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_uncswimalum_unc_swim_dive_al_f56e8423",
+      "type": "EmailThread",
+      "name": "[uncswimalum] UNC Swim - Dive Alumni Weekend    LAST REMINDER !",
+      "properties": {
+        "subject": "[uncswimalum] UNC Swim - Dive Alumni Weekend    LAST REMINDER !",
+        "last_activity": "2018-10-31T00:50:35+00:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_89eb3667e809",
+      "type": "EmailMessage",
+      "name": "[uncswimalum] UNC Swim - Dive Alumni Weekend    LAST REMINDER !",
+      "properties": {
+        "subject": "[uncswimalum] UNC Swim - Dive Alumni Weekend    LAST REMINDER !",
+        "sent_at": "2018-10-31T00:50:35+00:00",
+        "message_id": "LYRIS-34438233-40480977-2018.10.30-20.51.08--me#jweiss.com@listserv.unc.edu",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "Reminder for this weekend's great Chapel Hill gathering. Swimmers, Divers, Fans and Friends .........all Welcome ! For the Friday evening \"mixer\" here are the details : Where: Singley's house 414 Woodgate Dr. Chapel Hill, NC 214-415-8029 Time: Beverages start at 5p Dinner starts at 6p - from Armadillo Grill Dillo ! Dress: Casual Events: Bevies, Food, Games, Silent Auction ..... way cool stuff to b",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_davidsingleyintermedixcom",
+      "type": "EmailAddress",
+      "name": "david.singley@intermedix.com",
+      "properties": {
+        "address": "david.singley@intermedix.com",
+        "local_part": "David.Singley",
+        "display_name": "David Singley",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_intermedixcom",
+      "type": "DomainName",
+      "name": "intermedix.com",
+      "properties": {
+        "name": "intermedix.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_uncswimalumlistservuncedu",
+      "type": "EmailAddress",
+      "name": "uncswimalum@listserv.unc.edu",
+      "properties": {
+        "address": "uncswimalum@listserv.unc.edu",
+        "local_part": "uncswimalum",
+        "display_name": "Unc Swim Alumni",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_listservuncedu",
+      "type": "DomainName",
+      "name": "listserv.unc.edu",
+      "properties": {
+        "name": "listserv.unc.edu",
+        "is_subdomain": true,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_spam_20_engineer_opportuniti_cf258ce8",
+      "type": "EmailThread",
+      "name": "[SPAM] 20+ Engineer Opportunities in Charlotte NC!",
+      "properties": {
+        "subject": "[SPAM] 20+ Engineer Opportunities in Charlotte NC!",
+        "last_activity": "2018-10-26T10:21:25-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_2a04a2645d29",
+      "type": "EmailMessage",
+      "name": "[SPAM] 20+ Engineer Opportunities in Charlotte NC!",
+      "properties": {
+        "subject": "[SPAM] 20+ Engineer Opportunities in Charlotte NC!",
+        "sent_at": "2018-10-26T10:21:25-04:00",
+        "message_id": "1104939382.1540563685424.JavaMail.cfservice@sl11app4",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "Hello, My Name is Angela Lang, I am a Technical Recruiter with Apex Systems in Charlotte. I came across your information in our online database and I wanted to see if you were currently in the job market? I have multiple job opportunities in the Charlotte NC area that I would like to go over with you. Please send over your most up to date resume when you get a chance and best time to reach you if ",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_alangapexsystemscom",
+      "type": "EmailAddress",
+      "name": "alang@apexsystems.com",
+      "properties": {
+        "address": "alang@apexsystems.com",
+        "local_part": "alang",
+        "display_name": "Angela Lang",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_apexsystemscom",
+      "type": "DomainName",
+      "name": "apexsystems.com",
+      "properties": {
+        "name": "apexsystems.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_2nd_test_60b2238a",
+      "type": "EmailThread",
+      "name": "2nd test",
+      "properties": {
+        "subject": "2nd test",
+        "last_activity": "2018-10-20T21:54:41-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_41827949d1e5",
+      "type": "EmailMessage",
+      "name": "2nd test",
+      "properties": {
+        "subject": "2nd test",
+        "sent_at": "2018-10-20T21:54:41-04:00",
+        "message_id": "CAD1YAYx__XeqZKBm+E8bMkppeCg1=hfjCfBZESNU7GSkt0v_Bw@mail.gmail.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "how are you?",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_dont_forget_to_submit_a_revi_a8edb345",
+      "type": "EmailThread",
+      "name": "Don't forget to submit a review for Inn at Henderson's Wharf, an Ascend Hotel Collection Member",
+      "properties": {
+        "subject": "Don't forget to submit a review for Inn at Henderson's Wharf, an Ascend Hotel Collection Member",
+        "last_activity": "2018-10-31T00:33:30-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_9db349c3ad8e",
+      "type": "EmailMessage",
+      "name": "Don't forget to submit a review for Inn at Henderson's Wharf, an Ascend Hotel Collection Member",
+      "properties": {
+        "subject": "Don't forget to submit a review for Inn at Henderson's Wharf, an Ascend Hotel Collection Member",
+        "sent_at": "2018-10-31T00:33:30-04:00",
+        "message_id": "416531873.661281629.1540960410778.JavaMail.root@mta0101.messagegears.net",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xhtml\"> <head> <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/> <meta name=\"viewport\" content=\"width=device-width; initial-scale=1.0;\"> <style type=\"text/css\"> /*Resets*/ body[class=\"FullWidthHtmlBody\"] { min-width: 100% !",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_supportmailerorbitzcom",
+      "type": "EmailAddress",
+      "name": "support@mailer.orbitz.com",
+      "properties": {
+        "address": "support@mailer.orbitz.com",
+        "local_part": "support",
+        "display_name": "Orbitz",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_mailerorbitzcom",
+      "type": "DomainName",
+      "name": "mailer.orbitz.com",
+      "properties": {
+        "name": "mailer.orbitz.com",
+        "is_subdomain": true,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_no_tricks_your_go_green_chec_8c8ed4dd",
+      "type": "EmailThread",
+      "name": "🎃 No Tricks! 🎃 Your Go Green Checking Rate Just Increased to 3.00% APY",
+      "properties": {
+        "subject": "🎃 No Tricks! 🎃 Your Go Green Checking Rate Just Increased to 3.00% APY",
+        "last_activity": "2018-10-31T10:38:28-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_1b6d14c9d9bf",
+      "type": "EmailMessage",
+      "name": "🎃 No Tricks! 🎃 Your Go Green Checking Rate Just Increased to 3.00% APY",
+      "properties": {
+        "subject": "🎃 No Tricks! 🎃 Your Go Green Checking Rate Just Increased to 3.00% APY",
+        "sent_at": "2018-10-31T10:38:28-04:00",
+        "message_id": "0.0.0.F.1D471276449698E.0@cfcu.cpbnc.com",
+        "in_reply_to": null,
+        "is_read": false,
+        "is_starred": false,
+        "body_text": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xhtml\"> <head> <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1\" /> <title>Coastal Credit Union</title> <style type=\"tex",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_cfcucfcucpbnccom",
+      "type": "EmailAddress",
+      "name": "cfcu@cfcu.cpbnc.com",
+      "properties": {
+        "address": "cfcu@cfcu.cpbnc.com",
+        "local_part": "cfcu",
+        "display_name": "Coastal Credit Union",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_cfcucpbnccom",
+      "type": "DomainName",
+      "name": "cfcu.cpbnc.com",
+      "properties": {
+        "name": "cfcu.cpbnc.com",
+        "is_subdomain": true,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_weissjcoastalfcujweisscom",
+      "type": "EmailAddress",
+      "name": "weissj.coastalfcu@jweiss.com",
+      "properties": {
+        "address": "weissj.coastalfcu@jweiss.com",
+        "local_part": "weissj.coastalfcu",
+        "display_name": "weissj.coastalfcu",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_uncswimalum_unc_swim_dive_al_3c9b88f4",
+      "type": "EmailThread",
+      "name": "[uncswimalum] UNC Swim - Dive Alumni Weekend LAST REMINDER !",
+      "properties": {
+        "subject": "[uncswimalum] UNC Swim - Dive Alumni Weekend LAST REMINDER !",
+        "last_activity": "2018-10-31T12:44:06-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_53d5a310e683",
+      "type": "EmailMessage",
+      "name": "Re: [uncswimalum] UNC Swim - Dive Alumni Weekend LAST REMINDER !",
+      "properties": {
+        "subject": "Re: [uncswimalum] UNC Swim - Dive Alumni Weekend LAST REMINDER !",
+        "sent_at": "2018-10-31T12:44:06-04:00",
+        "message_id": "LYRIS-34438233-40482983-2018.10.31-12.44.33--me#jweiss.com@listserv.unc.edu",
+        "in_reply_to": "LYRIS-11462131-40480977-2018.10.30-20.51.08--seanquinn23#gmail.com@listserv.unc.edu",
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "Golf/Mixer/Silent Auction Golf Update I hope everyone is excited for our Alumni/Monogram Weekend! Just a quick update, the weather looks to be fine 70° and chance for rain later in day but I’m betting on Carolina Blue Skies! You may warm up at range at 1:00pm with golf beginning at 2:00pm. I have taken care of payment but please bring cash or check $30.00 as I now have three kids and living on a c",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_seanquinn23gmailcom",
+      "type": "EmailAddress",
+      "name": "seanquinn23@gmail.com",
+      "properties": {
+        "address": "seanquinn23@gmail.com",
+        "local_part": "seanquinn23",
+        "display_name": "Sean Quinn",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_duke_school_october_31_2018__0d185d2f",
+      "type": "EmailThread",
+      "name": "Duke School: October 31, 2018 Spark eNews",
+      "properties": {
+        "subject": "Duke School: October 31, 2018 Spark eNews",
+        "last_activity": "2018-10-31T13:00:37-04:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_4abeb452c092",
+      "type": "EmailMessage",
+      "name": "Duke School: October 31, 2018 Spark eNews",
+      "properties": {
+        "subject": "Duke School: October 31, 2018 Spark eNews",
+        "sent_at": "2018-10-31T13:00:37-04:00",
+        "message_id": "5305b5544c3148b98962b1db1fcd61b9@myschoolemails.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "To view the contents of this message, click on the following link or copy everything between the parentheses to the address line of your web browser: ( http://dukeschool.myschoolapp.com/podium/push/default.aspx?i=246048&s=567&snd=d3fbb290-1c62-48e6-9b6c-e8379dd0904b ) Note: Due to formatting that can occur in e-mail clients the links in this e-mail may appear to be broken. Please be sure to includ",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_dukeschoolmyschoolemailscom",
+      "type": "EmailAddress",
+      "name": "dukeschool@myschoolemails.com",
+      "properties": {
+        "address": "dukeschool@myschoolemails.com",
+        "local_part": "dukeschool",
+        "display_name": "Duke School Communications",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_myschoolemailscom",
+      "type": "DomainName",
+      "name": "myschoolemails.com",
+      "properties": {
+        "name": "myschoolemails.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_spam_me_d32097a6",
+      "type": "EmailThread",
+      "name": "[SPAM] 采购实物与采购服务的顺序区别me",
+      "properties": {
+        "subject": "[SPAM] 采购实物与采购服务的顺序区别me",
+        "last_activity": "2018-11-01T03:12:16+08:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_32d9c29d3695",
+      "type": "EmailMessage",
+      "name": "[SPAM] 采购实物与采购服务的顺序区别me",
+      "properties": {
+        "subject": "[SPAM] 采购实物与采购服务的顺序区别me",
+        "sent_at": "2018-11-01T03:12:16+08:00",
+        "message_id": "20181101031225300633@shjiweyi.com",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "采购成本降低1%，利润甚至能上升10%以上！单从原材料成本的角度看，通常有50%到85%的成本是支付给供应商的，采购人员会将60%的时间用于与外部供应商的各种采购谈判。采购人员在企业中越来越多地扮演着重要角色，如果是没有经过专业谈判训练的采购人员，在内外部客户面前表现的不自信，将严重影响个人、部门和公司绩效，由此谈判技巧已成为招聘和培训采购人员的一项必要内容。 高级采购管理--采购经理必修课2018年11月08-10深圳/11月28-30上海 期待您的参加。",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_nqlaxshjiweyicom",
+      "type": "EmailAddress",
+      "name": "nqlax@shjiweyi.com",
+      "properties": {
+        "address": "nqlax@shjiweyi.com",
+        "local_part": "nqlax",
+        "display_name": "陈先生",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_shjiweyicom",
+      "type": "DomainName",
+      "name": "shjiweyi.com",
+      "properties": {
+        "name": "shjiweyi.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "thread_invoice_1198264_from_chris_v_49e492ec",
+      "type": "EmailThread",
+      "name": "Invoice 1198264 from Chris Van Goethem Landshaping",
+      "properties": {
+        "subject": "Invoice 1198264 from Chris Van Goethem Landshaping",
+        "last_activity": "2018-10-31T12:16:28-07:00",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_msg_63f020e3bd2d",
+      "type": "EmailMessage",
+      "name": "Invoice 1198264 from Chris Van Goethem Landshaping",
+      "properties": {
+        "subject": "Invoice 1198264 from Chris Van Goethem Landshaping",
+        "sent_at": "2018-10-31T12:16:28-07:00",
+        "message_id": "392676365.2173211541013388274.JavaMail.app@pprdforas900.ie.intuit.net",
+        "in_reply_to": null,
+        "is_read": true,
+        "is_starred": false,
+        "body_text": "To Danielle Duma : Your invoice is attached. Please remit payment at your earliest convenience. Thank you for your business - we appreciate it very much. Sincerely, Chris Van Goethem Landshaping 919.306.2855 *** Pay this invoice online *** Pay Now >https://connect.intuit.com/portal/app/CommerceNetwork/view/0cf831868ab9476aa196a5e3530180fec9588743dd1b436db633a50cb8240e823975fc8647cb4f89946cc67bee05",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "email_replytointuitcom",
+      "type": "EmailAddress",
+      "name": "replyto@intuit.com",
+      "properties": {
+        "address": "replyto@intuit.com",
+        "local_part": "replyTo",
+        "display_name": "replyto",
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "id": "domain_intuitcom",
+      "type": "DomainName",
+      "name": "intuit.com",
+      "properties": {
+        "name": "intuit.com",
+        "is_subdomain": false,
+        "stream_id": "stream_data_email_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "email_msg_29f9df5f773a",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_29f9df5f773a",
+      "target_id": "thread_whats_up_276f0597",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_jeffreymweissgmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_29f9df5f773a",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_jweisshomejweisscom",
+      "target_id": "domain_homejweisscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "email_jweisshomejweisscom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_29f9df5f773a",
+      "target_id": "email_jweisshomejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_62855a891220",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_62855a891220",
+      "target_id": "thread_howdy_0f112804",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_jweisslookingglasscybercom",
+      "target_id": "domain_lookingglasscybercom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "email_jweisslookingglasscybercom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_62855a891220",
+      "target_id": "email_jweisslookingglasscybercom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_mejweisscom",
+      "target_id": "domain_jweisscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "email_mejweisscom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_62855a891220",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4ce053d805b6",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4ce053d805b6",
+      "target_id": "thread_jeff_please_add_me_to_your_l_de0c77cd",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_invitationslinkedincom",
+      "target_id": "domain_linkedincom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4ce053d805b6",
+      "target_id": "email_invitationslinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4ce053d805b6",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_dda7a73ed85b",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_dda7a73ed85b",
+      "target_id": "thread_conference_breakfasts_and_bo_52c7e781",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_lovemercygmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_dda7a73ed85b",
+      "target_id": "email_lovemercygmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_terygunterdukeschoolorg",
+      "target_id": "domain_dukeschoolorg",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_dda7a73ed85b",
+      "target_id": "email_terygunterdukeschoolorg",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_danielheuserdukeschoolorg",
+      "target_id": "domain_dukeschoolorg",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_dda7a73ed85b",
+      "target_id": "email_danielheuserdukeschoolorg",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_907c99df4ee5",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_907c99df4ee5",
+      "target_id": "thread_cloudbees_enterprise_jenkins_0410e98f",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_inmail_hit_replylinkedincom",
+      "target_id": "domain_linkedincom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_907c99df4ee5",
+      "target_id": "email_inmail_hit_replylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_907c99df4ee5",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_94aff18e7caf",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_94aff18e7caf",
+      "target_id": "thread_looking_to_connect_amazing_c_95e51775",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_94aff18e7caf",
+      "target_id": "email_inmail_hit_replylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_94aff18e7caf",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_0bd2b549cbed",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_0bd2b549cbed",
+      "target_id": "thread_foxsublett_weekly_review_oct_4d6670a2",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_danidumagmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_0bd2b549cbed",
+      "target_id": "email_danidumagmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_0bd2b549cbed",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_130b91e8dd8d",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_130b91e8dd8d",
+      "target_id": "thread_sr_java_developer_at_blue_cr_0603f358",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_jobs_listingslinkedincom",
+      "target_id": "domain_linkedincom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_130b91e8dd8d",
+      "target_id": "email_jobs_listingslinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_130b91e8dd8d",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8380cd8ab6b2",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8380cd8ab6b2",
+      "target_id": "thread_jeff_please_add_me_to_your_l_de0c77cd",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8380cd8ab6b2",
+      "target_id": "email_invitationslinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8380cd8ab6b2",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c88c50197645",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c88c50197645",
+      "target_id": "thread_duke_school_tads_application_5c525680",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_lindavargasdukeschoolorg",
+      "target_id": "domain_dukeschoolorg",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c88c50197645",
+      "target_id": "email_lindavargasdukeschoolorg",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_admitdukeschoolorg",
+      "target_id": "domain_dukeschoolorg",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c88c50197645",
+      "target_id": "email_admitdukeschoolorg",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_6dee18e02efb",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_6dee18e02efb",
+      "target_id": "thread_invitation_planetarium_sat_o_3b0537a9",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_6dee18e02efb",
+      "target_id": "email_danidumagmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_6dee18e02efb",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_dlweiss0622gmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_6dee18e02efb",
+      "target_id": "email_dlweiss0622gmailcom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_slweiss0622gmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_6dee18e02efb",
+      "target_id": "email_slweiss0622gmailcom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4f75e672de26",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4f75e672de26",
+      "target_id": "thread_test3_fd61a03a",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4f75e672de26",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_mehomejweisscom",
+      "target_id": "domain_homejweisscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4f75e672de26",
+      "target_id": "email_mehomejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_67bebed90741",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_67bebed90741",
+      "target_id": "thread_jeff_connecting_with_ibm_9c5155f1",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_67bebed90741",
+      "target_id": "email_inmail_hit_replylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_67bebed90741",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1e22bcabcb66",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1e22bcabcb66",
+      "target_id": "thread_working_at_herdius_75af277b",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_hit_reply_premium_inmaillinkedincom",
+      "target_id": "domain_linkedincom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1e22bcabcb66",
+      "target_id": "email_hit_reply_premium_inmaillinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1e22bcabcb66",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c3efc8cb6c91",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c3efc8cb6c91",
+      "target_id": "thread_jeff_please_add_me_to_your_l_de0c77cd",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c3efc8cb6c91",
+      "target_id": "email_invitationslinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c3efc8cb6c91",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8120b3b3606",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8120b3b3606",
+      "target_id": "thread_jeff_please_add_me_to_your_l_de0c77cd",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8120b3b3606",
+      "target_id": "email_invitationslinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8120b3b3606",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_715a2baf9e0c",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_715a2baf9e0c",
+      "target_id": "thread_invitation_dinner_411_west_c_a2e3e7c3",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_715a2baf9e0c",
+      "target_id": "email_danidumagmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_715a2baf9e0c",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_715a2baf9e0c",
+      "target_id": "email_dlweiss0622gmailcom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_715a2baf9e0c",
+      "target_id": "email_slweiss0622gmailcom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2081fd9b277b",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2081fd9b277b",
+      "target_id": "thread_payment_reminder_523bedcf",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_customersupportmyloancarecom",
+      "target_id": "domain_myloancarecom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2081fd9b277b",
+      "target_id": "email_customersupportmyloancarecom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2081fd9b277b",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_58d9274dbf02",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_58d9274dbf02",
+      "target_id": "thread_applied_0c79a9c2",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_58d9274dbf02",
+      "target_id": "email_inmail_hit_replylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_58d9274dbf02",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ec05a28b7e12",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ec05a28b7e12",
+      "target_id": "thread_applied_0c79a9c2",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ec05a28b7e12",
+      "target_id": "email_inmail_hit_replylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ec05a28b7e12",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2fb338a05edf",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2fb338a05edf",
+      "target_id": "thread_senior_devops_opportunity_in_dd13062e",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2fb338a05edf",
+      "target_id": "email_inmail_hit_replylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2fb338a05edf",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8484f010c3a",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8484f010c3a",
+      "target_id": "thread_kristina_vanovers_invitation_c48318d8",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_messages_noreplylinkedincom",
+      "target_id": "domain_linkedincom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8484f010c3a",
+      "target_id": "email_messages_noreplylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_c8484f010c3a",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ca8f2505a150",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ca8f2505a150",
+      "target_id": "thread_testing_send_caced3ca",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ca8f2505a150",
+      "target_id": "email_jweisslookingglasscybercom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_ca8f2505a150",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9945748d4407",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9945748d4407",
+      "target_id": "thread_your_2019_taxes_07bd7566",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_noreplyvisorcom",
+      "target_id": "domain_visorcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9945748d4407",
+      "target_id": "email_noreplyvisorcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9945748d4407",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_54a3571282f3",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_54a3571282f3",
+      "target_id": "thread_vanguard_funds_important_inf_a9d5dc62",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_idproxyvotecom",
+      "target_id": "domain_proxyvotecom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_54a3571282f3",
+      "target_id": "email_idproxyvotecom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_54a3571282f3",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b64d9f7e2c60",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b64d9f7e2c60",
+      "target_id": "thread_your_projected_electricity_c_eea60425",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_usagealertsduke_energyusagealertcom",
+      "target_id": "domain_duke_energyusagealertcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b64d9f7e2c60",
+      "target_id": "email_usagealertsduke_energyusagealertcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b64d9f7e2c60",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b7a1beb889e9",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b7a1beb889e9",
+      "target_id": "thread_jewish_community_campus_wide_1f08ecff",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_engagesupportdaxkoengagecom",
+      "target_id": "domain_daxkoengagecom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b7a1beb889e9",
+      "target_id": "email_engagesupportdaxkoengagecom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_b7a1beb889e9",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8c136e696bca",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8c136e696bca",
+      "target_id": "thread_your_psnc_energy_bill_is_ava_1c98e686",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_replymessagespsncenergycom",
+      "target_id": "domain_messagespsncenergycom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8c136e696bca",
+      "target_id": "email_replymessagespsncenergycom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_weissjpsncenergyjweisscom",
+      "target_id": "domain_jweisscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_8c136e696bca",
+      "target_id": "email_weissjpsncenergyjweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_3afc9356e8dd",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_3afc9356e8dd",
+      "target_id": "thread_amazon_prime_and_prime_air_o_0102d846",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_3afc9356e8dd",
+      "target_id": "email_inmail_hit_replylinkedincom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_3afc9356e8dd",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_22b0faad0741",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_22b0faad0741",
+      "target_id": "thread_dmws_halloween_party_and_par_e9ddd9b9",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_22b0faad0741",
+      "target_id": "email_danidumagmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_22b0faad0741",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_bc10f3a1fe77",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_bc10f3a1fe77",
+      "target_id": "thread_important_security_update_3526b682",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msamicrosoftcpanel03serverhivecom",
+      "target_id": "domain_cpanel03serverhivecom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_bc10f3a1fe77",
+      "target_id": "email_msamicrosoftcpanel03serverhivecom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_bc10f3a1fe77",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_89eb3667e809",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_89eb3667e809",
+      "target_id": "thread_uncswimalum_unc_swim_dive_al_f56e8423",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_davidsingleyintermedixcom",
+      "target_id": "domain_intermedixcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_89eb3667e809",
+      "target_id": "email_davidsingleyintermedixcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_uncswimalumlistservuncedu",
+      "target_id": "domain_listservuncedu",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_89eb3667e809",
+      "target_id": "email_uncswimalumlistservuncedu",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2a04a2645d29",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2a04a2645d29",
+      "target_id": "thread_spam_20_engineer_opportuniti_cf258ce8",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_alangapexsystemscom",
+      "target_id": "domain_apexsystemscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2a04a2645d29",
+      "target_id": "email_alangapexsystemscom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_2a04a2645d29",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_41827949d1e5",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_41827949d1e5",
+      "target_id": "thread_2nd_test_60b2238a",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_41827949d1e5",
+      "target_id": "email_jeffreymweissgmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_41827949d1e5",
+      "target_id": "email_mehomejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9db349c3ad8e",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9db349c3ad8e",
+      "target_id": "thread_dont_forget_to_submit_a_revi_a8edb345",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_supportmailerorbitzcom",
+      "target_id": "domain_mailerorbitzcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9db349c3ad8e",
+      "target_id": "email_supportmailerorbitzcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_9db349c3ad8e",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1b6d14c9d9bf",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1b6d14c9d9bf",
+      "target_id": "thread_no_tricks_your_go_green_chec_8c8ed4dd",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_cfcucfcucpbnccom",
+      "target_id": "domain_cfcucpbnccom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1b6d14c9d9bf",
+      "target_id": "email_cfcucfcucpbnccom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_weissjcoastalfcujweisscom",
+      "target_id": "domain_jweisscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_1b6d14c9d9bf",
+      "target_id": "email_weissjcoastalfcujweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_53d5a310e683",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_53d5a310e683",
+      "target_id": "thread_uncswimalum_unc_swim_dive_al_3c9b88f4",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_seanquinn23gmailcom",
+      "target_id": "domain_gmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_53d5a310e683",
+      "target_id": "email_seanquinn23gmailcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_53d5a310e683",
+      "target_id": "email_uncswimalumlistservuncedu",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_53d5a310e683",
+      "target_id": "email_uncswimalumlistservuncedu",
+      "relation": "cc_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4abeb452c092",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4abeb452c092",
+      "target_id": "thread_duke_school_october_31_2018__0d185d2f",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_dukeschoolmyschoolemailscom",
+      "target_id": "domain_myschoolemailscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4abeb452c092",
+      "target_id": "email_dukeschoolmyschoolemailscom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_4abeb452c092",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_32d9c29d3695",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_32d9c29d3695",
+      "target_id": "thread_spam_me_d32097a6",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_nqlaxshjiweyicom",
+      "target_id": "domain_shjiweyicom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_32d9c29d3695",
+      "target_id": "email_nqlaxshjiweyicom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_32d9c29d3695",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_63f020e3bd2d",
+      "target_id": "mailbox_inbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_63f020e3bd2d",
+      "target_id": "thread_invoice_1198264_from_chris_v_49e492ec",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_replytointuitcom",
+      "target_id": "domain_intuitcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_63f020e3bd2d",
+      "target_id": "email_replytointuitcom",
+      "relation": "from_sender",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_63f020e3bd2d",
+      "target_id": "email_mejweisscom",
+      "relation": "to_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    },
+    {
+      "source_id": "email_msg_63f020e3bd2d",
+      "target_id": "email_danidumagmailcom",
+      "relation": "cc_recipient",
+      "properties": {
+        "stream_id": "stream_data_email_v1"
+      }
+    }
+  ]
+}
