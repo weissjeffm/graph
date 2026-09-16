@@ -1,6 +1,8 @@
 {
   "name": "Core Metamodel & Generic Schema Types",
   "description": "Fundamental self-describing types for property graph schema, value objects, and content containers.",
+  "stream_id": "stream_schema_core_v1",
+  "icon": "📐",
   "nodes": [
     {
       "id": "type_type",
@@ -19,6 +21,13 @@
       "properties": {
         "description": "Metatype that defines entity schemas and expected node properties.",
         "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (optional)",
+          "format_string": "string (optional)",
+          "aliases": "string (optional)",
+          "fields": "json (optional)"
+        },
         "is_core": true
       }
     },
@@ -49,6 +58,34 @@
       "properties": {
         "description": "Metatype that defines primitive scalar and composite Value Object schemas.",
         "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
+      "id": "type_schema_stream",
+      "type": "Type",
+      "name": "SchemaStream",
+      "properties": {
+        "description": "First-class graph entity representing an ontology schema module or ingestion stream.",
+        "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_defines_type",
+      "type": "RelationType",
+      "name": "defines_type",
+      "properties": {
+        "description": "Links a SchemaStream to the NodeTypes declared within its ontology module.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_defines_relation",
+      "type": "RelationType",
+      "name": "defines_relation",
+      "properties": {
+        "description": "Links a SchemaStream to the RelationTypes and DerivedRelations declared within its ontology module.",
         "is_core": true
       }
     },
@@ -191,6 +228,11 @@
         "primitive": false,
         "description": "Temporal interval with start and end timestamps.",
         "format_string": "$start → $end",
+        "fields": {
+          "start": "datetime (required)",
+          "end": "datetime (required)",
+          "timezone": "string (optional)"
+        },
         "is_core": true
       }
     },
@@ -202,6 +244,10 @@
         "primitive": false,
         "description": "Geographic latitude and longitude coordinates.",
         "format_string": "($lat, $lng)",
+        "fields": {
+          "lat": "float (required)",
+          "lng": "float (required)"
+        },
         "is_core": true
       }
     },
@@ -213,6 +259,10 @@
         "primitive": false,
         "description": "Monetary currency amount.",
         "format_string": "$amount $currency",
+        "fields": {
+          "amount": "float (required)",
+          "currency": "string (optional)"
+        },
         "is_core": true
       }
     },
@@ -397,6 +447,56 @@
       "relation": "type_param",
       "properties": {
         "param": "Item"
+      }
+    },
+    {
+      "source_id": "type_node_type",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "description": "Entity type name in PascalCase, e.g. Car, Account"
+      }
+    },
+    {
+      "source_id": "type_node_type",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "description": "Schema definition and purpose of this node type"
+      }
+    },
+    {
+      "source_id": "type_node_type",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "format_string",
+        "required": false,
+        "description": "Display format template with property placeholders e.g. $make $model ($year)"
+      }
+    },
+    {
+      "source_id": "type_node_type",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "aliases",
+        "required": false,
+        "description": "Comma-separated synonyms or alias labels"
+      }
+    },
+    {
+      "source_id": "type_node_type",
+      "target_id": "val_json",
+      "relation": "has_field",
+      "properties": {
+        "name": "fields",
+        "required": false,
+        "description": "Dictionary mapping field names to types and constraints"
       }
     }
   ]

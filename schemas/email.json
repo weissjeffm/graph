@@ -1,0 +1,444 @@
+{
+  "name": "Electronic Mail (Email) Schema",
+  "description": "Entity schemas and relationship types for email addresses, messages, threads, mailboxes, and RFC 822 recipient headers.",
+  "stream_id": "stream_schema_email_v1",
+  "icon": "✉️",
+  "nodes": [
+    {
+      "id": "node_email_address",
+      "type": "NodeType",
+      "name": "EmailAddress",
+      "properties": {
+        "aliases": [
+          "MailAddress",
+          "EmailEndpoint",
+          "MailboxAddress"
+        ],
+        "description": "Internet electronic mail delivery endpoint address.",
+        "format_string": "$address",
+        "fields": {
+          "address": "string (required)",
+          "local_part": "string (optional)",
+          "display_name": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "node_email_message",
+      "type": "NodeType",
+      "name": "EmailMessage",
+      "properties": {
+        "aliases": [
+          "Email",
+          "MailItem",
+          "RFC822Message"
+        ],
+        "description": "Individual electronic mail message.",
+        "format_string": "$subject",
+        "fields": {
+          "subject": "string (required)",
+          "body_text": "string (optional)",
+          "body_html": "string (optional)",
+          "sent_at": "datetime (required)",
+          "message_id": "string (optional)",
+          "in_reply_to": "string (optional)",
+          "is_read": "boolean (optional)",
+          "is_starred": "boolean (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "node_email_thread",
+      "type": "NodeType",
+      "name": "EmailThread",
+      "properties": {
+        "aliases": [
+          "EmailConversation",
+          "MailThread",
+          "MessageChain"
+        ],
+        "description": "Thread or conversation group of related email messages.",
+        "format_string": "$subject",
+        "fields": {
+          "subject": "string (required)",
+          "message_count": "integer (optional)",
+          "last_activity": "datetime (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "node_mailbox",
+      "type": "NodeType",
+      "name": "Mailbox",
+      "properties": {
+        "aliases": [
+          "EmailFolder",
+          "MailFolder",
+          "EmailLabel"
+        ],
+        "description": "Mailbox folder or category containing email messages.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "unread_count": "integer (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "rel_from_sender",
+      "type": "RelationType",
+      "name": "from_sender",
+      "properties": {
+        "aliases": [
+          "sender",
+          "sent_by_email",
+          "mail_author"
+        ],
+        "description": "Originating author email address of an email message.",
+        "inverse": "author_of_email",
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "rel_to_recipient",
+      "type": "RelationType",
+      "name": "to_recipient",
+      "properties": {
+        "aliases": [
+          "primary_recipient",
+          "addressed_to",
+          "direct_recipient"
+        ],
+        "description": "Primary direct recipient of an email message.",
+        "inverse": "received_direct_email",
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "rel_cc_recipient",
+      "type": "RelationType",
+      "name": "cc_recipient",
+      "properties": {
+        "aliases": [
+          "carbon_copy",
+          "copied_to"
+        ],
+        "description": "Carbon-copy recipient of an email message.",
+        "inverse": "received_cc_email",
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "rel_bcc_recipient",
+      "type": "RelationType",
+      "name": "bcc_recipient",
+      "properties": {
+        "aliases": [
+          "blind_carbon_copy",
+          "blind_copied_to"
+        ],
+        "description": "Blind carbon-copy recipient of an email message.",
+        "inverse": "received_bcc_email",
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "id": "rel_in_mailbox",
+      "type": "RelationType",
+      "name": "in_mailbox",
+      "properties": {
+        "aliases": [
+          "filed_in",
+          "stored_in_mailbox",
+          "in_folder"
+        ],
+        "description": "Location of an email message within a mailbox folder.",
+        "inverse": "contains_email",
+        "is_core": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_email_address",
+      "target_id": "node_domain_name",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: EmailAddress domain is part_of DomainName",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_email_address",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Person reachable_by EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_email_address",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Organization reachable_by EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_email_address",
+      "relation": "from_sender",
+      "properties": {
+        "description": "Schema template: EmailMessage from_sender EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_email_address",
+      "relation": "to_recipient",
+      "properties": {
+        "description": "Schema template: EmailMessage to_recipient EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_email_address",
+      "relation": "cc_recipient",
+      "properties": {
+        "description": "Schema template: EmailMessage cc_recipient EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_email_address",
+      "relation": "bcc_recipient",
+      "properties": {
+        "description": "Schema template: EmailMessage bcc_recipient EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_email_thread",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: EmailMessage is part_of EmailThread",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_email_message",
+      "relation": "replies_to",
+      "properties": {
+        "description": "Schema template: EmailMessage replies_to parent EmailMessage",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_mailbox",
+      "relation": "in_mailbox",
+      "properties": {
+        "description": "Schema template: EmailMessage is in_mailbox Mailbox",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_media_attachment",
+      "relation": "has_attachment",
+      "properties": {
+        "description": "Schema template: EmailMessage has_attachment MediaAttachment",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_email_address",
+      "relation": "has_attendee",
+      "properties": {
+        "description": "Schema template: CalendarEvent has_attendee EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "address",
+        "required": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "local_part",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "display_name",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "subject",
+        "required": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "body_text",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "body_html",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "sent_at",
+        "required": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "message_id",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "in_reply_to",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_boolean",
+      "relation": "has_field",
+      "properties": {
+        "name": "is_read",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "val_boolean",
+      "relation": "has_field",
+      "properties": {
+        "name": "is_starred",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_thread",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "subject",
+        "required": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_thread",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "message_count",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_thread",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "last_activity",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_mailbox",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_mailbox",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "unread_count",
+        "required": false,
+        "stream_id": "stream_schema_email_v1"
+      }
+    }
+  ]
+}

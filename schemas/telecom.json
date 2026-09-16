@@ -1,6 +1,8 @@
 {
   "name": "Telecommunications & Address Schema",
   "description": "Entity schemas and relationship types for phone numbers, area codes, country codes, and communication reachability paths.",
+  "stream_id": "stream_schema_telecom_v1",
+  "icon": "📞",
   "nodes": [
     {
       "id": "node_country_code",

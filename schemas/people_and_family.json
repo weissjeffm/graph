@@ -1,6 +1,8 @@
 {
   "name": "People & Family Ontology Schema",
   "description": "Entity schemas, relationship types, and virtual derived macros for individuals, places, and kinship networks.",
+  "stream_id": "stream_schema_people_and_family_v1",
+  "icon": "👥",
   "nodes": [
     {
       "id": "node_person",
@@ -19,22 +21,6 @@
           "death_date": "date (optional)",
           "gender": "string (optional)",
           "phone": "string (optional)"
-        },
-        "is_core": true
-      }
-    },
-    {
-      "id": "node_place",
-      "type": "NodeType",
-      "name": "Place",
-      "properties": {
-        "aliases": ["Location", "Venue", "Facility", "Address"],
-        "description": "A physical or virtual location or dwelling.",
-        "format_string": "$name",
-        "fields": {
-          "name": "string (required)",
-          "address": "string (optional)",
-          "type": "string (optional)"
         },
         "is_core": true
       }
@@ -193,34 +179,6 @@
       "properties": {
         "name": "phone",
         "required": false
-      }
-    },
-    {
-      "source_id": "node_place",
-      "target_id": "val_string",
-      "relation": "has_field",
-      "properties": {
-        "name": "name",
-        "required": true
-      }
-    },
-    {
-      "source_id": "node_place",
-      "target_id": "val_string",
-      "relation": "has_field",
-      "properties": {
-        "name": "address",
-        "required": false
-      }
-    },
-    {
-      "source_id": "node_place",
-      "target_id": "val_geo_point",
-      "relation": "has_field",
-      "properties": {
-        "name": "coordinates",
-        "required": false,
-        "description": "Geographic coordinates"
       }
     }
   ]

@@ -1,6 +1,8 @@
 {
   "name": "Communication & Document Reference Schema",
   "description": "Entity schemas and relationship types for conversations, chat sessions, documents, platforms, and messages.",
+  "stream_id": "stream_schema_communication_v1",
+  "icon": "💬",
   "nodes": [
     {
       "id": "node_service",

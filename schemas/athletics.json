@@ -1,6 +1,8 @@
 {
   "name": "Athletics & Organization Ontology Schema",
   "description": "Entity schemas, relationship types, and virtual macros for sports teams, coaching, events, and club memberships.",
+  "stream_id": "stream_schema_athletics_v1",
+  "icon": "🏅",
   "nodes": [
     {
       "id": "node_organization",

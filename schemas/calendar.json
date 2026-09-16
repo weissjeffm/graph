@@ -1,0 +1,432 @@
+{
+  "name": "Calendar & Event Scheduling Schema",
+  "description": "Entity schemas and relationship types for calendar containers, events, recurrence rules (RRULE), reminders, and attendees.",
+  "stream_id": "stream_schema_calendar_v1",
+  "icon": "📅",
+  "nodes": [
+    {
+      "id": "node_calendar",
+      "type": "NodeType",
+      "name": "Calendar",
+      "properties": {
+        "aliases": [
+          "CalendarContainer",
+          "ScheduleBook"
+        ],
+        "description": "Collection or container of calendar events.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "color": "string (optional)",
+          "is_primary": "boolean (optional)",
+          "description": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "node_calendar_event",
+      "type": "NodeType",
+      "name": "CalendarEvent",
+      "properties": {
+        "aliases": [
+          "Event",
+          "Meeting",
+          "Appointment",
+          "ScheduleEntry"
+        ],
+        "description": "Calendar schedule entry, meeting, or planned event.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (required)",
+          "description": "string (optional)",
+          "status": "string (optional)",
+          "is_all_day": "boolean (optional)",
+          "color": "string (optional)",
+          "url": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "node_recurrence_rule",
+      "type": "NodeType",
+      "name": "RecurrenceRule",
+      "properties": {
+        "aliases": [
+          "RRule",
+          "RepeatPattern",
+          "RecurrencePattern"
+        ],
+        "description": "iCalendar RFC 5545 recurrence specification for repeating events.",
+        "format_string": "Repeats $frequency (every $interval)",
+        "fields": {
+          "frequency": "string (required)",
+          "interval": "integer (optional)",
+          "count": "integer (optional)",
+          "until": "datetime (optional)",
+          "by_day": "string (optional)",
+          "by_month_day": "integer (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "node_event_reminder",
+      "type": "NodeType",
+      "name": "EventReminder",
+      "properties": {
+        "aliases": [
+          "Alert",
+          "Notification",
+          "Alarm"
+        ],
+        "description": "Scheduled alert or notification prior to an event.",
+        "format_string": "$minutes_before min before ($method)",
+        "fields": {
+          "minutes_before": "integer (required)",
+          "method": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "rel_occurs_during",
+      "type": "RelationType",
+      "name": "occurs_during",
+      "properties": {
+        "aliases": [
+          "scheduled_for",
+          "during_time",
+          "occurs_in"
+        ],
+        "description": "Links an event to a temporal interval/TimeRange.",
+        "inverse": "time_of",
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "rel_has_attendee",
+      "type": "RelationType",
+      "name": "has_attendee",
+      "properties": {
+        "aliases": [
+          "invitee",
+          "event_attendee",
+          "meeting_participant"
+        ],
+        "description": "Links a calendar event to an invited person, organization, or email endpoint.",
+        "inverse": "attends_event",
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "rel_organized_by",
+      "type": "RelationType",
+      "name": "organized_by",
+      "properties": {
+        "aliases": [
+          "event_host",
+          "scheduled_by",
+          "creator_of_event"
+        ],
+        "description": "Designates the organizer or host of a calendar event.",
+        "inverse": "organizes_event",
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "rel_repeats_with",
+      "type": "RelationType",
+      "name": "repeats_with",
+      "properties": {
+        "aliases": [
+          "has_recurrence",
+          "recurs_by",
+          "recurring_schedule"
+        ],
+        "description": "Links an event to its governing recurrence rule.",
+        "inverse": "recurrence_for",
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "rel_has_reminder",
+      "type": "RelationType",
+      "name": "has_reminder",
+      "properties": {
+        "aliases": [
+          "alerts_with",
+          "pre_event_alarm",
+          "notifies_before"
+        ],
+        "description": "Attaches a pre-event reminder alert.",
+        "inverse": "reminder_for",
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_calendar",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: CalendarEvent is part_of Calendar",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_time_range",
+      "relation": "occurs_during",
+      "properties": {
+        "description": "Schema template: CalendarEvent occurs_during TimeRange",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_person",
+      "relation": "has_attendee",
+      "properties": {
+        "description": "Schema template: CalendarEvent has_attendee Person",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_person",
+      "relation": "organized_by",
+      "properties": {
+        "description": "Schema template: CalendarEvent organized_by Person",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_recurrence_rule",
+      "relation": "repeats_with",
+      "properties": {
+        "description": "Schema template: CalendarEvent repeats_with RecurrenceRule",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_event_reminder",
+      "relation": "has_reminder",
+      "properties": {
+        "description": "Schema template: CalendarEvent has_reminder EventReminder",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_place",
+      "relation": "located_at",
+      "properties": {
+        "description": "Schema template: CalendarEvent located_at Place",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_postal_address",
+      "relation": "has_address",
+      "properties": {
+        "description": "Schema template: CalendarEvent has_address PostalAddress",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "color",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar",
+      "target_id": "val_boolean",
+      "relation": "has_field",
+      "properties": {
+        "name": "is_primary",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_boolean",
+      "relation": "has_field",
+      "properties": {
+        "name": "is_all_day",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "color",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "url",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "frequency",
+        "required": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "interval",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "count",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "until",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "by_day",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "by_month_day",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_event_reminder",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "minutes_before",
+        "required": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_event_reminder",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "method",
+        "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    }
+  ]
+}

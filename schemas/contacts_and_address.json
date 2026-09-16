@@ -1,0 +1,527 @@
+{
+  "name": "Contacts & Decomposed Postal Address Schema",
+  "description": "Entity schemas and relationship types for contacts, decomposed street addresses, administrative divisions, and contact groups.",
+  "stream_id": "stream_schema_contacts_v1",
+  "icon": "📇",
+  "nodes": [
+    {
+      "id": "node_postal_address",
+      "type": "NodeType",
+      "name": "PostalAddress",
+      "properties": {
+        "aliases": [
+          "StreetAddress",
+          "MailingAddress",
+          "PhysicalAddress"
+        ],
+        "description": "Physical mailing or delivery address point.",
+        "format_string": "$street_line1, $city",
+        "fields": {
+          "street_line1": "string (required)",
+          "street_line2": "string (optional)",
+          "building_number": "string (optional)",
+          "unit": "string (optional)",
+          "address_type": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_street",
+      "type": "NodeType",
+      "name": "Street",
+      "properties": {
+        "aliases": [
+          "Thoroughfare",
+          "Road",
+          "Avenue"
+        ],
+        "description": "Public or private thoroughfare, road, avenue, or highway.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "street_type": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_neighborhood",
+      "type": "NodeType",
+      "name": "Neighborhood",
+      "properties": {
+        "aliases": [
+          "District",
+          "Bairro",
+          "Quarter",
+          "Locality"
+        ],
+        "description": "Geographic sub-division, district, or neighborhood within a municipality.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_postal_code",
+      "type": "NodeType",
+      "name": "PostalCode",
+      "properties": {
+        "aliases": [
+          "ZipCode",
+          "CEP",
+          "Postcode",
+          "PINCode"
+        ],
+        "description": "Postal routing code assigned by national postal authority.",
+        "format_string": "$code",
+        "fields": {
+          "code": "string (required)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_city",
+      "type": "NodeType",
+      "name": "City",
+      "properties": {
+        "aliases": [
+          "Municipality",
+          "Town",
+          "Village"
+        ],
+        "description": "Incorporated municipality, city, or urban settlement.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_state_or_province",
+      "type": "NodeType",
+      "name": "StateOrProvince",
+      "properties": {
+        "aliases": [
+          "State",
+          "Province",
+          "Region",
+          "AdministrativeArea"
+        ],
+        "description": "First-level administrative division of a country.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "code": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_country",
+      "type": "NodeType",
+      "name": "Country",
+      "properties": {
+        "aliases": [
+          "Nation",
+          "SovereignState"
+        ],
+        "description": "Sovereign nation state.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "iso2": "string (optional)",
+          "iso3": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_contact_group",
+      "type": "NodeType",
+      "name": "ContactGroup",
+      "properties": {
+        "aliases": [
+          "Label",
+          "ContactCategory",
+          "AddressBookGroup"
+        ],
+        "description": "Organizational category or label for grouping contacts.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "color": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_place",
+      "type": "NodeType",
+      "name": "Place",
+      "properties": {
+        "aliases": [
+          "Location",
+          "Venue",
+          "Facility",
+          "Address"
+        ],
+        "description": "A physical or virtual location, venue, facility, or dwelling.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "address": "string (optional)",
+          "type": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "rel_has_address",
+      "type": "RelationType",
+      "name": "has_address",
+      "properties": {
+        "aliases": [
+          "located_at_address",
+          "delivery_address",
+          "mailed_to"
+        ],
+        "description": "Associates an entity (Person, Organization, Place) with a physical PostalAddress.",
+        "inverse": "address_of",
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "rel_employed_by",
+      "type": "RelationType",
+      "name": "employed_by",
+      "properties": {
+        "aliases": [
+          "works_at",
+          "job_at",
+          "staff_of"
+        ],
+        "description": "Employment relationship linking an individual person to an employer organization.",
+        "inverse": "employs",
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_postal_address",
+      "target_id": "node_street",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: PostalAddress is composed_of Street",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "node_neighborhood",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: PostalAddress is composed_of Neighborhood",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "node_postal_code",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: PostalAddress is composed_of PostalCode",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "node_city",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: PostalAddress is composed_of City",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_city",
+      "target_id": "node_state_or_province",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: City is part_of StateOrProvince",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_state_or_province",
+      "target_id": "node_country",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: StateOrProvince is part_of Country",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_geo_point",
+      "relation": "located_at",
+      "properties": {
+        "description": "Schema template: PostalAddress coordinates located_at GeoPoint",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_postal_address",
+      "relation": "has_address",
+      "properties": {
+        "description": "Schema template: Person has_address PostalAddress",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_postal_address",
+      "relation": "has_address",
+      "properties": {
+        "description": "Schema template: Organization has_address PostalAddress",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_contact_group",
+      "relation": "member_of",
+      "properties": {
+        "description": "Schema template: Person is member_of ContactGroup",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_organization",
+      "relation": "employed_by",
+      "properties": {
+        "description": "Schema template: Person employed_by Organization",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "street_line1",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "street_line2",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "building_number",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "unit",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "address_type",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_street",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_street",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "street_type",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_neighborhood",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_code",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "code",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_city",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_state_or_province",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_state_or_province",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "code",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_country",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_country",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "iso2",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_country",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "iso3",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_contact_group",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_contact_group",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "color",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "address",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "val_geo_point",
+      "relation": "has_field",
+      "properties": {
+        "name": "coordinates",
+        "required": false,
+        "description": "Geographic coordinates",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    }
+  ]
+}

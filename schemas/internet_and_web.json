@@ -1,0 +1,396 @@
+{
+  "name": "Internet & Web Infrastructure Schema",
+  "description": "Entity schemas and relationship types for top-level domains, domain names, websites, web pages, and hyperlink graphs.",
+  "stream_id": "stream_schema_internet_and_web_v1",
+  "icon": "🌐",
+  "nodes": [
+    {
+      "id": "node_top_level_domain",
+      "type": "NodeType",
+      "name": "TopLevelDomain",
+      "properties": {
+        "aliases": [
+          "TLD",
+          "RootDomain"
+        ],
+        "description": "Top-level Internet domain authority category (e.g. com, org, io, br).",
+        "format_string": ".$name",
+        "fields": {
+          "name": "string (required)",
+          "tld_type": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "node_domain_name",
+      "type": "NodeType",
+      "name": "DomainName",
+      "properties": {
+        "aliases": [
+          "Domain",
+          "HostDomain",
+          "FQDN"
+        ],
+        "description": "Fully qualified or registered Internet domain name.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "is_subdomain": "boolean (optional)",
+          "registered_at": "datetime (optional)",
+          "expires_at": "datetime (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "node_website",
+      "type": "NodeType",
+      "name": "Website",
+      "properties": {
+        "aliases": [
+          "WebProperty",
+          "Portal",
+          "WebApp"
+        ],
+        "description": "Connected collection of web pages served from a common web domain.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "homepage_url": "string (optional)",
+          "description": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "node_web_page",
+      "type": "NodeType",
+      "name": "WebPage",
+      "properties": {
+        "aliases": [
+          "URLPage",
+          "HTMLDocument",
+          "ArticlePage"
+        ],
+        "description": "Individual web document or resource accessible at a specific URL.",
+        "format_string": "$title",
+        "fields": {
+          "url": "string (required)",
+          "title": "string (optional)",
+          "description": "string (optional)",
+          "language": "string (optional)",
+          "published_at": "datetime (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "rel_subdomain_of",
+      "type": "RelationType",
+      "name": "subdomain_of",
+      "properties": {
+        "aliases": [
+          "parent_domain",
+          "under_domain",
+          "child_domain_of"
+        ],
+        "description": "Hierarchical domain name parenting (e.g. api.github.com -> github.com).",
+        "inverse": "has_subdomain",
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "rel_hosted_on",
+      "type": "RelationType",
+      "name": "hosted_on",
+      "properties": {
+        "aliases": [
+          "domain_of",
+          "lives_on_domain",
+          "served_by_domain"
+        ],
+        "description": "Associates a website or web endpoint with its hosting domain name.",
+        "inverse": "hosts_website",
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "rel_operates",
+      "type": "RelationType",
+      "name": "operates",
+      "properties": {
+        "aliases": [
+          "maintains_site",
+          "runs_website",
+          "runs_service"
+        ],
+        "description": "Indicates organization or person operating a web service or site.",
+        "inverse": "operated_by",
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "rel_links_to",
+      "type": "RelationType",
+      "name": "links_to",
+      "properties": {
+        "aliases": [
+          "hyperlinks_to",
+          "cites_web_page",
+          "href_to"
+        ],
+        "description": "Hyperlink from one web page or document to another.",
+        "inverse": "linked_from",
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "id": "rel_owns_domain",
+      "type": "RelationType",
+      "name": "owns_domain",
+      "properties": {
+        "aliases": [
+          "domain_registrant",
+          "registrant_of",
+          "domain_owner"
+        ],
+        "description": "Registrant legal ownership of a domain name.",
+        "inverse": "domain_owned_by",
+        "is_core": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_domain_name",
+      "target_id": "node_top_level_domain",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: DomainName is part_of TopLevelDomain",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_domain_name",
+      "target_id": "node_domain_name",
+      "relation": "subdomain_of",
+      "properties": {
+        "description": "Schema template: DomainName is subdomain_of parent DomainName",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_website",
+      "target_id": "node_domain_name",
+      "relation": "hosted_on",
+      "properties": {
+        "description": "Schema template: Website is hosted_on DomainName",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_web_page",
+      "target_id": "node_website",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: WebPage is part_of Website",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_web_page",
+      "target_id": "node_web_page",
+      "relation": "links_to",
+      "properties": {
+        "description": "Schema template: WebPage links_to WebPage",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_website",
+      "relation": "operates",
+      "properties": {
+        "description": "Schema template: Organization operates Website",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_website",
+      "relation": "operates",
+      "properties": {
+        "description": "Schema template: Person operates Website",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_domain_name",
+      "relation": "owns_domain",
+      "properties": {
+        "description": "Schema template: Organization owns_domain DomainName",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_domain_name",
+      "relation": "owns_domain",
+      "properties": {
+        "description": "Schema template: Person owns_domain DomainName",
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_top_level_domain",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_top_level_domain",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "tld_type",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_domain_name",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_domain_name",
+      "target_id": "val_boolean",
+      "relation": "has_field",
+      "properties": {
+        "name": "is_subdomain",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_domain_name",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "registered_at",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_domain_name",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "expires_at",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_website",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_website",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "homepage_url",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_website",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_web_page",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "url",
+        "required": true,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_web_page",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_web_page",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_web_page",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "language",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    },
+    {
+      "source_id": "node_web_page",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "published_at",
+        "required": false,
+        "stream_id": "stream_schema_internet_and_web_v1"
+      }
+    }
+  ]
+}
