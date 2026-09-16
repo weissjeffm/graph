@@ -1,0 +1,829 @@
+"""
+Main Application Window for Graph Node Explorer & Editor.
+Coordinates toolbar controls, stream filtering, canvas viewports, and dock mixins.
+"""
+
+import collections
+import json
+import math
+import sys
+from typing import Dict, List, Optional, Set
+
+from PySide6.QtCore import QPointF, Qt, QTimer
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QGraphicsScene,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QSizePolicy,
+    QSpinBox,
+    QSplitter,
+    QStyleFactory,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from graph_engine import GraphEngine
+
+from .constants import DEFAULT_DB
+from .cypher_studio import CypherStudioMixin
+from .dialogs import DialogsMixin
+from .inspector import InspectorMixin
+from .items import EdgeItem, NodeItem
+from .spreading import SpreadingActivationMixin
+from .topology import TopologyMixin
+from .view import GraphView
+
+
+class GraphExplorerApp(
+    QMainWindow, InspectorMixin, CypherStudioMixin, SpreadingActivationMixin, DialogsMixin, TopologyMixin
+):
+    """Main Application Window with Interactive Graph Editing."""
+
+    MAX_CANVAS_NODES = 2500
+
+    def __init__(self, db_path: Optional[str] = None, default_stream: Optional[str] = None):
+        super().__init__()
+        self.db_path = db_path or DEFAULT_DB
+        self.engine = GraphEngine(self.db_path)
+        self.default_stream = default_stream
+
+        self.setWindowTitle("Graph Node Explorer & Editor - SQLite Property Graph")
+        screen = QApplication.primaryScreen()
+        if screen:
+            avail = screen.availableGeometry()
+            target_w = min(1200, int(avail.width() * 0.85))
+            target_h = min(800, int(avail.height() * 0.85))
+            self.resize(max(800, target_w), max(550, target_h))
+        else:
+            self.resize(1150, 750)
+        self.setMinimumSize(640, 480)
+        self.setStyleSheet("""
+            QMainWindow { background-color: #111827; color: #F9FAFB; }
+            QWidget { background-color: #111827; color: #F9FAFB; font-family: 'Segoe UI', 'Ubuntu', sans-serif; }
+            QTabWidget::pane { border: 1px solid #374151; background: #1F2937; border-radius: 6px; }
+            QTabBar::tab { background: #1F2937; color: #9CA3AF; padding: 8px 16px; margin-right: 2px; border-top-left-radius: 4px; border-top-right-radius: 4px; }
+            QTabBar::tab:selected { background: #374151; color: #F9FAFB; font-weight: bold; }
+            QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox { background-color: #1F2937; border: 1px solid #4B5563; border-radius: 4px; padding: 6px; color: #F9FAFB; }
+            QPushButton { background-color: #3B82F6; color: white; border: none; border-radius: 4px; padding: 7px 14px; font-weight: bold; }
+            QPushButton:hover { background-color: #2563EB; }
+            QPushButton:pressed { background-color: #1D4ED8; }
+            QPushButton#secondaryBtn { background-color: #374151; color: #E5E7EB; }
+            QPushButton#secondaryBtn:hover { background-color: #4B5563; }
+            QPushButton#dangerBtn { background-color: #DC2626; color: white; }
+            QPushButton#dangerBtn:hover { background-color: #B91C1C; }
+            QTableWidget {
+                background-color: #0F172A;
+                alternate-background-color: #1E293B;
+                gridline-color: #334155;
+                border: 1px solid #334155;
+                color: #F8FAFC;
+                selection-background-color: #2563EB;
+                selection-color: #FFFFFF;
+            }
+            QTableWidget::item {
+                color: #F8FAFC;
+                padding: 4px 6px;
+            }
+            QTableWidget::item:alternate {
+                background-color: #1E293B;
+                color: #F8FAFC;
+            }
+            QTableWidget::item:selected {
+                background-color: #2563EB;
+                color: #FFFFFF;
+            }
+            QHeaderView::section {
+                background-color: #1E293B;
+                color: #94A3B8;
+                padding: 6px;
+                border: 1px solid #334155;
+                font-weight: bold;
+            }
+            QTableCornerButton::section {
+                background-color: #1E293B;
+                border: 1px solid #334155;
+            }
+            QGroupBox { border: 1px solid #374151; border-radius: 6px; margin-top: 12px; padding-top: 10px; font-weight: bold; }
+            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: #60A5FA; }
+        """)
+
+        self.node_items_map: Dict[str, NodeItem] = {}
+        self.selected_node_item: Optional[NodeItem] = None
+        self.selected_edge_item: Optional[EdgeItem] = None
+
+        # In-memory graph data & collapsed cluster state
+        self.all_node_rows: Dict[str, dict] = {}
+        self.all_edge_rows: List[dict] = []
+        self.collapsed_clusters: Dict[str, Set[str]] = {}
+
+        # Track active view mode and query result subgraph filters
+        self.current_view_mode: str = "data"
+        self.current_subgraph_node_ids: Optional[Set[str]] = None
+        self.current_subgraph_edge_ids: Optional[Set[int]] = None
+        self._display_capped: bool = False
+
+        self._init_ui()
+        self.load_graph_data(mode="data")
+
+    def _populate_stream_combo(self, default_stream: Optional[str] = None):
+        """Populates the stream dropdown dynamically by reading SchemaStream nodes from the graph."""
+        combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
+        if not combo:
+            return
+
+        combo.blockSignals(True)
+        combo.clear()
+
+        # Option 0: All Streams (Global Overview)
+        combo.addItem("🌐 All Streams (Overview)", None)
+
+        streams = self.engine.get_schema_streams()
+        target_stream = default_stream if default_stream is not None else getattr(self, "default_stream", None)
+        selected_idx = 0
+
+        for idx, s in enumerate(streams, start=1):
+            stream_id = s["id"]
+            icon = s.get("icon") or "📦"
+            name = s.get("name") or stream_id
+
+            # Shorten very long schema stream names for clean toolbar display
+            display_name = name.removesuffix(" Schema").removesuffix(" Ontology Schema")
+            label = f"{icon} {display_name}"
+            combo.addItem(label, stream_id)
+
+            if target_stream:
+                if (
+                    target_stream == stream_id
+                    or target_stream.lower() in name.lower()
+                    or target_stream.lower() in stream_id.lower()
+                ):
+                    selected_idx = idx
+                elif target_stream == "first" and selected_idx == 0:
+                    selected_idx = idx
+
+        combo.setCurrentIndex(selected_idx)
+        combo.blockSignals(False)
+
+    def _init_ui(self):
+        main_widget = QWidget()
+        main_layout = QVBoxLayout(main_widget)
+        main_layout.setContentsMargins(10, 10, 10, 10)
+
+        # 1. Top Control Bar (Two compact, responsive rows)
+        toolbar_container = QVBoxLayout()
+        toolbar_container.setSpacing(4)
+        toolbar_container.setContentsMargins(0, 0, 0, 0)
+
+        # Row 1: View Mode, Search, and Canvas Navigation
+        row1 = QHBoxLayout()
+        row1.setSpacing(6)
+
+        row1.addWidget(QLabel("View:"))
+        self.mode_combo = QComboBox()
+        self.mode_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.mode_combo.setMinimumContentsLength(12)
+        self.mode_combo.addItems(["Data Entities Only", "Schema / Metamodel Only", "All Nodes (Data + Schema)"])
+        self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
+        row1.addWidget(self.mode_combo)
+
+        self.lbl_stream = QLabel("Stream:")
+        self.lbl_domain = self.lbl_stream
+        row1.addWidget(self.lbl_stream)
+        self.stream_combo = QComboBox()
+        self.domain_combo = self.stream_combo
+        self.stream_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.stream_combo.setMinimumContentsLength(14)
+        self._populate_stream_combo()
+        self.stream_combo.currentIndexChanged.connect(self._on_stream_changed)
+        row1.addWidget(self.stream_combo)
+
+        row1.addSpacing(6)
+
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText("Search graph (FTS5: Serena, Practice, Coach)...")
+        self.search_input.setMinimumWidth(80)
+        self.search_input.returnPressed.connect(self._on_search)
+        row1.addWidget(self.search_input)
+
+        search_btn = QPushButton("Search")
+        search_btn.clicked.connect(self._on_search)
+        row1.addWidget(search_btn)
+
+        row1.addStretch()
+
+        zoom_in_btn = QPushButton("🔍 +")
+        zoom_in_btn.setObjectName("secondaryBtn")
+        zoom_in_btn.setToolTip("Zoom In")
+        zoom_in_btn.clicked.connect(lambda: self.view.apply_zoom(1.2))
+        row1.addWidget(zoom_in_btn)
+
+        zoom_out_btn = QPushButton("🔍 -")
+        zoom_out_btn.setObjectName("secondaryBtn")
+        zoom_out_btn.setToolTip("Zoom Out")
+        zoom_out_btn.clicked.connect(lambda: self.view.apply_zoom(1.0 / 1.2))
+        row1.addWidget(zoom_out_btn)
+
+        fit_btn = QPushButton("Fit In View")
+        fit_btn.setObjectName("secondaryBtn")
+        fit_btn.setToolTip("Fit all visible nodes in canvas view")
+        fit_btn.clicked.connect(self._fit_in_view)
+        row1.addWidget(fit_btn)
+
+        relayout_btn = QPushButton("Re-Layout")
+        relayout_btn.setObjectName("secondaryBtn")
+        relayout_btn.setToolTip("Unpin nodes and re-run force-directed physics layout")
+        relayout_btn.clicked.connect(self._on_relayout_clicked)
+        row1.addWidget(relayout_btn)
+
+        toolbar_container.addLayout(row1)
+
+        # Row 2: Visibility Filters and Hub Clustering
+        row2 = QHBoxLayout()
+        row2.setSpacing(8)
+
+        self.chk_show_ids = QCheckBox("Show Node IDs")
+        self.chk_show_ids.setStyleSheet("color: #D1D5DB; font-size: 11px;")
+        self.chk_show_ids.toggled.connect(self._on_toggle_show_ids)
+        row2.addWidget(self.chk_show_ids)
+
+        self.chk_show_messages = QCheckBox("Show Messages")
+        self.chk_show_messages.setStyleSheet("color: #D1D5DB; font-size: 11px;")
+        self.chk_show_messages.setChecked(True)
+        self.chk_show_messages.setToolTip("In Data View, toggle display of individual Message nodes on the canvas")
+        self.chk_show_messages.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        row2.addWidget(self.chk_show_messages)
+
+        self.chk_show_primitives = QCheckBox("Show Primitives")
+        self.chk_show_primitives.setStyleSheet("color: #D1D5DB; font-size: 11px;")
+        self.chk_show_primitives.setChecked(True)
+        self.chk_show_primitives.setToolTip(
+            "In Schema View, toggle visibility of primitive types (String, Integer, Float, DateTime)"
+        )
+        self.chk_show_primitives.toggled.connect(self._on_toggle_show_primitives)
+        self.chk_show_primitives.setVisible(False)
+        row2.addWidget(self.chk_show_primitives)
+
+        row2.addSpacing(6)
+
+        self.chk_auto_collapse = QCheckBox("Auto-Collapse")
+        self.chk_auto_collapse.setStyleSheet("color: #D1D5DB; font-size: 11px;")
+        self.chk_auto_collapse.setChecked(True)
+        self.chk_auto_collapse.setToolTip(
+            "Automatically collapse dense hub nodes (> N neighbors) into a single cluster node"
+        )
+        self.chk_auto_collapse.toggled.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        row2.addWidget(self.chk_auto_collapse)
+
+        lbl_thresh = QLabel(">")
+        lbl_thresh.setStyleSheet("color: #9CA3AF; font-size: 11px; font-weight: bold;")
+        row2.addWidget(lbl_thresh)
+
+        self.spin_collapse_thresh = QSpinBox()
+        self.spin_collapse_thresh.setRange(2, 500)
+        self.spin_collapse_thresh.setValue(10)
+        self.spin_collapse_thresh.setToolTip(
+            "Hub neighbor threshold: nodes with more than N neighbors will be collapsed"
+        )
+        self.spin_collapse_thresh.setFixedWidth(50)
+        self.spin_collapse_thresh.valueChanged.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        row2.addWidget(self.spin_collapse_thresh)
+
+        row2.addSpacing(4)
+
+        btn_collapse_all = QPushButton("📦 Collapse")
+        btn_collapse_all.setObjectName("secondaryBtn")
+        btn_collapse_all.setToolTip("Collapse selected node, or collapse all hubs with >= threshold neighbors")
+        btn_collapse_all.clicked.connect(self.handle_collapse_button)
+        row2.addWidget(btn_collapse_all)
+
+        btn_expand_all = QPushButton("🌐 Expand All")
+        btn_expand_all.setObjectName("secondaryBtn")
+        btn_expand_all.setToolTip("Expand all collapsed clusters on the canvas")
+        btn_expand_all.clicked.connect(self.expand_all_nodes)
+        row2.addWidget(btn_expand_all)
+
+        row2.addSpacing(8)
+
+        lbl_max_nodes = QLabel("Max Nodes:")
+        lbl_max_nodes.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        row2.addWidget(lbl_max_nodes)
+
+        self.spin_max_nodes = QSpinBox()
+        self.spin_max_nodes.setRange(100, 10000)
+        self.spin_max_nodes.setValue(2500)
+        self.spin_max_nodes.setSingleStep(500)
+        self.spin_max_nodes.setToolTip("Maximum nodes to load into memory for canvas layout")
+        self.spin_max_nodes.setFixedWidth(65)
+        self.spin_max_nodes.valueChanged.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        row2.addWidget(self.spin_max_nodes)
+
+        row2.addStretch()
+        toolbar_container.addLayout(row2)
+
+        main_layout.addLayout(toolbar_container)
+
+        # 2. Central Splitter
+        splitter = QSplitter(Qt.Horizontal)
+
+        self.scene = QGraphicsScene(self)
+        self.scene.setSceneRect(-2000, -2000, 4000, 4000)
+        self.scene.selectionChanged.connect(self._on_scene_selection_changed)
+        self.view = GraphView(self.scene)
+        self.view.node_selected.connect(self._on_node_selected)
+        self.view.edge_selected.connect(self._on_edge_selected)
+        self.view.create_edge_requested.connect(self._prompt_create_edge)
+        self.view.create_node_requested.connect(self._prompt_create_node_at_pos)
+        self.view.delete_selected_requested.connect(self._delete_current_selection)
+        self.view.toggle_collapse_requested.connect(self._on_toggle_collapse)
+        self.view.expand_type_requested.connect(self.expand_node)
+        splitter.addWidget(self.view)
+
+        # Right Panel Tabs
+        self.right_panel = QTabWidget()
+        self.right_panel.setMinimumWidth(320)
+
+        # Tab 1: Inspector
+        self.tab_inspector = self._build_inspector_tab()
+        self.right_panel.addTab(self.tab_inspector, "Inspector")
+
+        # Tab 2: Spreading Activation
+        self.tab_activation = self._build_activation_tab()
+        self.right_panel.addTab(self.tab_activation, "Spreading Activation")
+
+        # Tab 3: Cypher Studio
+        self.tab_cypher = self._build_cypher_tab()
+        self.right_panel.addTab(self.tab_cypher, "Cypher Studio")
+
+        # Tab 4: Add Entity
+        self.tab_add = self._build_add_data_tab()
+        self.right_panel.addTab(self.tab_add, "Add New Entity")
+        self.right_panel.setMinimumWidth(380)
+
+        splitter.addWidget(self.right_panel)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 2)
+        splitter.setSizes([850, 450])
+
+        main_layout.addWidget(splitter)
+        self.setCentralWidget(main_widget)
+
+        # 3. Dedicated Bottom Status Bar
+        status_bar = self.statusBar()
+        status_bar.setStyleSheet(
+            "QStatusBar { background-color: #0F172A; color: #94A3B8; border-top: 1px solid #1F2937; font-size: 11px; }"
+        )
+        self.lbl_canvas_status = QLabel("Ready")
+        self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px; padding: 2px 8px;")
+        self.lbl_canvas_status.setMinimumWidth(50)
+        self.lbl_canvas_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        status_bar.addWidget(self.lbl_canvas_status, 1)
+
+    def _on_relayout_clicked(self):
+        for item in self.scene.items():
+            if isinstance(item, NodeItem):
+                item.is_pinned = False
+                item._update_tooltip()
+                # Radial impulse to break symmetry and collinear deadlocks
+                angle = (hash(item.node_id) % 360) * (math.pi / 180.0)
+                item.velocity = QPointF(math.cos(angle) * 14.0, math.sin(angle) * 14.0)
+        self.view.start_physics(420)
+
+    def _on_toggle_show_ids(self, checked: bool):
+        NodeItem.show_node_ids = checked
+        self.scene.update()
+
+    def _on_toggle_show_primitives(self, checked: bool):
+        if self._current_mode() == "schema":
+            self.load_graph_data(mode="schema")
+
+    def _current_mode(self) -> str:
+        if getattr(self, "current_view_mode", None) == "subgraph":
+            return "subgraph"
+        modes = ["data", "schema", "all"]
+        idx = self.mode_combo.currentIndex()
+        if 0 <= idx < len(modes):
+            return modes[idx]
+        return "data"
+
+    def _update_status_banner(self):
+        if not hasattr(self, "lbl_canvas_status"):
+            return
+        stream_lbl = ""
+        combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
+        if combo and self.current_view_mode in ("data", "schema", "all"):
+            cur_stream = combo.currentText()
+            if "All" not in cur_stream:
+                stream_lbl = f" [{cur_stream}]"
+
+        max_limit = self.spin_max_nodes.value() if hasattr(self, "spin_max_nodes") else self.MAX_CANVAS_NODES
+        if self.current_view_mode == "subgraph":
+            self.lbl_canvas_status.setText(f"🌐 Subgraph: {len(self.node_items_map)} nodes")
+            self.lbl_canvas_status.setStyleSheet("color: #34D399; font-size: 11px; font-weight: bold;")
+        elif self.collapsed_clusters:
+            total_in_mem = len(self.all_node_rows)
+            num_collapsed = len(self.collapsed_clusters)
+            self.lbl_canvas_status.setText(
+                f"Showing {len(self.node_items_map)} nodes{stream_lbl} ({total_in_mem} in memory, {num_collapsed} hub cluster(s) collapsed). Double-click or Right-click to Expand."
+            )
+            self.lbl_canvas_status.setStyleSheet("color: #FBBF24; font-size: 11px; font-weight: bold;")
+        elif getattr(self, "_display_capped", False):
+            self.lbl_canvas_status.setText(
+                f"⚠️ Display capped at {max_limit} nodes{stream_lbl} to prevent UI lag. Use Cypher Studio for targeted subgraphs."
+            )
+            self.lbl_canvas_status.setStyleSheet("color: #F59E0B; font-size: 11px; font-weight: bold;")
+        else:
+            self.lbl_canvas_status.setText(f"Showing {len(self.node_items_map)} nodes{stream_lbl}")
+            self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+
+    def load_graph_data(self, mode="data", node_ids=None, edge_ids=None):
+        self.scene.clear()
+        self.node_items_map.clear()
+        self.list_anchor_select.clear()
+        self.collapsed_clusters.clear()
+
+        self.current_view_mode = mode
+        if mode == "subgraph":
+            if node_ids is not None:
+                self.current_subgraph_node_ids = set(node_ids)
+            else:
+                node_ids = self.current_subgraph_node_ids or set()
+            if edge_ids is not None:
+                self.current_subgraph_edge_ids = set(edge_ids)
+            else:
+                edge_ids = self.current_subgraph_edge_ids or set()
+        else:
+            self.current_subgraph_node_ids = None
+            self.current_subgraph_edge_ids = None
+
+        stream_id = None
+        combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
+        if combo:
+            stream_id = combo.currentData()
+
+        # 1. Fetch raw node rows
+        if mode == "subgraph":
+            if not node_ids:
+                self._update_status_banner()
+                return
+            placeholders = ",".join(["?"] * len(node_ids))
+            sql_nodes = f"SELECT id, type, name, properties FROM nodes WHERE id IN ({placeholders});"
+            node_rows = self.engine.conn.execute(sql_nodes, list(node_ids)).fetchall()
+        elif mode == "schema":
+            show_prim = getattr(self, "chk_show_primitives", None) is None or self.chk_show_primitives.isChecked()
+            if stream_id:
+                sql_nodes = """
+                    SELECT id, type, name, properties FROM nodes
+                    WHERE id = ?
+                       OR id IN (
+                           SELECT target_id FROM edges
+                           WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation')
+                       )
+                       OR (
+                           id IN (
+                               SELECT target_id FROM edges
+                               WHERE source_id IN (
+                                   SELECT target_id FROM edges WHERE source_id = ? AND relation = 'defines_type'
+                               ) AND relation = 'has_field'
+                           )
+                           AND (? OR (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0))
+                       );
+                """
+                node_rows = self.engine.conn.execute(
+                    sql_nodes, (stream_id, stream_id, stream_id, 1 if show_prim else 0)
+                ).fetchall()
+            else:
+                if show_prim:
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream');"
+                else:
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'Type', 'SchemaStream') OR (type = 'ValueType' AND (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0));"
+                node_rows = self.engine.conn.execute(sql_nodes).fetchall()
+        elif mode == "data":
+            show_msgs = getattr(self, "chk_show_messages", None) is not None and self.chk_show_messages.isChecked()
+            if stream_id:
+                core_types = self.engine.get_stream_node_types(stream_id)
+                if core_types:
+                    placeholders = ",".join("?" for _ in core_types)
+                    sql_nodes = f"""
+                        WITH core AS (
+                            SELECT id FROM nodes WHERE type IN ({placeholders})
+                        ),
+                        boundary AS (
+                            SELECT target_id AS id FROM edges WHERE source_id IN (SELECT id FROM core)
+                        )
+                        SELECT id, type, name, properties FROM nodes
+                        WHERE (id IN (SELECT id FROM core) OR id IN (SELECT id FROM boundary))
+                          AND type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream');
+                    """
+                    node_rows = self.engine.conn.execute(sql_nodes, core_types).fetchall()
+                else:
+                    node_rows = []
+            else:
+                # "🌐 All Streams (Overview)"
+                if show_msgs:
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream');"
+                else:
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'Message');"
+                node_rows = self.engine.conn.execute(sql_nodes).fetchall()
+        else:  # "all"
+            if stream_id:
+                core_types = self.engine.get_stream_node_types(stream_id)
+                if core_types:
+                    placeholders = ",".join("?" for _ in core_types)
+                    sql_nodes = f"""
+                        WITH core AS (
+                            SELECT id FROM nodes WHERE type IN ({placeholders}) OR id = ?
+                        ),
+                        boundary AS (
+                            SELECT target_id AS id FROM edges WHERE source_id IN (SELECT id FROM core)
+                        )
+                        SELECT id, type, name, properties FROM nodes
+                        WHERE id IN (SELECT id FROM core) OR id IN (SELECT id FROM boundary);
+                    """
+                    node_rows = self.engine.conn.execute(sql_nodes, core_types + [stream_id]).fetchall()
+                else:
+                    node_rows = self.engine.conn.execute(
+                        "SELECT id, type, name, properties FROM nodes WHERE id = ?;", (stream_id,)
+                    ).fetchall()
+            else:
+                node_rows = self.engine.conn.execute("SELECT id, type, name, properties FROM nodes;").fetchall()
+
+        max_limit = self.spin_max_nodes.value() if hasattr(self, "spin_max_nodes") else self.MAX_CANVAS_NODES
+        total_matching = len(node_rows)
+        capped = False
+        if total_matching > max_limit and mode != "subgraph":
+            by_type = collections.defaultdict(list)
+            for r in node_rows:
+                by_type[r["type"]].append(r)
+            sampled = []
+            slots_per_type = max(10, max_limit // max(1, len(by_type)))
+            for ntype, rows in by_type.items():
+                sampled.extend(rows[:slots_per_type])
+            if len(sampled) < max_limit:
+                rem_needed = max_limit - len(sampled)
+                sampled_ids = set(r["id"] for r in sampled)
+                rem = [r for r in node_rows if r["id"] not in sampled_ids]
+                sampled.extend(rem[:rem_needed])
+            node_rows = sampled[:max_limit]
+            capped = True
+
+        total = len(node_rows)
+        if total == 0:
+            if hasattr(self, "lbl_canvas_status"):
+                self.lbl_canvas_status.setText("Showing 0 nodes")
+            return
+
+        # 2. Fetch edges
+        if mode == "subgraph":
+            if edge_ids:
+                placeholders = ",".join(["?"] * len(edge_ids))
+                sql_edges = (
+                    f"SELECT id, source_id, target_id, relation, properties FROM edges WHERE id IN ({placeholders});"
+                )
+                edge_rows = self.engine.conn.execute(sql_edges, list(edge_ids)).fetchall()
+            else:
+                edge_rows = []
+        else:
+            edge_rows = self.engine.conn.execute(
+                "SELECT id, source_id, target_id, relation, properties FROM edges;"
+            ).fetchall()
+
+        # Cache complete graph in memory
+        self.all_node_rows = {r["id"]: dict(r) for r in node_rows}
+        self.all_edge_rows = [dict(r) for r in edge_rows]
+
+        # 3. Adjacency & Degree mapping for active nodes
+        node_id_set = set(self.all_node_rows.keys())
+        adj = collections.defaultdict(set)
+        degree = collections.defaultdict(int)
+        for r in self.all_edge_rows:
+            s, t = r["source_id"], r["target_id"]
+            if s in node_id_set and t in node_id_set:
+                adj[s].add(t)
+                adj[t].add(s)
+                degree[s] += 1
+                degree[t] += 1
+
+        # 4. Smart Auto-Collapse (Pure Topological Pruning based on subordinate leaf degree)
+        auto_col = (
+            getattr(self, "chk_auto_collapse", None) is not None
+            and self.chk_auto_collapse.isChecked()
+            and mode != "schema"
+        )
+        thresh = self.spin_collapse_thresh.value() if hasattr(self, "spin_collapse_thresh") else 10
+        hidden_node_ids = set()
+
+        if auto_col:
+            hub_candidates = sorted(
+                [nid for nid in node_id_set if degree[nid] > thresh], key=lambda nid: degree[nid], reverse=True
+            )
+            for hub_id in hub_candidates:
+                if hub_id in hidden_node_ids:
+                    continue
+                active_nbrs = [nid for nid in adj[hub_id] if nid not in hidden_node_ids]
+                if len(active_nbrs) <= thresh:
+                    continue
+
+                type_groups = collections.defaultdict(list)
+                for nid in active_nbrs:
+                    ntype = self.all_node_rows[nid].get("type", "")
+                    type_groups[ntype].append(nid)
+
+                collapsed_for_this_hub = set()
+                # Subordinate groups: type groups (>= 5 nodes) whose only edges are to the hub and this local neighborhood
+                for ntype, nlist in type_groups.items():
+                    subordinate_nodes = [
+                        nid for nid in nlist if len([x for x in adj[nid] if x != hub_id and x not in active_nbrs]) == 0
+                    ]
+                    if len(subordinate_nodes) >= 5:
+                        collapsed_for_this_hub.update(subordinate_nodes)
+
+                if collapsed_for_this_hub:
+                    self.collapsed_clusters[hub_id] = collapsed_for_this_hub
+                    hidden_node_ids.update(collapsed_for_this_hub)
+
+        # 5. Determine visible nodes
+        visible_node_ids = [nid for nid in self.all_node_rows.keys() if nid not in hidden_node_ids]
+        vis_set = set(visible_node_ids)
+
+        # 6. Breadth-first search ordering on visible nodes
+        visited = set()
+        ordered_node_rows = []
+        vis_seeds = sorted(visible_node_ids, key=lambda nid: (degree[nid], nid), reverse=True)
+        for seed in vis_seeds:
+            if seed not in visited:
+                queue = collections.deque([seed])
+                visited.add(seed)
+                while queue:
+                    curr = queue.popleft()
+                    ordered_node_rows.append(self.all_node_rows[curr])
+                    neighbors = sorted(
+                        [nbr for nbr in adj[curr] if nbr in vis_set], key=lambda nid: (degree[nid], nid), reverse=True
+                    )
+                    for nbr in neighbors:
+                        if nbr not in visited:
+                            visited.add(nbr)
+                            queue.append(nbr)
+        for nid in visible_node_ids:
+            if nid not in visited:
+                ordered_node_rows.append(self.all_node_rows[nid])
+                visited.add(nid)
+
+        visible_total = len(ordered_node_rows)
+        radius_circle = max(220.0, math.sqrt(max(1, visible_total)) * 95.0)
+        for i, r in enumerate(ordered_node_rows):
+            angle = (2 * math.pi * i) / max(1, visible_total)
+            x = math.cos(angle) * radius_circle
+            y = math.sin(angle) * radius_circle
+
+            props = json.loads(r["properties"] or "{}")
+            computed_name = self.engine.format_node_label(r["type"], props, fallback_name=r["name"], node_id=r["id"])
+            node_item = NodeItem(node_id=r["id"], node_type=r["type"], name=computed_name, properties=props)
+            node_item.setPos(x, y)
+
+            if r["id"] in self.collapsed_clusters:
+                node_item.is_collapsed = True
+                node_item.collapsed_node_ids = set(self.collapsed_clusters[r["id"]])
+                node_item.total_cluster_count = 1 + len(node_item.collapsed_node_ids)
+                node_item._update_tooltip()
+
+            self.scene.addItem(node_item)
+            self.node_items_map[r["id"]] = node_item
+
+            disp_badge = f" [📦 {node_item.total_cluster_count}]" if node_item.is_collapsed else ""
+            item_widget = QListWidgetItem(f"[{r['type']}] {computed_name}{disp_badge} ({r['id']})")
+            item_widget.setData(Qt.UserRole, r["id"])
+            self.list_anchor_select.addItem(item_widget)
+
+        for r in self.all_edge_rows:
+            src = self.node_items_map.get(r["source_id"])
+            tgt = self.node_items_map.get(r["target_id"])
+            if src and tgt:
+                rel = r["relation"]
+                is_reg = self.engine.is_registered_relation(rel)
+                is_sym = self.engine.is_symmetric_relation(rel)
+                edge_item = EdgeItem(
+                    source_node=src,
+                    target_node=tgt,
+                    relation=rel,
+                    properties=json.loads(r["properties"] or "{}"),
+                    is_registered=is_reg,
+                    is_symmetric=is_sym,
+                    edge_id=r.get("id"),
+                )
+                self.scene.addItem(edge_item)
+
+        # Re-adjust all edges so parallel curves calculate final offsets with complete graph in memory
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.adjust()
+        self._display_capped = capped
+        self._update_status_banner()
+
+        physics_steps = 420 if visible_total < 80 else (260 if visible_total < 200 else 150)
+        self.view.start_physics(physics_steps)
+        QTimer.singleShot(250, self._fit_in_view)
+
+    def _on_mode_changed(self, index):
+        modes = ["data", "schema", "all"]
+        if 0 <= index < len(modes):
+            current_m = modes[index]
+            self.current_view_mode = current_m
+            self.current_subgraph_node_ids = None
+            self.current_subgraph_edge_ids = None
+            if hasattr(self, "chk_show_primitives"):
+                self.chk_show_primitives.setVisible(current_m == "schema")
+            if hasattr(self, "chk_show_messages"):
+                self.chk_show_messages.setVisible(current_m in ("data", "all"))
+            combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
+            lbl = getattr(self, "lbl_stream", None) or getattr(self, "lbl_domain", None)
+            if lbl and combo:
+                lbl.setVisible(True)
+                combo.setVisible(True)
+            self.load_graph_data(mode=current_m)
+
+    def _on_stream_changed(self, index):
+        if self.current_view_mode in ("data", "schema", "all"):
+            self.load_graph_data(mode=self._current_mode())
+
+    def _on_domain_changed(self, index):
+        self._on_stream_changed(index)
+
+    def _on_scene_selection_changed(self):
+        """Updates all edge items to show/hide labels based on currently selected nodes/edges."""
+        for item in self.scene.items():
+            if isinstance(item, EdgeItem):
+                item.update()
+
+    def _on_search(self):
+        query = self.search_input.text().strip()
+        if not query:
+            return
+        results = self.engine.search_fts(query, limit=10)
+        if results:
+            for r in results:
+                target_id = r["id"]
+                node = self.node_items_map.get(target_id)
+                if node:
+                    self.scene.clearSelection()
+                    node.setSelected(True)
+                    self._on_node_selected(node)
+                    self.view.centerOn(node)
+                    return
+                # If target is collapsed inside a hub cluster, expand it!
+                for hub_id, cids in list(self.collapsed_clusters.items()):
+                    if target_id in cids:
+                        self.expand_node(hub_id)
+                        node = self.node_items_map.get(target_id)
+                        if node:
+                            self.scene.clearSelection()
+                            node.setSelected(True)
+                            self._on_node_selected(node)
+                            self.view.centerOn(node)
+                            return
+                # If target exists in DB but not in current stream, switch to All Streams
+                combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
+                if combo and combo.currentIndex() != 0:
+                    combo.setCurrentIndex(0)
+                    node = self.node_items_map.get(target_id)
+                    if node:
+                        self.scene.clearSelection()
+                        node.setSelected(True)
+                        self._on_node_selected(node)
+                        self.view.centerOn(node)
+                        return
+                    for hub_id, cids in list(self.collapsed_clusters.items()):
+                        if target_id in cids:
+                            self.expand_node(hub_id)
+                            node = self.node_items_map.get(target_id)
+                            if node:
+                                self.scene.clearSelection()
+                                node.setSelected(True)
+                                self._on_node_selected(node)
+                                self.view.centerOn(node)
+                                return
+        QMessageBox.information(self, "Search", f"No matching node found for: '{query}'")
+
+    def _fit_in_view(self):
+        items_rect = self.scene.itemsBoundingRect()
+        if not items_rect.isEmpty():
+            self.view.fit_in_view_clamped(items_rect.adjusted(-60, -60, 60, 60), min_zoom=0.01, max_zoom=1.2)
+
+
+def main():
+    db_file = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DB
+    app = QApplication(sys.argv)
+    app.setStyle(QStyleFactory.create("Fusion"))
+
+    # In interactive exploration mode, default to the bounded Calendar stream to avoid rendering the whole graph at once
+    window = GraphExplorerApp(db_file, default_stream="calendar")
+    window.show()
+    sys.exit(app.exec())
