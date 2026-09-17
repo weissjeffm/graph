@@ -124,17 +124,18 @@ def parse_calendar_file(file_path: str) -> Tuple[str, List[Dict[str, Any]]]:
         rrule_prop = component.get("rrule")
         rrule_info: Optional[Dict[str, Any]] = None
         if rrule_prop:
-            freq_raw = rrule_prop.get("FREQ")
+            rrule_obj = rrule_prop[0] if isinstance(rrule_prop, list) else rrule_prop
+            freq_raw = rrule_obj.get("FREQ") if hasattr(rrule_obj, "get") else None
             freq = str(freq_raw[0] if isinstance(freq_raw, list) else freq_raw) if freq_raw else "WEEKLY"
-            interval_raw = rrule_prop.get("INTERVAL")
+            interval_raw = rrule_obj.get("INTERVAL") if hasattr(rrule_obj, "get") else None
             interval = int(interval_raw[0] if isinstance(interval_raw, list) else interval_raw) if interval_raw else 1
-            count_raw = rrule_prop.get("COUNT")
+            count_raw = rrule_obj.get("COUNT") if hasattr(rrule_obj, "get") else None
             count = int(count_raw[0] if isinstance(count_raw, list) else count_raw) if count_raw else None
-            until_raw = rrule_prop.get("UNTIL")
+            until_raw = rrule_obj.get("UNTIL") if hasattr(rrule_obj, "get") else None
             until = (
                 format_iso_datetime(until_raw[0] if isinstance(until_raw, list) else until_raw) if until_raw else None
             )
-            by_day_raw = rrule_prop.get("BYDAY")
+            by_day_raw = rrule_obj.get("BYDAY") if hasattr(rrule_obj, "get") else None
             by_day = (
                 ",".join(str(d) for d in by_day_raw)
                 if isinstance(by_day_raw, list)
@@ -195,20 +196,15 @@ def parse_calendar_file(file_path: str) -> Tuple[str, List[Dict[str, Any]]]:
     return cal_name, events
 
 
-def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Optional[int] = None) -> Dict[str, Any]:
+def build_calendar_graph(
+    cal_name: str, events: List[Dict[str, Any]], limit: Optional[int] = None, most_recent: bool = True
+) -> Dict[str, Any]:
     """Builds Property Graph nodes and edges conforming to Calendar schema."""
+    if most_recent:
+        events.sort(key=lambda e: str(e.get("start_time") or ""), reverse=True)
+
     if limit is not None and limit > 0 and len(events) > limit:
-        # Balanced sampling: ensure representation of recurring events, attendee meetings, and general events
-        rrule_events = [e for e in events if e.get("rrule")]
-        attendee_events = [e for e in events if e.get("attendees") and not e.get("rrule")]
-        other_events = [e for e in events if not e.get("rrule") and not e.get("attendees")]
-
-        n_rrule = min(10, len(rrule_events))
-        n_att = min(20, len(attendee_events))
-        n_rem = max(0, limit - n_rrule - n_att)
-
-        selected = rrule_events[:n_rrule] + attendee_events[:n_att] + other_events[:n_rem]
-        events = selected[:limit]
+        events = events[:limit]
 
     nodes: List[Dict[str, Any]] = []
     edges: List[Dict[str, Any]] = []
@@ -231,11 +227,20 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
             edge_props["stream_id"] = STREAM_ID
             edges.append({"source_id": src, "target_id": tgt, "relation": rel, "properties": edge_props})
 
-    # Calendar node
-    calendar_id = f"calendar_{slugify(cal_name)}"
+    # Calendar nodes
+    default_cal_id = f"calendar_{slugify(cal_name)}"
     add_node(
-        {"id": calendar_id, "type": "Calendar", "name": cal_name, "properties": {"name": cal_name, "is_primary": True}}
+        {"id": default_cal_id, "type": "Calendar", "name": cal_name, "properties": {"name": cal_name, "is_primary": True}}
     )
+
+    for idx, ev in enumerate(events, start=1):
+        cur_cal_name = ev.get("_cal_name") or cal_name
+        cur_cal_id = f"calendar_{slugify(cur_cal_name)}"
+        if cur_cal_id != default_cal_id:
+            add_node(
+                {"id": cur_cal_id, "type": "Calendar", "name": cur_cal_name, "properties": {"name": cur_cal_name, "is_primary": False}}
+            )
+        calendar_id = cur_cal_id
 
     for idx, ev in enumerate(events, start=1):
         raw_uid = ev["uid"] or f"cal_event_{idx}"
@@ -385,7 +390,8 @@ def build_calendar_graph(cal_name: str, events: List[Dict[str, Any]], limit: Opt
 
 def main():
     parser = argparse.ArgumentParser(description="iCalendar / vCal Exporter & Property Graph Importer")
-    parser.add_argument("--file", "-f", required=True, help="Path to .ics file")
+    parser.add_argument("--file", "-f", help="Path to .ics file")
+    parser.add_argument("--dir", "-D", help="Path to directory containing .ics files")
     parser.add_argument("--output", "-o", default=DEFAULT_OUTPUT, help="Output JSON dataset filepath")
     parser.add_argument("--db", "-d", default=DEFAULT_DB, help="Path to SQLite Property Graph database")
     parser.add_argument(
@@ -393,19 +399,50 @@ def main():
     )
     parser.add_argument("--check-only", action="store_true", help="Only validate against schema without writing files")
     parser.add_argument("--limit", "-l", type=int, default=None, help="Maximum number of calendar events to import")
+    parser.add_argument("--recent", action="store_true", default=True, help="Sort events by newest first")
 
     args = parser.parse_args()
 
-    if not os.path.exists(args.file):
-        print(f"Error: File not found: {args.file}", file=sys.stderr)
-        sys.exit(1)
+    all_events = []
+    default_cal_name = "Primary Calendar"
 
-    print(f"📖 Reading calendar events from: {args.file}...")
-    cal_name, events = parse_calendar_file(args.file)
-    print(f"✓ Parsed calendar '{cal_name}' with {len(events)} events.")
+    if args.file:
+        if not os.path.exists(args.file):
+            print(f"Error: File not found: {args.file}", file=sys.stderr)
+            sys.exit(1)
+        print(f"📖 Reading calendar events from: {args.file}...")
+        cal_name, events = parse_calendar_file(args.file)
+        default_cal_name = cal_name
+        for ev in events:
+            ev["_cal_name"] = cal_name
+            all_events.append(ev)
+    else:
+        target_dir = args.dir or os.path.expanduser("~/dav_migration_backup")
+        if not os.path.exists(target_dir):
+            print(f"Error: Directory not found: {target_dir}", file=sys.stderr)
+            sys.exit(1)
+        print(f"📖 Scanning for .ics files in: {target_dir}...")
+        ics_files = []
+        for root, _, files in os.walk(target_dir):
+            for f in sorted(files):
+                if f.endswith(".ics") and "tasks" not in f.lower():
+                    ics_files.append(os.path.join(root, f))
+        print(f"✓ Found {len(ics_files)} calendar files.")
+        for ics_path in ics_files:
+            owner = os.path.basename(os.path.dirname(ics_path))
+            owner_cal_name = f"{owner} Calendar" if owner else "Calendar"
+            try:
+                _, events = parse_calendar_file(ics_path)
+                for ev in events:
+                    ev["_cal_name"] = owner_cal_name
+                    all_events.append(ev)
+            except Exception as e:
+                print(f"⚠️  Skipping {ics_path}: {e}")
+        default_cal_name = "Family Calendars"
 
+    print(f"✓ Total parsed events: {len(all_events)}.")
     print("🔨 Transforming into Property Graph nodes and edges...")
-    dataset = build_calendar_graph(cal_name, events, limit=args.limit)
+    dataset = build_calendar_graph(default_cal_name, all_events, limit=args.limit, most_recent=args.recent)
     print(f"✓ Generated {len(dataset['nodes'])} nodes and {len(dataset['edges'])} edges.")
 
     print(f"🔍 Validating dataset against database schema at {args.db}...")

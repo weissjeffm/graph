@@ -267,9 +267,9 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
         elif kw.startswith("ORDER"):
             query.order_by = content
         elif kw == "LIMIT":
-            query.limit = int(content.strip())
+            query.limit = int(content.strip().rstrip(";").strip())
         elif kw in ("SKIP", "OFFSET"):
-            query.skip = int(content.strip())
+            query.skip = int(content.strip().rstrip(";").strip())
             
     if not query.paths:
         raise CypherParseError("MATCH clause missing or empty")

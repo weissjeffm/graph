@@ -164,14 +164,17 @@ def parse_email_file(file_path: str, mailbox_name: str = "INBOX") -> Optional[Di
     }
 
 
-def find_maildir_messages(base_path: str, limit: Optional[int] = None) -> List[Tuple[str, str]]:
-    """Discovers message files in a Maildir or directory tree."""
-    results = []
+def find_maildir_messages(
+    base_path: str, limit: Optional[int] = None, most_recent: bool = True
+) -> List[Tuple[str, str]]:
+    """Discovers message files in a Maildir or directory tree, optionally sorted by newest first."""
     base_path = os.path.expanduser(base_path)
 
     # Check if single file
     if os.path.isfile(base_path):
         return [(base_path, "Inbox")]
+
+    raw_items: List[Tuple[float, str, str]] = []
 
     # Scan for Maildir subdirectories (cur, new)
     for root, dirs, files in os.walk(base_path):
@@ -179,19 +182,31 @@ def find_maildir_messages(base_path: str, limit: Optional[int] = None) -> List[T
         if folder_name in ("cur", "new"):
             parent_folder = os.path.basename(os.path.dirname(os.path.normpath(root)))
             mailbox_name = parent_folder.lstrip(".") if parent_folder else "INBOX"
-            for f in sorted(files):
+            for f in files:
                 if not f.startswith("."):
-                    results.append((os.path.join(root, f), mailbox_name))
-                    if limit and len(results) >= limit:
-                        return results
+                    fp = os.path.join(root, f)
+                    try:
+                        mt = os.path.getmtime(fp) if most_recent else 0.0
+                    except OSError:
+                        mt = 0.0
+                    raw_items.append((mt, fp, mailbox_name))
         elif not any(sub in dirs for sub in ("cur", "new")):
-            for f in sorted(files):
+            for f in files:
                 if not f.startswith(".") and not f.endswith((".json", ".sqlite", ".db", ".txt")):
-                    results.append((os.path.join(root, f), folder_name or "INBOX"))
-                    if limit and len(results) >= limit:
-                        return results
+                    fp = os.path.join(root, f)
+                    try:
+                        mt = os.path.getmtime(fp) if most_recent else 0.0
+                    except OSError:
+                        mt = 0.0
+                    raw_items.append((mt, fp, folder_name or "INBOX"))
 
-    return results
+    if most_recent:
+        raw_items.sort(key=lambda x: x[0], reverse=True)
+
+    if limit and limit > 0:
+        raw_items = raw_items[:limit]
+
+    return [(fp, mbox) for _, fp, mbox in raw_items]
 
 
 def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = None) -> Dict[str, Any]:
