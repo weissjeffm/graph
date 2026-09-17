@@ -206,5 +206,34 @@
         "description": "Admission ticket price"
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_athletics_members",
+      "name": "Athletes in Organizations",
+      "description": "Find athletes and the sports clubs or teams they belong to.",
+      "params": {},
+      "cypher": "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p.first_name, p.last_name, o.name"
+    },
+    {
+      "id": "query_athletics_events_and_places",
+      "name": "Events & Facilities",
+      "description": "Find organized sporting events and the facilities/places where they occur.",
+      "params": {},
+      "cypher": "MATCH (o:Organization)-[:occurs_at]->(e:Event)-[:located_at]->(l:Place)\nRETURN o.name, e.name, l.name"
+    },
+    {
+      "id": "query_athletics_org_roster",
+      "name": "Organization Member Roster",
+      "description": "List all registered members of a specific organization or team.",
+      "params": {
+        "org_name": {
+          "type": "string",
+          "default": "Boston Track Club",
+          "description": "Organization name filter"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:member_of]->(o:Organization)\nWHERE o.name = $org_name\nRETURN p.first_name, p.last_name, o.name"
+    }
   ]
 }

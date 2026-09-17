@@ -396,5 +396,27 @@
         "stream_id": "stream_schema_internet_and_web_v1"
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_web_domain_infrastructure",
+      "name": "Domain Infrastructure & TLDs",
+      "description": "Inspect domain names and their top level domains.",
+      "params": {},
+      "cypher": "MATCH (d:DomainName)-[:part_of]->(t:TopLevelDomain)\nRETURN d.name AS domain, t.name AS tld"
+    },
+    {
+      "id": "query_web_pages_by_domain",
+      "name": "Web Pages Hosted by Domain",
+      "description": "Find web pages and sites hosted on a specific domain.",
+      "params": {
+        "domain": {
+          "type": "string",
+          "default": "example.com",
+          "description": "Domain name filter"
+        }
+      },
+      "cypher": "MATCH (w:WebPage)-[:hosted_on]->(s:Website)-[:part_of]->(d:DomainName)\nWHERE d.name CONTAINS $domain\nRETURN w.title AS title, w.url AS url, d.name AS domain"
+    }
   ]
 }

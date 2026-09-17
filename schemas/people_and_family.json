@@ -184,5 +184,66 @@
         "required": false
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_family_immediate_kin",
+      "name": "Immediate Kinship",
+      "description": "Find direct family members (parents, children, spouse) of a person.",
+      "params": {
+        "first_name": {
+          "type": "string",
+          "default": "Jeff",
+          "description": "First name of person"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[r:child_of|spouse_of]-(rel:Person)\nWHERE p.first_name = $first_name\nRETURN p.first_name AS me, r.relation AS relation, rel.first_name AS relative"
+    },
+    {
+      "id": "query_family_spouses",
+      "name": "Spouses (Undirected)",
+      "description": "Find married couples / spouses in the graph.",
+      "params": {},
+      "cypher": "MATCH (p:Person)-[:spouse_of]-(s:Person)\nRETURN p.first_name, s.first_name"
+    },
+    {
+      "id": "query_family_daughters",
+      "name": "Family Daughters (Macro)",
+      "description": "Find daughters of a person using the daughter_of virtual relation macro.",
+      "params": {
+        "parent_name": {
+          "type": "string",
+          "default": "Jeff",
+          "description": "Parent name filter"
+        }
+      },
+      "cypher": "MATCH (s)-[:daughter_of]->(p)\nWHERE p.name CONTAINS $parent_name\nRETURN s.name, p.name"
+    },
+    {
+      "id": "query_family_siblings",
+      "name": "Siblings (Shared Parents)",
+      "description": "Find brothers and sisters who share at least one parent.",
+      "params": {
+        "first_name": {
+          "type": "string",
+          "default": "Serena",
+          "description": "First name of person"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:child_of]->(parent:Person)<-[:child_of]-(sib:Person)\nWHERE p.first_name = $first_name AND sib.id <> p.id\nRETURN DISTINCT p.first_name AS person, sib.first_name AS sibling, parent.first_name AS parent"
+    },
+    {
+      "id": "query_family_reachable_kin",
+      "name": "All Reachable Kin (Variable Hops)",
+      "description": "Traverse family connections up to 4 hops away.",
+      "params": {
+        "first_name": {
+          "type": "string",
+          "default": "Jeff",
+          "description": "Starting person's first name"
+        }
+      },
+      "cypher": "MATCH p = (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person)\nWHERE me.first_name = $first_name\nRETURN DISTINCT rel.name AS relative, r.depth AS hops, r.steps AS steps, r.path AS path"
+    }
   ]
 }

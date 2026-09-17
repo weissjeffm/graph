@@ -245,5 +245,41 @@
         "required": true
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_chat_messages_ordered",
+      "name": "Messages in Chat (Chronological)",
+      "description": "Retrieve messages within chat sessions ordered by timestamp.",
+      "params": {},
+      "cypher": "MATCH (c:ChatSession)<-[:part_of]-(m:Message)<-[:sent]-(p:Person)\nRETURN c.name AS chat, m.timestamp AS time, p.name AS sender, m.text AS text\nORDER BY m.timestamp ASC"
+    },
+    {
+      "id": "query_chat_search_keyword",
+      "name": "Message Keyword Search",
+      "description": "Search message text containing a specific keyword and show participants.",
+      "params": {
+        "keyword": {
+          "type": "string",
+          "default": "steak",
+          "description": "Keyword to search in message text"
+        }
+      },
+      "cypher": "MATCH (c:ChatSession)-[:has_part]->(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS $keyword\nRETURN p.name AS speaker, w.name AS spouse, m.text AS message, m.timestamp AS sent_at"
+    },
+    {
+      "id": "query_chat_threaded_replies",
+      "name": "Threaded Message Replies",
+      "description": "Find threaded reply chains between messages.",
+      "params": {},
+      "cypher": "MATCH (m1:Message)<-[:replies_to]-(m2:Message)<-[:sent]-(p:Person)\nRETURN p.name AS replier, m2.text AS reply, m1.text AS parent_message"
+    },
+    {
+      "id": "query_chat_service_platform",
+      "name": "Chat Service Hosting",
+      "description": "Find chat sessions and their host service platforms.",
+      "params": {},
+      "cypher": "MATCH (c:ChatSession)-[:hosted_by]->(s:Service)\nRETURN c.name AS chat, s.name AS platform"
+    }
   ]
 }

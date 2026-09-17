@@ -73,6 +73,23 @@
       }
     },
     {
+      "id": "type_named_query",
+      "type": "Type",
+      "name": "NamedQuery",
+      "properties": {
+        "description": "Metatype representing a schema-packaged parameterized Cypher query.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (optional)",
+          "params": "json (optional)",
+          "cypher": "string (required)",
+          "stream_id": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
       "id": "rel_defines_type",
       "type": "RelationType",
       "name": "defines_type",
@@ -87,6 +104,15 @@
       "name": "defines_relation",
       "properties": {
         "description": "Links a SchemaStream to the RelationTypes and DerivedRelations declared within its ontology module.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_defines_query",
+      "type": "RelationType",
+      "name": "defines_query",
+      "properties": {
+        "description": "Links a SchemaStream to the NamedQueries packaged within its ontology module.",
         "is_core": true
       }
     },
@@ -509,6 +535,22 @@
         "required": false,
         "description": "Dictionary mapping field names to types and constraints"
       }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_core_schema_stream_dependencies",
+      "name": "Schema Stream Dependencies",
+      "description": "Inspect dependency relationships between loaded ontology streams.",
+      "params": {},
+      "cypher": "MATCH (s1:SchemaStream)-[r:depends_on]->(s2:SchemaStream)\nRETURN s1.name AS DependentStream, s2.name AS RequiredStream"
+    },
+    {
+      "id": "query_core_metamodel_types",
+      "name": "Core Metamodel Types",
+      "description": "Explore all metamodel Types and their system descriptions.",
+      "params": {},
+      "cypher": "MATCH (t:Type)\nRETURN t.name AS TypeName, t.description AS Description"
     }
   ]
 }

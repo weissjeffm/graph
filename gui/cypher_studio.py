@@ -2,15 +2,18 @@
 Cypher Studio Mixin with Query Editor, Macro Expansion, and Canvas Highlighting.
 """
 
-from typing import Set
+from typing import Any, Dict, List, Optional, Set
 
 from PySide6.QtGui import QBrush, QColor, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QPushButton,
     QTableWidget,
@@ -21,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cypher_engine import substitute_cypher_params
 from .items import EdgeItem
 
 
@@ -31,105 +35,61 @@ class CypherStudioMixin:
         widget = QWidget()
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(6)
 
-        # 1. Preset Template Selector
-        f_top = QHBoxLayout()
-        f_top.addWidget(QLabel("Templates:"))
+        # 1. Schema-Packaged Queries Section
+        f_top = QVBoxLayout()
+        f_top.setSpacing(4)
+
+        # Stream filter row
+        row_stream = QHBoxLayout()
+        lbl_stream = QLabel("Schema Stream:")
+        lbl_stream.setFixedWidth(95)
+        self.combo_query_stream = QComboBox()
+        self.combo_query_stream.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.combo_query_stream.currentIndexChanged.connect(self._on_query_stream_changed)
+        row_stream.addWidget(lbl_stream)
+        row_stream.addWidget(self.combo_query_stream)
+        f_top.addLayout(row_stream)
+
+        # Query selector row
+        row_query = QHBoxLayout()
+        lbl_query = QLabel("Packaged Query:")
+        lbl_query.setFixedWidth(95)
         self.combo_cypher_templates = QComboBox()
         self.combo_cypher_templates.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.combo_cypher_templates.setMinimumContentsLength(18)
-        self.combo_cypher_templates.addItem("--- Select a Query Template ---", "")
-        self.combo_cypher_templates.addItem(
-            "1. Athletes in Organizations",
-            "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p.first_name, p.last_name, o.name",
-        )
-        self.combo_cypher_templates.addItem(
-            "2. Family Daughters (Macro)",
-            "MATCH (s)-[:daughter_of]->(p)\nWHERE p.name CONTAINS 'Jeff'\nRETURN s.name, p.name",
-        )
-        self.combo_cypher_templates.addItem(
-            "3. Spouses (Undirected)", "MATCH (p:Person)-[:spouse_of]-(s:Person)\nRETURN p.first_name, s.first_name"
-        )
-        self.combo_cypher_templates.addItem(
-            "4. Events & Facilities",
-            "MATCH (o:Organization)-[:occurs_at]->(e:Event)-[:located_at]->(l:Place)\nRETURN o.name, e.name, l.name",
-        )
-        self.combo_cypher_templates.addItem(
-            "5. Return Full Entities", "MATCH (p:Person)-[:member_of]->(o:Organization)\nRETURN p, o"
-        )
-        self.combo_cypher_templates.addItem(
-            "6. Messages in Chat (Ordered)",
-            "MATCH (c:ChatSession)<-[:part_of]-(m:Message)<-[:sent]-(p:Person)\nRETURN c.name, m.timestamp, p.name, m.text\nORDER BY m.timestamp ASC",
-        )
-        self.combo_cypher_templates.addItem(
-            "7. Inverse: Chat has_part Message",
-            "MATCH (c:ChatSession)-[:has_part]->(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at",
-        )
-        self.combo_cypher_templates.addItem(
-            "8. Threaded Message Replies & Reactions",
-            "MATCH (m1:Message)<-[:replies_to]-(m2:Message)<-[:sent]-(p:Person)\nRETURN p.name AS replier, m2.text AS reply, m1.text AS parent_message",
-        )
-        self.combo_cypher_templates.addItem(
-            "9. Telecom: Person Reachable by Area Code",
-            "MATCH (p:Person)-[:reachable_by]->(pn:PhoneNumber)-[:part_of]->(a:AreaCode {code: '212'})\nRETURN p.name AS person, a.code AS area_code, pn.name AS phone",
-        )
-        self.combo_cypher_templates.addItem(
-            "10. Service Hosting: Chats on WhatsApp",
-            "MATCH (c:ChatSession)-[:hosted_by]->(s:Service)\nRETURN c.name AS chat, s.name AS platform",
-        )
-        self.combo_cypher_templates.addItem(
-            "11. Family Tree (Immediate Kinship)",
-            "MATCH (p:Person)-[r:child_of|spouse_of]-(rel:Person)\nWHERE p.first_name = 'Jeff'\nRETURN p.first_name AS me, r.relation AS relation, rel.first_name AS relative",
-        )
-        self.combo_cypher_templates.addItem(
-            "12. Siblings (Shared Parents)",
-            "MATCH (p:Person)-[:child_of]->(parent:Person)<-[:child_of]-(sib:Person)\nWHERE p.first_name = 'Serena' AND sib.id <> p.id\nRETURN DISTINCT p.first_name AS person, sib.first_name AS sibling, parent.first_name AS parent",
-        )
-        self.combo_cypher_templates.addItem(
-            "13. All Reachable Kin (Variable Hops & Paths)",
-            "MATCH p = (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person)\nWHERE me.first_name = 'Jeff'\nRETURN DISTINCT rel.name AS relative, r.depth AS hops, r.steps AS steps, r.path AS path",
-        )
-        self.combo_cypher_templates.addItem(
-            "14. Cross-Domain: Event Attendees & Email Addresses",
-            "MATCH (ev:CalendarEvent)-[:has_attendee]->(p:Person)-[:reachable_by]->(e:EmailAddress)\nRETURN ev.title AS event, p.name AS attendee, e.address AS email",
-        )
-        self.combo_cypher_templates.addItem(
-            "15. Cross-Domain: Person-to-Person Email Conversations",
-            "MATCH (p1:Person)-[:reachable_by]->(e1:EmailAddress)<-[:from_sender]-(m:EmailMessage)-[:to_recipient]->(e2:EmailAddress)<-[:reachable_by]-(p2:Person)\nRETURN p1.name AS sender, p2.name AS recipient, m.subject AS subject, m.sent_at AS sent_at",
-        )
-        self.combo_cypher_templates.addItem(
-            "16. Internet: Emails & Sender Hosting Domains",
-            "MATCH (m:EmailMessage)-[:from_sender]->(e:EmailAddress)-[:part_of]->(d:DomainName)\nRETURN m.subject AS subject, e.address AS sender, d.name AS domain, m.sent_at AS sent_at\nORDER BY m.sent_at DESC",
-        )
-        self.combo_cypher_templates.addItem(
-            "17. Geography: Contacts & Decomposed Addresses",
-            "MATCH (p:Person)-[:has_address]->(a:PostalAddress)-[:composed_of]->(c:City)\nRETURN p.name AS person, a.street_line1 AS street, c.name AS city",
-        )
-        self.combo_cypher_templates.addItem(
-            "18. Calendar: Recurring Events & Scheduling Time",
-            "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)\nRETURN ev.title AS event, r.frequency AS frequency, ev.start_time AS start_time",
-        )
-        self.combo_cypher_templates.addItem(
-            "19. Professional Network: Employers & Work Emails",
-            "MATCH (p:Person)-[:employed_by]->(o:Organization), (p)-[:reachable_by]->(e:EmailAddress)\nRETURN p.name AS person, o.name AS employer, e.address AS email",
-        )
-        self.combo_cypher_templates.addItem(
-            "20. Schema Streams: Architecture & Dependencies",
-            "MATCH (s:SchemaStream)-[:depends_on]->(dep:SchemaStream)\nRETURN s.name AS Stream, dep.name AS Prerequisite",
-        )
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
-        f_top.addWidget(self.combo_cypher_templates)
+        row_query.addWidget(lbl_query)
+        row_query.addWidget(self.combo_cypher_templates)
+        f_top.addLayout(row_query)
+
+        # Query description label
+        self.lbl_query_desc = QLabel("")
+        self.lbl_query_desc.setWordWrap(True)
+        self.lbl_query_desc.setStyleSheet("color: #9CA3AF; font-size: 11px; font-style: italic; padding: 2px 0;")
+        f_top.addWidget(self.lbl_query_desc)
+
+        # Dynamic Parameters Form Panel
+        self.box_params = QGroupBox("Query Parameters")
+        self.box_params.setStyleSheet(
+            "QGroupBox { font-size: 11px; font-weight: bold; color: #60A5FA; border: 1px solid #374151; border-radius: 4px; margin-top: 6px; padding-top: 10px; }"
+            "QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 3px; }"
+        )
+        self.layout_params = QFormLayout(self.box_params)
+        self.layout_params.setContentsMargins(8, 6, 8, 6)
+        self.layout_params.setSpacing(4)
+        self.param_inputs: Dict[str, QLineEdit] = {}
+        self.box_params.setVisible(False)
+        f_top.addWidget(self.box_params)
+
         layout.addLayout(f_top)
 
         # 2. Query Editor
         layout.addWidget(QLabel("Cypher Query:"))
         self.txt_cypher_input = QTextEdit()
-        self.txt_cypher_input.setMaximumHeight(90)
+        self.txt_cypher_input.setMaximumHeight(85)
         self.txt_cypher_input.setStyleSheet(
             "font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;"
-        )
-        self.txt_cypher_input.setText(
-            "MATCH (c:ChatSession)-[:has_part]->(m:Message)<-[:sent]-(p:Person)-[:spouse_of]-(w:Person)\nWHERE m.text CONTAINS 'steak'\nRETURN p.name AS speaker, w.name AS wife, m.text AS message, m.timestamp AS sent_at"
         )
         layout.addWidget(self.txt_cypher_input)
 
@@ -217,12 +177,163 @@ class CypherStudioMixin:
 
         self._refresh_macros_list()
         self._last_cypher_result = None
+        self._current_selected_query = None
+        self._populate_schema_queries()
         return widget
 
+    def _populate_schema_queries(self):
+        """Populates the schema streams and query templates dropdowns dynamically from the GraphEngine."""
+        self.combo_query_stream.blockSignals(True)
+        self.combo_cypher_templates.blockSignals(True)
+
+        self.combo_query_stream.clear()
+        self.combo_cypher_templates.clear()
+
+        try:
+            self._all_schema_queries = self.engine.get_schema_queries()
+        except Exception:
+            self._all_schema_queries = []
+
+        # Collect unique streams
+        streams_map = {}
+        for q in self._all_schema_queries:
+            sid = q.get("stream_id") or "global"
+            if sid not in streams_map:
+                streams_map[sid] = {
+                    "name": q.get("stream_name", "Global"),
+                    "icon": q.get("stream_icon", "⚡"),
+                    "count": 0,
+                }
+            streams_map[sid]["count"] += 1
+
+        self.combo_query_stream.addItem(f"🌐 All Streams ({len(self._all_schema_queries)})", "all")
+        for sid, sinfo in sorted(streams_map.items(), key=lambda x: x[1]["name"]):
+            self.combo_query_stream.addItem(
+                f"{sinfo['icon']} {sinfo['name']} ({sinfo['count']})",
+                sid,
+            )
+
+        self.combo_query_stream.blockSignals(False)
+        self.combo_cypher_templates.blockSignals(False)
+
+        self._filter_queries_by_stream()
+
+    def _filter_queries_by_stream(self):
+        """Refreshes the query dropdown based on the currently selected stream filter."""
+        self.combo_cypher_templates.blockSignals(True)
+        self.combo_cypher_templates.clear()
+
+        selected_stream = self.combo_query_stream.currentData()
+        filtered = [
+            q for q in getattr(self, "_all_schema_queries", [])
+            if selected_stream == "all" or q.get("stream_id") == selected_stream
+        ]
+
+        self.combo_cypher_templates.addItem("--- Select a Packaged Query ---", None)
+        for q in filtered:
+            param_count = len(q.get("params", {}))
+            param_badge = f" [${param_count} param{'s' if param_count != 1 else ''}]" if param_count > 0 else ""
+            display_name = f"{q.get('stream_icon', '⚡')} {q['name']}{param_badge}"
+            self.combo_cypher_templates.addItem(display_name, q)
+
+        self.combo_cypher_templates.blockSignals(False)
+        if filtered:
+            self.combo_cypher_templates.setCurrentIndex(1)
+            self._on_template_selected(1)
+        else:
+            self._on_template_selected(0)
+
+    def _on_query_stream_changed(self, index):
+        self._filter_queries_by_stream()
+
     def _on_template_selected(self, index):
-        query = self.combo_cypher_templates.itemData(index)
-        if query:
-            self.txt_cypher_input.setText(query)
+        query_def = self.combo_cypher_templates.itemData(index)
+        self._current_selected_query = query_def
+
+        # Clear existing parameter widgets from layout
+        while self.layout_params.rowCount() > 0:
+            self.layout_params.removeRow(0)
+        self.param_inputs.clear()
+
+        if not query_def:
+            self.lbl_query_desc.setText("")
+            self.box_params.setVisible(False)
+            return
+
+        desc = query_def.get("description", "")
+        self.lbl_query_desc.setText(desc)
+
+        params = query_def.get("params", {})
+        if params:
+            self.box_params.setVisible(True)
+            for p_name, p_spec in params.items():
+                if isinstance(p_spec, dict):
+                    default_val = str(p_spec.get("default", ""))
+                    desc_hint = p_spec.get("description", "")
+                    ptype = p_spec.get("type", "string")
+                else:
+                    default_val = str(p_spec)
+                    desc_hint = ""
+                    ptype = "string"
+
+                line_edit = QLineEdit(default_val)
+                line_edit.setPlaceholderText(f"{desc_hint} ({ptype})" if desc_hint else f"({ptype})")
+                line_edit.setToolTip(f"{desc_hint}\nType: {ptype}\nDefault: {default_val}".strip())
+                line_edit.textChanged.connect(self._on_param_changed)
+                self.param_inputs[p_name] = line_edit
+
+                lbl = QLabel(f"${p_name}:")
+                lbl.setStyleSheet("color: #D1D5DB; font-family: monospace; font-size: 11px;")
+                self.layout_params.addRow(lbl, line_edit)
+        else:
+            self.box_params.setVisible(False)
+
+        self._update_cypher_from_params()
+
+    def _on_param_changed(self):
+        self._update_cypher_from_params()
+
+    def _get_current_params(self) -> Dict[str, Any]:
+        params = {}
+        if not hasattr(self, "_current_selected_query") or not self._current_selected_query:
+            return params
+        param_defs = self._current_selected_query.get("params", {})
+        for p_name, line_edit in self.param_inputs.items():
+            raw_text = line_edit.text().strip()
+            p_spec = param_defs.get(p_name, {})
+            ptype = p_spec.get("type", "string") if isinstance(p_spec, dict) else "string"
+
+            if ptype in ("integer", "int"):
+                try:
+                    params[p_name] = int(raw_text)
+                except ValueError:
+                    params[p_name] = raw_text
+            elif ptype in ("float", "number"):
+                try:
+                    params[p_name] = float(raw_text)
+                except ValueError:
+                    params[p_name] = raw_text
+            elif ptype == "boolean":
+                if raw_text.lower() in ("true", "1", "yes"):
+                    params[p_name] = True
+                elif raw_text.lower() in ("false", "0", "no"):
+                    params[p_name] = False
+                else:
+                    params[p_name] = raw_text
+            else:
+                params[p_name] = raw_text
+        return params
+
+    def _update_cypher_from_params(self):
+        if not hasattr(self, "_current_selected_query") or not self._current_selected_query:
+            return
+        raw_cypher = self._current_selected_query.get("cypher", "")
+        params = self._get_current_params()
+        if params:
+            substituted = substitute_cypher_params(raw_cypher, params)
+            self.txt_cypher_input.setText(substituted)
+        else:
+            self.txt_cypher_input.setText(raw_cypher)
 
     def _on_run_cypher(self):
         query = self.txt_cypher_input.toPlainText().strip()
@@ -230,7 +341,8 @@ class CypherStudioMixin:
             return
 
         try:
-            res = self.engine.execute_cypher(query)
+            params = self._get_current_params()
+            res = self.engine.execute_cypher(query, params=params)
             self._last_cypher_result = res
 
             # Update Compiled SQL tab
@@ -357,9 +469,10 @@ class CypherStudioMixin:
 
     def _on_expand_cypher(self):
         query = self.txt_cypher_input.toPlainText().strip()
+        params = self._get_current_params()
         expanded = self.engine.expand_cypher_macros(query)
         try:
-            sql = self.engine.compile_cypher_to_sql(query)
+            sql = self.engine.compile_cypher_to_sql(query, params=params)
             self.txt_cypher_sql.setText(f"-- Expanded Cypher:\n{expanded}\n\n-- Compiled SQLite SQL:\n{sql}")
         except Exception as e:
             self.txt_cypher_sql.setText(f"-- Expanded Cypher:\n{expanded}\n\n-- SQL Compilation Error:\n{e}")

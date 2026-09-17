@@ -461,5 +461,34 @@
         "stream_id": "stream_schema_calendar_v1"
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_calendar_recurring_events",
+      "name": "Recurring Events & Rules",
+      "description": "Find calendar events governed by recurrence rules and their frequencies.",
+      "params": {},
+      "cypher": "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)\nRETURN ev.title AS event, r.frequency AS frequency, ev.start_time AS start_time"
+    },
+    {
+      "id": "query_calendar_event_attendees",
+      "name": "Event Attendees & Contact Methods",
+      "description": "Find event attendees and their reachable email addresses.",
+      "params": {},
+      "cypher": "MATCH (ev:CalendarEvent)-[:has_attendee]->(p:Person)-[:reachable_by]->(e:EmailAddress)\nRETURN ev.title AS event, p.name AS attendee, e.address AS email"
+    },
+    {
+      "id": "query_calendar_events_by_title",
+      "name": "Search Events by Title",
+      "description": "Find calendar events containing a title keyword.",
+      "params": {
+        "keyword": {
+          "type": "string",
+          "default": "Review",
+          "description": "Title keyword filter"
+        }
+      },
+      "cypher": "MATCH (ev:CalendarEvent)\nWHERE ev.title CONTAINS $keyword\nRETURN ev.title AS event, ev.start_time AS start_time, ev.status AS status"
+    }
   ]
 }

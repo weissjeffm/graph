@@ -544,5 +544,34 @@
         "stream_id": "stream_schema_contacts_v1"
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_contacts_decomposed_addresses",
+      "name": "Contacts with Decomposed Addresses",
+      "description": "Query people, their postal addresses, and the cities those addresses reside in.",
+      "params": {},
+      "cypher": "MATCH (p:Person)-[:has_address]->(a:PostalAddress)-[:composed_of]->(c:City)\nRETURN p.name AS person, a.street_line1 AS street, c.name AS city"
+    },
+    {
+      "id": "query_contacts_in_city",
+      "name": "Contacts in City",
+      "description": "Find all contacts living or located in a given city.",
+      "params": {
+        "city_name": {
+          "type": "string",
+          "default": "Boston",
+          "description": "City name filter"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:has_address]->(a:PostalAddress)-[:composed_of]->(c:City)\nWHERE c.name = $city_name\nRETURN p.name AS person, a.street_line1 AS street, c.name AS city"
+    },
+    {
+      "id": "query_contacts_employer_network",
+      "name": "Professional Network (Employers)",
+      "description": "Find contacts and the organizations they work for.",
+      "params": {},
+      "cypher": "MATCH (p:Person)-[:employed_by]->(o:Organization)\nRETURN p.name AS person, o.name AS employer"
+    }
   ]
 }

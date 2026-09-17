@@ -141,5 +141,27 @@
         "required": true
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_telecom_reachable_by_area_code",
+      "name": "People Reachable by Area Code",
+      "description": "Find people reachable by phone numbers in a specific area code.",
+      "params": {
+        "area_code": {
+          "type": "string",
+          "default": "212",
+          "description": "Area code filter"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:reachable_by]->(pn:PhoneNumber)-[:part_of]->(a:AreaCode {code: $area_code})\nRETURN p.name AS person, a.code AS area_code, pn.name AS phone"
+    },
+    {
+      "id": "query_telecom_all_phone_numbers",
+      "name": "Phone Numbers and Area Codes",
+      "description": "Inspect phone numbers with their corresponding area codes.",
+      "params": {},
+      "cypher": "MATCH (pn:PhoneNumber)-[:part_of]->(a:AreaCode)\nRETURN pn.name AS phone_number, a.code AS area_code"
+    }
   ]
 }

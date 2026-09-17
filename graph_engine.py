@@ -85,6 +85,7 @@ class GraphEngine:
                 "stream_id": stream_id,
                 "description": data.get("description", ""),
                 "icon": data.get("icon", "📦"),
+                "queries": data.get("queries", []),
             }
             self.upsert_node(node_id=stream_id, node_type="SchemaStream", name=stream_name, properties=stream_props)
             nodes_count += 1
@@ -95,6 +96,26 @@ class GraphEngine:
                 node_type=n.get("type", "Concept"),
                 name=n.get("name"),
                 properties=n.get("properties", {}),
+            )
+            nodes_count += 1
+
+        # Phase 1b: Schema-Packaged Queries
+        for q in data.get("queries", []):
+            q_name = q.get("name")
+            q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
+            qid = q.get("id") or f"query_{stream_id or 'custom'}_{q_slug}"
+            q_props = {
+                "name": q_name,
+                "description": q.get("description", ""),
+                "params": q.get("params", {}),
+                "cypher": q.get("cypher", ""),
+                "stream_id": stream_id,
+            }
+            self.upsert_node(
+                node_id=qid,
+                node_type="NamedQuery",
+                name=q_name,
+                properties=q_props,
             )
             nodes_count += 1
 
@@ -118,6 +139,18 @@ class GraphEngine:
                         properties={"stream_id": stream_id},
                     )
                     edges_count += 1
+
+            for q in data.get("queries", []):
+                q_name = q.get("name")
+                q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
+                qid = q.get("id") or f"query_{stream_id}_{q_slug}"
+                self.upsert_edge(
+                    source_id=stream_id,
+                    target_id=qid,
+                    relation="defines_query",
+                    properties={"stream_id": stream_id},
+                )
+                edges_count += 1
 
             for dep_id in data.get("dependencies", []):
                 self.upsert_edge(
@@ -180,6 +213,25 @@ class GraphEngine:
                 )
                 nodes_count += 1
 
+            for q in data.get("queries", []):
+                q_name = q.get("name")
+                q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
+                qid = q.get("id") or f"query_{stream_id or 'custom'}_{q_slug}"
+                q_props = {
+                    "name": q_name,
+                    "description": q.get("description", ""),
+                    "params": q.get("params", {}),
+                    "cypher": q.get("cypher", ""),
+                    "stream_id": stream_id,
+                }
+                self.upsert_node(
+                    node_id=qid,
+                    node_type="NamedQuery",
+                    name=q_name,
+                    properties=q_props,
+                )
+                nodes_count += 1
+
         # Phase 2: Upsert all edges across all files
         for data in payloads:
             stream_id = data.get("stream_id")
@@ -202,6 +254,18 @@ class GraphEngine:
                             properties={"stream_id": stream_id},
                         )
                         edges_count += 1
+
+                for q in data.get("queries", []):
+                    q_name = q.get("name")
+                    q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
+                    qid = q.get("id") or f"query_{stream_id}_{q_slug}"
+                    self.upsert_edge(
+                        source_id=stream_id,
+                        target_id=qid,
+                        relation="defines_query",
+                        properties={"stream_id": stream_id},
+                    )
+                    edges_count += 1
 
                 for dep_id in data.get("dependencies", []):
                     self.upsert_edge(
@@ -933,9 +997,9 @@ class GraphEngine:
         # 1. Value Types
         value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]
 
-        # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType instances)
+        # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType and NamedQuery instances)
         meta_types = [
-            r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type != 'ValueType';").fetchall()
+            r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type NOT IN ('ValueType', 'NamedQuery');").fetchall()
         ]
         seed_types = [
             r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()
@@ -966,11 +1030,12 @@ class GraphEngine:
         }
 
     def get_schema_streams(self) -> List[Dict[str, Any]]:
-        """Returns all SchemaStream nodes from the graph along with their declared node types and relation types."""
+        """Returns all SchemaStream nodes from the graph along with their declared node types, relation types, and queries."""
         query = """
             SELECT s.id, s.name, s.properties,
                    (SELECT GROUP_CONCAT(n.name) FROM edges e JOIN nodes n ON e.target_id = n.id WHERE e.source_id = s.id AND e.relation = 'defines_type') as declared_types,
                    (SELECT GROUP_CONCAT(r.name) FROM edges e2 JOIN nodes r ON e2.target_id = r.id WHERE e2.source_id = s.id AND e2.relation = 'defines_relation') as declared_relations,
+                   (SELECT GROUP_CONCAT(q.name) FROM edges e4 JOIN nodes q ON e4.target_id = q.id WHERE e4.source_id = s.id AND e4.relation = 'defines_query') as declared_queries,
                    (SELECT GROUP_CONCAT(e3.target_id) FROM edges e3 WHERE e3.source_id = s.id AND e3.relation = 'depends_on') as dependencies
             FROM nodes s
             WHERE s.type = 'SchemaStream'
@@ -981,16 +1046,21 @@ class GraphEngine:
         for r in rows:
             props = json.loads(r["properties"] or "{}")
             types = [t.strip() for t in (r["declared_types"] or "").split(",") if t.strip()]
-            relations = [t.strip() for t in (r["declared_relations"] or "").split(",") if t.strip()]
+            rels = [rel.strip() for rel in (r["declared_relations"] or "").split(",") if rel.strip()]
+            queries = [q.strip() for q in (r["declared_queries"] or "").split(",") if q.strip()]
             deps = [d.strip() for d in (r["dependencies"] or "").split(",") if d.strip()]
             streams.append(
                 {
                     "id": r["id"],
                     "name": r["name"],
-                    "icon": props.get("icon", "📦"),
                     "description": props.get("description", ""),
+                    "icon": props.get("icon", "📦"),
+                    "types": sorted(list(set(types))),
                     "declared_types": sorted(list(set(types))),
-                    "declared_relations": sorted(list(set(relations))),
+                    "relations": sorted(list(set(rels))),
+                    "declared_relations": sorted(list(set(rels))),
+                    "queries": sorted(list(set(queries))),
+                    "declared_queries": sorted(list(set(queries))),
                     "dependencies": sorted(list(set(deps))),
                     "properties": props,
                 }
@@ -1018,6 +1088,80 @@ class GraphEngine:
         """
         rows = self.conn.execute(query, (stream_id,)).fetchall()
         return [r["name"] for r in rows]
+
+    def get_stream_queries(self, stream_id: str) -> List[Dict[str, Any]]:
+        """Returns all NamedQuery objects declared by a given SchemaStream."""
+        return self.get_schema_queries(stream_id=stream_id)
+
+    def get_schema_queries(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Returns all registered NamedQuery definitions, optionally filtered by schema stream ID."""
+        sql = """
+            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon
+            FROM nodes n
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_query'
+            LEFT JOIN nodes s ON e.source_id = s.id
+            WHERE n.type = 'NamedQuery'
+        """
+        params = []
+        if stream_id:
+            sql += " AND (s.id = ? OR json_extract(n.properties, '$.stream_id') = ?)"
+            params = [stream_id, stream_id]
+        sql += " ORDER BY s.name ASC, n.name ASC;"
+        rows = self.conn.execute(sql, params).fetchall()
+        results = []
+        for r in rows:
+            props = json.loads(r["properties"] or "{}")
+            results.append(
+                {
+                    "id": r["id"],
+                    "name": r["name"] or props.get("name", "Unnamed Query"),
+                    "description": props.get("description", ""),
+                    "params": props.get("params", {}),
+                    "cypher": props.get("cypher", ""),
+                    "stream_id": r["stream_id"] or props.get("stream_id", ""),
+                    "stream_name": r["stream_name"] or "Global",
+                    "stream_icon": r["stream_icon"] or "⚡",
+                }
+            )
+        return results
+
+    def get_query_by_name(self, name_or_id: str) -> Optional[Dict[str, Any]]:
+        """Finds a NamedQuery by its name or ID."""
+        sql = """
+            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon
+            FROM nodes n
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_query'
+            LEFT JOIN nodes s ON e.source_id = s.id
+            WHERE n.type = 'NamedQuery' AND (n.name = ? OR n.id = ? OR lower(n.name) = lower(?))
+            LIMIT 1;
+        """
+        row = self.conn.execute(sql, (name_or_id, name_or_id, name_or_id)).fetchone()
+        if not row:
+            return None
+        props = json.loads(row["properties"] or "{}")
+        return {
+            "id": row["id"],
+            "name": row["name"] or props.get("name", "Unnamed Query"),
+            "description": props.get("description", ""),
+            "params": props.get("params", {}),
+            "cypher": props.get("cypher", ""),
+            "stream_id": row["stream_id"] or props.get("stream_id", ""),
+            "stream_name": row["stream_name"] or "Global",
+            "stream_icon": row["stream_icon"] or "⚡",
+        }
+
+    def execute_named_query(self, name_or_id: str, params: Optional[Dict[str, Any]] = None):
+        """Executes a schema-packaged NamedQuery by name or ID with optional parameter overrides."""
+        q = self.get_query_by_name(name_or_id)
+        if not q:
+            raise ValueError(f"NamedQuery not found: '{name_or_id}'")
+        merged_params = {}
+        for p_name, p_def in q.get("params", {}).items():
+            if isinstance(p_def, dict) and "default" in p_def:
+                merged_params[p_name] = p_def["default"]
+        if params:
+            merged_params.update(params)
+        return self.execute_cypher(q["cypher"], params=merged_params)
 
     def get_stream_dependencies(self, stream_id: str) -> List[str]:
         """Returns direct prerequisite stream IDs that the given stream depends on."""

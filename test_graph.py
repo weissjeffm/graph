@@ -1784,6 +1784,117 @@ Here are the revised hitchhiker guide sections.
                 if d in top_all:
                     self.assertLess(top_all.index(d), top_all.index(sid))
 
+    def test_schema_packaged_queries_and_execution(self):
+        """Verify schema-packaged NamedQuery ingestion, parameter substitution, named execution, and UI studio binding."""
+        from cypher_engine import substitute_cypher_params
+
+        # 1. Parameter substitution engine tests
+        template = "MATCH (p:Person) WHERE p.name = $name AND p.age >= $age AND p.active = $active RETURN p"
+        sub = substitute_cypher_params(template, {"name": "Alice O'Connor", "age": 30, "active": True})
+        self.assertEqual(
+            sub,
+            "MATCH (p:Person) WHERE p.name = 'Alice O\\'Connor' AND p.age >= 30 AND p.active = true RETURN p",
+        )
+
+        # 2. Ingested queries across schemas
+        queries = self.engine.get_schema_queries()
+        self.assertGreaterEqual(len(queries), 27)
+
+        # Verify all queries have required fields
+        for q in queries:
+            self.assertTrue(q["id"])
+            self.assertTrue(q["name"])
+            self.assertIn("cypher", q)
+            self.assertIn("params", q)
+            self.assertIn("stream_id", q)
+            self.assertIn("stream_name", q)
+
+        # 3. Stream filtering
+        fam_queries = self.engine.get_schema_queries(stream_id="stream_schema_people_and_family_v1")
+        self.assertEqual(len(fam_queries), 5)
+        fam_names = {q["name"] for q in fam_queries}
+        self.assertIn("Immediate Kinship", fam_names)
+        self.assertIn("Spouses (Undirected)", fam_names)
+        self.assertIn("Family Daughters (Macro)", fam_names)
+        self.assertIn("Siblings (Shared Parents)", fam_names)
+        self.assertIn("All Reachable Kin (Variable Hops)", fam_names)
+
+        # 4. (SchemaStream)-[:defines_query]->(NamedQuery) edges
+        query_edges = self.engine.conn.execute(
+            "SELECT count(*) as c FROM edges WHERE relation = 'defines_query';"
+        ).fetchone()["c"]
+        self.assertGreaterEqual(query_edges, 27)
+
+        # 5. Query lookup by name / ID
+        q_by_name = self.engine.get_query_by_name("Immediate Kinship")
+        self.assertIsNotNone(q_by_name)
+        self.assertEqual(q_by_name["id"], "query_family_immediate_kin")
+
+        q_by_id = self.engine.get_query_by_name("query_family_immediate_kin")
+        self.assertIsNotNone(q_by_id)
+        self.assertEqual(q_by_id["name"], "Immediate Kinship")
+
+        q_case_insensitive = self.engine.get_query_by_name("immediate kinship")
+        self.assertIsNotNone(q_case_insensitive)
+
+        # 6. Execute named query with parameter overrides
+        res = self.engine.execute_named_query("Immediate Kinship", {"first_name": "Jeff"})
+        self.assertIn("me", res.columns)
+        self.assertIn("relative", res.columns)
+
+        # Nonexistent query raises ValueError
+        with self.assertRaises(ValueError):
+            self.engine.execute_named_query("NonExistentQueryXYZ")
+
+        # 7. Cypher Studio UI integration
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # Stream combo populated
+        self.assertGreaterEqual(win.combo_query_stream.count(), 10)  # "All Streams" + 9 schemas
+        self.assertGreaterEqual(win.combo_cypher_templates.count(), 27)
+
+        # Filter by Family stream
+        fam_idx = -1
+        for i in range(win.combo_query_stream.count()):
+            if win.combo_query_stream.itemData(i) == "stream_schema_people_and_family_v1":
+                fam_idx = i
+                break
+        self.assertNotEqual(fam_idx, -1)
+        win.combo_query_stream.setCurrentIndex(fam_idx)
+
+        # Query dropdown should now be filtered to 5 family queries (+1 placeholder)
+        self.assertEqual(win.combo_cypher_templates.count(), 6)
+
+        # Select "Immediate Kinship"
+        kin_idx = -1
+        for i in range(win.combo_cypher_templates.count()):
+            data = win.combo_cypher_templates.itemData(i)
+            if data and data.get("id") == "query_family_immediate_kin":
+                kin_idx = i
+                break
+        self.assertNotEqual(kin_idx, -1)
+        win.combo_cypher_templates.setCurrentIndex(kin_idx)
+
+        # Verify parameter panel is visible and contains $first_name input
+        self.assertFalse(win.box_params.isHidden())
+        self.assertIn("first_name", win.param_inputs)
+        self.assertEqual(win.param_inputs["first_name"].text(), "Jeff")
+        self.assertIn("'Jeff'", win.txt_cypher_input.toPlainText())
+
+        # Live edit parameter input
+        win.param_inputs["first_name"].setText("Danielle")
+        self.assertIn("'Danielle'", win.txt_cypher_input.toPlainText())
+
+        # Run query via UI button
+        win._on_run_cypher()
+        self.assertIn("rows returned", win.lbl_cypher_status.text())
+        self.assertGreater(win.table_cypher_results.rowCount(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

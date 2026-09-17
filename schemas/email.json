@@ -445,5 +445,34 @@
         "stream_id": "stream_schema_email_v1"
       }
     }
+  ],
+  "queries": [
+    {
+      "id": "query_email_conversations",
+      "name": "Person-to-Person Email Conversations",
+      "description": "Trace email messages exchanged between contacts.",
+      "params": {},
+      "cypher": "MATCH (p1:Person)-[:reachable_by]->(e1:EmailAddress)<-[:from_sender]-(m:EmailMessage)-[:to_recipient]->(e2:EmailAddress)<-[:reachable_by]-(p2:Person)\nRETURN p1.name AS sender, p2.name AS recipient, m.subject AS subject, m.sent_at AS sent_at"
+    },
+    {
+      "id": "query_email_hosting_domains",
+      "name": "Emails & Sender Hosting Domains",
+      "description": "Inspect email messages, sender addresses, and domain infrastructure.",
+      "params": {},
+      "cypher": "MATCH (m:EmailMessage)-[:from_sender]->(e:EmailAddress)-[:part_of]->(d:DomainName)\nRETURN m.subject AS subject, e.address AS sender, d.name AS domain, m.sent_at AS sent_at\nORDER BY m.sent_at DESC"
+    },
+    {
+      "id": "query_emails_by_sender",
+      "name": "Emails by Sender Address",
+      "description": "Find all emails sent from an address containing a specific query string.",
+      "params": {
+        "sender": {
+          "type": "string",
+          "default": "jeff",
+          "description": "Sender address or name filter"
+        }
+      },
+      "cypher": "MATCH (m:EmailMessage)-[:from_sender]->(e:EmailAddress)\nWHERE e.address CONTAINS $sender\nRETURN m.subject AS subject, e.address AS sender, m.sent_at AS sent_at"
+    }
   ]
 }

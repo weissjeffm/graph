@@ -795,13 +795,46 @@ class CypherCompiler:
     def _translate_order_by(self, order_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
         return self._translate_expr(order_str, node_map, edge_map, unwind_map)
 
+def substitute_cypher_params(cypher_query: str, params: Optional[Dict[str, Any]] = None) -> str:
+    """Substitutes $param and ${param} placeholders in a Cypher query with properly formatted literals."""
+    if not params:
+        return cypher_query
+
+    def _format_cypher_val(val: Any) -> str:
+        if val is None:
+            return "null"
+        elif isinstance(val, bool):
+            return "true" if val else "false"
+        elif isinstance(val, (int, float)):
+            return str(val)
+        elif isinstance(val, list):
+            return "[" + ", ".join(_format_cypher_val(v) for v in val) + "]"
+        elif isinstance(val, dict):
+            items = [f"{k}: {_format_cypher_val(v)}" for k, v in val.items()]
+            return "{" + ", ".join(items) + "}"
+        else:
+            escaped = str(val).replace("\\", "\\\\").replace("'", "\\'")
+            return f"'{escaped}'"
+
+    def _repl(m: re.Match) -> str:
+        k = m.group(1) or m.group(2)
+        if k in params:
+            return _format_cypher_val(params[k])
+        return m.group(0)
+
+    pattern = r"(?:\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}|\$([a-zA-Z_][a-zA-Z0-9_]*))"
+    return re.sub(pattern, _repl, cypher_query)
+
 def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional[dict] = None, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None) -> CypherResult:
     start_time = time.perf_counter()
     
+    # 0. Substitute parameters if provided
+    parameterized = substitute_cypher_params(cypher_query, params)
+
     # 1. Expand macros if available
-    expanded = cypher_query
+    expanded = parameterized
     if macro_expander:
-        expanded = macro_expander(cypher_query)
+        expanded = macro_expander(parameterized)
         
     # 2. Parse & Compile
     ast = parse_cypher(expanded)
@@ -1001,11 +1034,11 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
     )
 
 
-def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None) -> str:
+def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None, params: Optional[dict] = None) -> str:
     """Compiles a Cypher query string into an executable SQLite SQL string."""
-    expanded = cypher_query
+    expanded = substitute_cypher_params(cypher_query, params)
     if expand_macros and macro_expander:
-        expanded = macro_expander(cypher_query)
+        expanded = macro_expander(expanded)
     ast = parse_cypher(expanded)
     compiler = CypherCompiler(inverses_map=inverses_map)
     sql, _ = compiler.compile(ast)
