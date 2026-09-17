@@ -8,6 +8,7 @@ validates against the database schema, and imports into the SQLite graph databas
 """
 
 import argparse
+import glob
 import json
 import os
 import quopri
@@ -22,11 +23,23 @@ DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db"
 DEFAULT_OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets", "imports", "contacts_sample.json")
 STREAM_ID = "stream_data_contacts_v1"
 
+DEFAULT_VCARD_SOURCES = [
+    "/home/jweiss/dav_migration_backup/Me/Contacts_contacts.vcf",
+    "/home/jweiss/dav_migration_backup/Me/Family_contacts.vcf",
+    "/home/jweiss/dav_migration_backup/Dani/Dani_contacts.vcf",
+    "/home/jweiss/Documents/contacts.vcf",
+    "/home/jweiss/dani-contacts.vcf",
+    "/home/jweiss/Documents/Samantha Geddes.vcf",
+    "/home/jweiss/work/monetas/vitus_ammann.vcf",
+] + sorted(glob.glob("/home/jweiss/personal/family/home/curitiba/campocomprido/WhatsApp Chat with Reparos- Casa Floresta Negra/*.vcf"))
+
 # Mapping to preserve identity with existing known graph entities
 KNOWN_PERSON_MAP = {
     "jeff weiss": "person_me",
+    "jeff duma weiss": "person_me",
     "danielle duma": "person_danielle_duma",
     "danielle duma weiss": "person_danielle_duma",
+    "dani duma": "person_danielle_duma",
     "serena weiss": "person_serena",
     "gustavo weiss": "person_leo",
     "andressa bettega": "person_andressa_bettega",
@@ -37,10 +50,16 @@ KNOWN_PERSON_MAP = {
     "lisa weiss": "person_4fe269bb",
     "cristiano duma": "person_27afe612",
     "zenilda duma": "person_ca06a3d5",
+    "vava": "person_ca06a3d5",
     "susan weiss": "person_ac38f690",
     "leonis duma": "person_60e028df",
     "nina duma": "person_6a2e9c5d",
     "kamille cunha": "person_207acce5",
+    "wes": "person_wes_hayutin",
+    "wes hayutin": "person_wes_hayutin",
+    "thede loder": "person_thede_loder",
+    "dr smith": "person_dr_smith",
+    "dr. smith": "person_dr_smith",
 }
 
 
@@ -56,7 +75,8 @@ def slugify(text: str) -> str:
 
 def parse_vcard_content(raw_text: str) -> List[Dict[str, Any]]:
     """Unfolds vCard lines, decodes quoted-printable values, and returns card dicts."""
-    unfolded = re.sub(r"\r?\n[ \t]", "", raw_text)
+    unfolded = re.sub(r"=\r?\n", "", raw_text)
+    unfolded = re.sub(r"\r?\n[ \t]", "", unfolded)
     cards = re.split(r"BEGIN:VCARD", unfolded, flags=re.IGNORECASE)
     parsed_cards = []
 
@@ -82,6 +102,8 @@ def parse_vcard_content(raw_text: str) -> List[Dict[str, Any]]:
                 continue
 
             header_part, val = line_str.split(":", 1)
+            # Strip optional group prefix like item1.
+            header_part = re.sub(r"^[a-zA-Z0-9_-]+\.", "", header_part)
             header_upper = header_part.upper()
 
             if "ENCODING=QUOTED-PRINTABLE" in header_upper:
@@ -168,9 +190,70 @@ def parse_phone_number(raw_phone: str) -> Dict[str, Optional[str]]:
 
 
 def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = None) -> Dict[str, Any]:
-    """Transforms parsed vCards into Property Graph nodes and edges."""
+    """Transforms parsed vCards into Property Graph nodes and edges with identity deduplication."""
+    # Group and merge cards by person identity
+    merged_persons: Dict[str, Dict[str, Any]] = {}
+    for card in cards:
+        fn = card["fn"].strip()
+        first = card["first_name"]
+        last = card["last_name"]
+        if not fn:
+            if first or last:
+                fn = f"{first} {last}".strip()
+            elif card["emails"]:
+                fn = card["emails"][0].split("@")[0]
+            else:
+                fn = "Unknown Contact"
+
+        lookup_key = fn.lower().strip()
+        person_id = KNOWN_PERSON_MAP.get(lookup_key)
+        if not person_id:
+            person_id = f"person_{slugify(fn)}"
+
+        if person_id not in merged_persons:
+            merged_persons[person_id] = {
+                "id": person_id,
+                "fn": fn,
+                "first_name": first,
+                "last_name": last,
+                "emails": [],
+                "tels": [],
+                "adrs": [],
+                "org": card["org"],
+                "categories": [],
+                "notes": card["notes"],
+            }
+        p = merged_persons[person_id]
+        if len(fn) > len(p["fn"]):
+            p["fn"] = fn
+        if first and not p["first_name"]:
+            p["first_name"] = first
+        if last and not p["last_name"]:
+            p["last_name"] = last
+        if card["org"] and not p["org"]:
+            p["org"] = card["org"]
+        if card["notes"] and len(card["notes"]) > len(p["notes"]):
+            p["notes"] = card["notes"]
+        for em in card["emails"]:
+            clean_em = em.strip().lower()
+            if "@" in clean_em and clean_em not in p["emails"]:
+                p["emails"].append(clean_em)
+        for t in card["tels"]:
+            clean_t = t.strip()
+            if clean_t and clean_t not in p["tels"]:
+                p["tels"].append(clean_t)
+        for cat in card["categories"]:
+            clean_cat = cat.strip()
+            if clean_cat and clean_cat not in p["categories"]:
+                p["categories"].append(clean_cat)
+        for adr in card["adrs"]:
+            adr_tuple = tuple(adr)
+            if adr_tuple not in [tuple(a) for a in p["adrs"]]:
+                p["adrs"].append(adr)
+
+    person_list = list(merged_persons.values())
     if limit is not None and limit > 0:
-        cards = cards[:limit]
+        person_list = person_list[:limit]
 
     nodes: List[Dict[str, Any]] = []
     edges: List[Dict[str, Any]] = []
@@ -193,22 +276,18 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
             edge_props["stream_id"] = STREAM_ID
             edges.append({"source_id": src, "target_id": tgt, "relation": rel, "properties": edge_props})
 
-    for card in cards:
-        full_name = card["fn"] or "Unknown Contact"
-        lookup_key = full_name.lower().strip()
-        person_id = KNOWN_PERSON_MAP.get(lookup_key)
-        if not person_id:
-            person_id = f"person_{slugify(full_name)}"
-
+    for p in person_list:
+        person_id = p["id"]
+        full_name = p["fn"] or "Unknown Contact"
         person_props: Dict[str, Any] = {
             "name": full_name,
-            "first_name": card["first_name"] or full_name,
-            "last_name": card["last_name"] or "",
+            "first_name": p["first_name"] or full_name,
+            "last_name": p["last_name"] or "",
         }
         add_node({"id": person_id, "type": "Person", "name": full_name, "properties": person_props})
 
         # 1. Phone Numbers
-        for idx, raw_tel in enumerate(card["tels"], start=1):
+        for idx, raw_tel in enumerate(p["tels"], start=1):
             parsed_phone = parse_phone_number(raw_tel)
             phone_id = f"phone_{slugify(full_name)}_{idx}"
             add_node(
@@ -237,10 +316,7 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
                 add_edge(phone_id, area_id, "part_of")
 
         # 2. Email Addresses & Domains
-        for idx, email_raw in enumerate(card["emails"], start=1):
-            email_clean = email_raw.lower().strip()
-            if "@" not in email_clean:
-                continue
+        for idx, email_clean in enumerate(p["emails"], start=1):
             local_part, domain_part = email_clean.split("@", 1)
             email_id = f"email_{slugify(email_clean)}"
             add_node(
@@ -266,23 +342,20 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
             add_edge(email_id, domain_id, "part_of")
 
         # 3. Organization (Employer)
-        if card["org"]:
-            org_name = card["org"]
+        if p["org"]:
+            org_name = p["org"]
             org_id = f"org_{slugify(org_name)}"
             add_node({"id": org_id, "type": "Organization", "name": org_name, "properties": {"name": org_name}})
             add_edge(person_id, org_id, "employed_by")
 
         # 4. Contact Groups / Categories
-        for cat in card["categories"]:
-            cat_name = cat.strip()
-            if not cat_name:
-                continue
-            group_id = f"group_{slugify(cat_name)}"
-            add_node({"id": group_id, "type": "ContactGroup", "name": cat_name, "properties": {"name": cat_name}})
+        for cat in p["categories"]:
+            group_id = f"group_{slugify(cat)}"
+            add_node({"id": group_id, "type": "ContactGroup", "name": cat, "properties": {"name": cat}})
             add_edge(person_id, group_id, "member_of")
 
         # 5. Postal Address & Geographic Decomposition
-        for a_idx, adr in enumerate(card["adrs"], start=1):
+        for a_idx, adr in enumerate(p["adrs"], start=1):
             pobox = adr[0] if len(adr) > 0 else ""
             ext = adr[1] if len(adr) > 1 else ""
             street = adr[2] if len(adr) > 2 else ""
@@ -357,7 +430,7 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
 
     dataset = {
         "name": "Personal Contacts & Decomposed Addresses",
-        "description": f"Imported vCard contacts ({len(cards)} cards) with phone numbers, emails, organizations, and decomposed postal addresses.",
+        "description": f"Imported real contacts ({len(person_list)} people) with phone numbers, emails, organizations, and decomposed postal addresses.",
         "stream_id": STREAM_ID,
         "dependencies": ["stream_schema_contacts_v1"],
         "nodes": nodes,
@@ -368,30 +441,53 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
 
 def main():
     parser = argparse.ArgumentParser(description="vCard Exporter & Property Graph Importer")
-    parser.add_argument("--file", "-f", required=True, help="Path to vCard (.vcf) file")
+    parser.add_argument("--file", "-f", nargs="*", default=None, help="Path(s) to vCard (.vcf) file(s)")
+    parser.add_argument("--dir", default=None, help="Directory to scan recursively for .vcf files")
+    parser.add_argument("--all", action="store_true", help="Import all known user contact files")
     parser.add_argument("--output", "-o", default=DEFAULT_OUTPUT, help="Output JSON dataset filepath")
     parser.add_argument("--db", "-d", default=DEFAULT_DB, help="Path to SQLite Property Graph database")
     parser.add_argument(
         "--import-db", action="store_true", help="Directly import into SQLite database after validation"
     )
     parser.add_argument("--check-only", action="store_true", help="Only validate against schema without writing files")
-    parser.add_argument("--limit", "-l", type=int, default=None, help="Maximum number of vCards to import")
+    parser.add_argument("--limit", "-l", type=int, default=None, help="Maximum number of contact persons to import")
 
     args = parser.parse_args()
 
-    if not os.path.exists(args.file):
-        print(f"Error: File not found: {args.file}", file=sys.stderr)
+    vcf_files = []
+    if args.file:
+        for f in args.file:
+            if os.path.isdir(f):
+                vcf_files.extend(sorted(glob.glob(os.path.join(f, "**", "*.vcf"), recursive=True)))
+            elif os.path.exists(f):
+                vcf_files.append(f)
+            else:
+                print(f"Warning: File not found: {f}", file=sys.stderr)
+    elif args.dir:
+        vcf_files = sorted(glob.glob(os.path.join(args.dir, "**", "*.vcf"), recursive=True))
+    else:
+        # Default or --all: scan DEFAULT_VCARD_SOURCES
+        vcf_files = [f for f in DEFAULT_VCARD_SOURCES if os.path.exists(f)]
+
+    if not vcf_files:
+        print("Error: No vCard (.vcf) files found to import.", file=sys.stderr)
         sys.exit(1)
 
-    print(f"📖 Reading vCards from: {args.file}...")
-    with open(args.file, "r", encoding="utf-8", errors="replace") as f:
-        raw_content = f.read()
+    print(f"📖 Reading {len(vcf_files)} vCard file(s):")
+    for vf in vcf_files:
+        print(f"   - {vf}")
 
-    cards = parse_vcard_content(raw_content)
-    print(f"✓ Parsed {len(cards)} contact cards.")
+    all_cards = []
+    for vf in vcf_files:
+        with open(vf, "r", encoding="utf-8", errors="replace") as f:
+            raw_content = f.read()
+        cards = parse_vcard_content(raw_content)
+        all_cards.extend(cards)
 
-    print("🔨 Transforming into Property Graph nodes and edges...")
-    dataset = build_contacts_graph(cards, limit=args.limit)
+    print(f"✓ Parsed {len(all_cards)} raw contact cards across {len(vcf_files)} files.")
+
+    print("🔨 Merging identities and transforming into Property Graph nodes and edges...")
+    dataset = build_contacts_graph(all_cards, limit=args.limit)
     print(f"✓ Generated {len(dataset['nodes'])} nodes and {len(dataset['edges'])} edges.")
 
     print(f"🔍 Validating dataset against database schema at {args.db}...")
