@@ -123,7 +123,12 @@ class GraphEngine:
                 "icon": data.get("icon", "📦"),
                 "queries": data.get("queries", []),
             }
-            self.upsert_node(node_id=stream_id, node_type="SchemaStream", name=stream_name, properties=stream_props)
+            is_schema = stream_id.startswith("stream_schema_") or any(
+                n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery")
+                for n in data.get("nodes", [])
+            )
+            stream_type = "SchemaStream" if is_schema else "DataStream"
+            self.upsert_node(node_id=stream_id, node_type=stream_type, name=stream_name, properties=stream_props)
             nodes_count += 1
 
         for n in data.get("nodes", []):
@@ -198,11 +203,14 @@ class GraphEngine:
                 edges_count += 1
 
         for e in data.get("edges", []):
+            e_props = dict(e.get("properties") or {})
+            if stream_id and "stream_id" not in e_props:
+                e_props["stream_id"] = stream_id
             self.upsert_edge(
                 source_id=e["source_id"],
                 target_id=e["target_id"],
                 relation=e["relation"],
-                properties=e.get("properties", {}),
+                properties=e_props,
             )
             edges_count += 1
 
@@ -279,7 +287,12 @@ class GraphEngine:
                     "description": data.get("description", ""),
                     "icon": data.get("icon", "📦"),
                 }
-                self.upsert_node(node_id=stream_id, node_type="SchemaStream", name=stream_name, properties=stream_props)
+                is_schema = stream_id.startswith("stream_schema_") or any(
+                    n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery")
+                    for n in data.get("nodes", [])
+                )
+                stream_type = "SchemaStream" if is_schema else "DataStream"
+                self.upsert_node(node_id=stream_id, node_type=stream_type, name=stream_name, properties=stream_props)
                 nodes_count += 1
 
             for n in data.get("nodes", []):
@@ -357,12 +370,16 @@ class GraphEngine:
                     )
                     edges_count += 1
 
+            stream_id = data.get("stream_id")
             for e in data.get("edges", []):
+                e_props = dict(e.get("properties") or {})
+                if stream_id and "stream_id" not in e_props:
+                    e_props["stream_id"] = stream_id
                 self.upsert_edge(
                     source_id=e["source_id"],
                     target_id=e["target_id"],
                     relation=e["relation"],
-                    properties=e.get("properties", {}),
+                    properties=e_props,
                 )
                 edges_count += 1
 

@@ -294,19 +294,19 @@
     },
     {
       "source_id": "node_insurer",
-      "target_id": "node_person",
-      "relation": "composed_of",
+      "target_id": "node_organization",
+      "relation": "part_of",
       "properties": {
-        "description": "Schema template: Insurer is composed_of Person (underwriters/officers)",
+        "description": "Schema template: Insurer is part_of Organization",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
     {
       "source_id": "node_insurance_broker",
-      "target_id": "node_person",
-      "relation": "composed_of",
+      "target_id": "node_organization",
+      "relation": "part_of",
       "properties": {
-        "description": "Schema template: InsuranceBroker is composed_of Person (brokers/agents)",
+        "description": "Schema template: InsuranceBroker is part_of Organization",
         "stream_id": "stream_schema_insurance_v1"
       }
     },

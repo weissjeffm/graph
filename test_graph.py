@@ -2144,15 +2144,15 @@ Here are the revised hitchhiker guide sections.
 
         # 1. Test Default Mode: Boundary: Collapsed
         self.assertEqual(win.combo_boundary.currentData(), "collapsed")
-        # In Finance schema: node_financial_institution connects to node_person (external) via composed_of
+        # In Finance schema: node_financial_institution connects to node_organization (external) via part_of
         self.assertIn("node_financial_institution", win.node_items_map)
         fi_item = win.node_items_map["node_financial_institution"]
         self.assertTrue(fi_item.is_collapsed)
         self.assertTrue(getattr(fi_item, "is_external_cluster", False))
-        self.assertIn("node_person", fi_item.collapsed_node_ids)
+        self.assertIn("node_organization", fi_item.collapsed_node_ids)
 
-        # node_person should NOT be on canvas yet
-        self.assertNotIn("node_person", win.node_items_map)
+        # node_organization should NOT be on canvas yet
+        self.assertNotIn("node_organization", win.node_items_map)
 
         # node_payment also has external boundary nodes (Person, Organization, Invoice, Quote, etc.)
         self.assertIn("node_payment", win.node_items_map)
@@ -2163,31 +2163,31 @@ Here are the revised hitchhiker guide sections.
         # 2. Test expand_node on collapsed boundary hub
         win.expand_node("node_financial_institution")
         self.assertFalse(fi_item.is_collapsed)
-        self.assertIn("node_person", win.node_items_map)
-        person_item = win.node_items_map["node_person"]
-        self.assertTrue(getattr(person_item, "is_external_boundary", False))
+        self.assertIn("node_organization", win.node_items_map)
+        org_item = win.node_items_map["node_organization"]
+        self.assertTrue(getattr(org_item, "is_external_boundary", False))
 
-        # Verify composed_of edge is rendered connecting them
-        has_composed_edge = any(
-            (e.source_node == fi_item and e.target_node == person_item and e.relation == "composed_of")
-            or (e.source_node == person_item and e.target_node == fi_item and e.relation == "composed_of")
+        # Verify part_of edge is rendered connecting them
+        has_part_of_edge = any(
+            (e.source_node == fi_item and e.target_node == org_item and e.relation == "part_of")
+            or (e.source_node == org_item and e.target_node == fi_item and e.relation == "part_of")
             for e in fi_item.edges
         )
-        self.assertTrue(has_composed_edge, "Expected composed_of edge between FinancialInstitution and Person")
+        self.assertTrue(has_part_of_edge, "Expected part_of edge between FinancialInstitution and Organization")
 
         # 3. Test get_external_neighbors on a node
         ext_nbrs = win.get_external_neighbors("node_financial_account")
         # In SQLite, node_financial_account connects to Person and Organization via 'owns'
-        # Since Person is now on canvas, ext_nbrs should include Organization!
+        # Since Organization is now on canvas, ext_nbrs should include Person!
         ext_ids = [n["node_id"] for n in ext_nbrs]
-        self.assertIn("node_organization", ext_ids)
+        self.assertIn("node_person", ext_ids)
 
         # 4. Test expand_external_neighbors on node_financial_account
-        added = win.expand_external_neighbors("node_financial_account", candidate_ids=["node_organization"])
-        self.assertIn("node_organization", added)
-        self.assertIn("node_organization", win.node_items_map)
-        org_item = win.node_items_map["node_organization"]
-        self.assertTrue(getattr(org_item, "is_external_boundary", False))
+        added = win.expand_external_neighbors("node_financial_account", candidate_ids=["node_person"])
+        self.assertIn("node_person", added)
+        self.assertIn("node_person", win.node_items_map)
+        person_item = win.node_items_map["node_person"]
+        self.assertTrue(getattr(person_item, "is_external_boundary", False))
 
         # 5. Test Boundary Mode: Visible
         win.combo_boundary.setCurrentIndex(win.combo_boundary.findData("visible"))

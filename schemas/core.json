@@ -73,6 +73,16 @@
       }
     },
     {
+      "id": "type_data_stream",
+      "type": "Type",
+      "name": "DataStream",
+      "properties": {
+        "description": "First-class graph entity representing an ingested data stream or dataset import.",
+        "format_string": "$name",
+        "is_core": true
+      }
+    },
+    {
       "id": "type_named_query",
       "type": "Type",
       "name": "NamedQuery",

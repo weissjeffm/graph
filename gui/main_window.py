@@ -151,7 +151,8 @@ class GraphExplorerApp(
         target_stream = default_stream if default_stream is not None else getattr(self, "default_stream", None)
         selected_idx = 0
 
-        for idx, s in enumerate(streams, start=1):
+        filtered_streams = [s for s in streams if s["id"].startswith("stream_schema_")]
+        for idx, s in enumerate(filtered_streams, start=1):
             stream_id = s["id"]
             icon = s.get("icon") or "📦"
             name = s.get("name") or stream_id
