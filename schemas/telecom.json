@@ -158,9 +158,9 @@
     {
       "source_id": "node_telecom_carrier",
       "target_id": "node_organization",
-      "relation": "part_of",
+      "relation": "composed_of",
       "properties": {
-        "description": "Schema template: TelecomCarrier is part_of Organization"
+        "description": "Schema template: TelecomCarrier is composed_of Organization"
       }
     },
     {

@@ -2144,7 +2144,7 @@ Here are the revised hitchhiker guide sections.
 
         # 1. Test Default Mode: Boundary: Collapsed
         self.assertEqual(win.combo_boundary.currentData(), "collapsed")
-        # In Finance schema: node_financial_institution connects to node_organization (external) via part_of
+        # In Finance schema: node_financial_institution connects to node_organization (external) via composed_of
         self.assertIn("node_financial_institution", win.node_items_map)
         fi_item = win.node_items_map["node_financial_institution"]
         self.assertTrue(fi_item.is_collapsed)
@@ -2167,13 +2167,13 @@ Here are the revised hitchhiker guide sections.
         org_item = win.node_items_map["node_organization"]
         self.assertTrue(getattr(org_item, "is_external_boundary", False))
 
-        # Verify part_of edge is rendered connecting them
-        has_part_of_edge = any(
-            (e.source_node == fi_item and e.target_node == org_item and e.relation == "part_of")
-            or (e.source_node == org_item and e.target_node == fi_item and e.relation == "part_of")
+        # Verify composed_of edge is rendered connecting them
+        has_composed_edge = any(
+            (e.source_node == fi_item and e.target_node == org_item and e.relation == "composed_of")
+            or (e.source_node == org_item and e.target_node == fi_item and e.relation == "composed_of")
             for e in fi_item.edges
         )
-        self.assertTrue(has_part_of_edge, "Expected part_of edge between FinancialInstitution and Organization")
+        self.assertTrue(has_composed_edge, "Expected composed_of edge between FinancialInstitution and Organization")
 
         # 3. Test get_external_neighbors on a node
         ext_nbrs = win.get_external_neighbors("node_financial_account")
