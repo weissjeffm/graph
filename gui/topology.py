@@ -71,13 +71,36 @@ class TopologyMixin:
 
         to_collapse_ids = {n.node_id for n in nbr_items}
 
-        # Detach and remove each spoke node and all its edges from canvas
+        # Pause physics simulation while modifying scene topology
+        if hasattr(self, "view") and hasattr(self.view, "physics_timer"):
+            self.view.physics_timer.stop()
+
+        # Clear active selection and selection pointers to items being collapsed
+        self.scene.clearSelection()
+        if self.selected_node_item and self.selected_node_item.node_id in to_collapse_ids:
+            self.selected_node_item = None
+        if self.selected_edge_item:
+            s_node = self.selected_edge_item.source_node
+            t_node = self.selected_edge_item.target_node
+            if (s_node and s_node.node_id in to_collapse_ids) or (t_node and t_node.node_id in to_collapse_ids):
+                self.selected_edge_item = None
+
+        # 1. Collect all unique edges connected to spokes first
+        edges_to_remove = set()
+        for nitem in nbr_items:
+            edges_to_remove.update(nitem.edges)
+
+        # 2. Detach and cleanly remove each unique edge from scene
+        for edge in edges_to_remove:
+            edge.detach()
+            if edge.scene() == self.scene:
+                self.scene.removeItem(edge)
+
+        # 3. Cleanly remove each spoke node from scene and tracking map
         for nitem in nbr_items:
             cid = nitem.node_id
-            for edge in list(nitem.edges):
-                edge.detach()
-                self.scene.removeItem(edge)
-            self.scene.removeItem(nitem)
+            if nitem.scene() == self.scene:
+                self.scene.removeItem(nitem)
             if cid in self.node_items_map:
                 del self.node_items_map[cid]
 
@@ -107,6 +130,9 @@ class TopologyMixin:
         If count is specified (e.g. 10), progressively expands the next batch of count nodes.
         If count is None, expands all matching nodes in this cluster.
         """
+        if hasattr(self, "view") and hasattr(self.view, "physics_timer"):
+            self.view.physics_timer.stop()
+
         hub_item = self.node_items_map.get(node_id)
         if not hub_item or node_id not in self.collapsed_clusters:
             return
@@ -297,7 +323,13 @@ class TopologyMixin:
     def collapse_all_hubs(self):
         """Collapses all high-degree hubs on the canvas according to threshold."""
         thresh = self.spin_collapse_thresh.value() if hasattr(self, "spin_collapse_thresh") else 10
-        candidates = [n for n in list(self.node_items_map.values()) if len(n.edges) >= thresh and not n.is_collapsed]
+        candidates = [
+            n
+            for n in list(self.node_items_map.values())
+            if len(n.edges) >= thresh
+            and not n.is_collapsed
+            and not (n.node_type == "ValueType" and n.properties.get("primitive"))
+        ]
         candidates.sort(key=lambda n: len(n.edges), reverse=True)
         for n in candidates:
             if n.node_id in self.node_items_map:

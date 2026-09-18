@@ -2337,6 +2337,54 @@ Here are the revised hitchhiker guide sections.
         win.view.physics_timer.stop()
         win.close()
 
+    def test_38_valuetype_collapse_and_expand_stability(self):
+        """Validates that collapsing and expanding high-degree ValueType nodes (like String) does not crash or corrupt the scene."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        app = QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db", default_stream="all")
+        win.load_graph_data(mode="schema")
+        app.processEvents()
+
+        val_string = win.node_items_map.get("val_string")
+        self.assertIsNotNone(val_string, "val_string should exist in schema mode")
+        initial_edges = len(val_string.edges)
+        self.assertGreater(initial_edges, 20, "val_string should have many field connections")
+        initial_node_count = len(win.node_items_map)
+
+        # 1. Collapse val_string with > 60 incident spokes
+        win.collapse_node("val_string")
+        for _ in range(25):
+            app.processEvents()
+
+        self.assertTrue(val_string.is_collapsed)
+        self.assertIn("val_string", win.collapsed_clusters)
+        collapsed_spokes_count = len(win.collapsed_clusters["val_string"])
+        self.assertGreater(collapsed_spokes_count, 20)
+        self.assertEqual(len(win.node_items_map), initial_node_count - collapsed_spokes_count)
+
+        # 2. Progressive chunked expansion (10 nodes)
+        win.expand_node("val_string", count=10)
+        for _ in range(25):
+            app.processEvents()
+
+        self.assertTrue(val_string.is_collapsed)
+        self.assertEqual(len(win.collapsed_clusters["val_string"]), collapsed_spokes_count - 10)
+        self.assertEqual(len(win.node_items_map), initial_node_count - collapsed_spokes_count + 10)
+
+        # 3. Full expansion of remaining cluster
+        win.expand_node("val_string", count=None)
+        for _ in range(25):
+            app.processEvents()
+
+        self.assertFalse(val_string.is_collapsed)
+        self.assertNotIn("val_string", win.collapsed_clusters)
+        self.assertEqual(len(win.node_items_map), initial_node_count)
+
+        win.view.physics_timer.stop()
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

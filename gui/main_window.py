@@ -363,6 +363,7 @@ class GraphExplorerApp(
         splitter = QSplitter(Qt.Horizontal)
 
         self.scene = QGraphicsScene(self)
+        self.scene.setItemIndexMethod(QGraphicsScene.ItemIndexMethod.NoIndex)
         self.scene.setSceneRect(-2000, -2000, 4000, 4000)
         self.scene.selectionChanged.connect(self._on_scene_selection_changed)
         self.view = GraphView(self.scene)
@@ -588,6 +589,11 @@ class GraphExplorerApp(
             self.lbl_canvas_status.setStyleSheet("color: #9CA3AF; font-size: 11px;")
 
     def load_graph_data(self, mode="data", node_ids=None, edge_ids=None):
+        if hasattr(self, "view") and hasattr(self.view, "physics_timer"):
+            self.view.physics_timer.stop()
+        self.selected_node_item = None
+        self.selected_edge_item = None
+        self.scene.clearSelection()
         self.scene.clear()
         self.node_items_map.clear()
         self.list_anchor_select.clear()

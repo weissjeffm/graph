@@ -256,6 +256,7 @@ class EdgeItem(QGraphicsLineItem):
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
         self.setAcceptHoverEvents(True)
         self.is_hovered = False
+        self.curve_offset = 0.0
         if self.relation == "has_field":
             field_name = self.properties.get("name", "field")
             symbol = f"──[.{field_name}]──►"
@@ -297,7 +298,8 @@ class EdgeItem(QGraphicsLineItem):
                     and e.target_node
                     and tuple(sorted([e.source_node.node_id, e.target_node.node_id])) == canon
                 ):
-                    e.adjust()
+                    if e.scene() is not None:
+                        e.adjust()
 
     def hoverEnterEvent(self, event):
         self.is_hovered = True
