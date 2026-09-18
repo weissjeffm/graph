@@ -43,8 +43,19 @@ class NodeItem(QGraphicsItem):
         self.setFlag(QGraphicsItem.ItemIsMovable, True)
         self.setFlag(QGraphicsItem.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
-        self.setZValue(2)
+        self.setAcceptHoverEvents(True)
+        self.setZValue(10)
         self._update_tooltip()
+
+    def hoverEnterEvent(self, event):
+        self.setZValue(15)
+        if event is not None:
+            super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event):
+        self.setZValue(15 if self.isSelected() else 10)
+        if event is not None:
+            super().hoverLeaveEvent(event)
 
     def _update_tooltip(self):
         prefix = "[External Boundary] " if getattr(self, "is_external_boundary", False) else ""
@@ -72,12 +83,18 @@ class NodeItem(QGraphicsItem):
         return QRectF(-extra_x, -extra_y, 2 * extra_x, 2 * extra_y)
 
     def shape(self) -> QPainterPath:
-        """Restricts click and drag hit-testing strictly to the circular disk of the node (+ cluster badge)."""
+        """Restricts click and drag hit-testing to the circular disk of the node (+ label & cluster badge)."""
         path = QPainterPath()
+        path.setFillRule(Qt.WindingFill)
         r = self.radius + 6.0 if self.is_collapsed else self.radius
         path.addEllipse(QPointF(0, 0), r, r)
+        # Include label text area so clicking the node label hits the node
+        text_rect = QRectF(-self.radius - 20, -self.radius, 2 * self.radius + 40, 2 * self.radius)
+        path.addRoundedRect(text_rect, 6, 6)
         if self.is_collapsed:
             path.addRoundedRect(QRectF(-self.radius - 14, self.radius + 3, 2 * self.radius + 28, 18), 4, 4)
+        elif self.energy > 0:
+            path.addRect(QRectF(-self.radius, self.radius + 2, 2 * self.radius, 16))
         return path
 
     def mouseDoubleClickEvent(self, event):
@@ -192,6 +209,8 @@ class NodeItem(QGraphicsItem):
         if change == QGraphicsItem.ItemPositionHasChanged:
             for edge in self.edges:
                 edge.adjust()
+        elif change == QGraphicsItem.ItemSelectedHasChanged:
+            self.setZValue(15 if value else 10)
         return super().itemChange(change, value)
 
     def set_energy(self, energy: float):
@@ -282,15 +301,22 @@ class EdgeItem(QGraphicsLineItem):
 
     def hoverEnterEvent(self, event):
         self.is_hovered = True
-        self.setZValue(5)
+        self.setZValue(4)
         self.update()
-        super().hoverEnterEvent(event)
+        if event is not None:
+            super().hoverEnterEvent(event)
 
     def hoverLeaveEvent(self, event):
         self.is_hovered = False
         self.setZValue(3 if self.isSelected() else 1)
         self.update()
-        super().hoverLeaveEvent(event)
+        if event is not None:
+            super().hoverLeaveEvent(event)
+
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.ItemSelectedHasChanged:
+            self.setZValue(3 if value else 1)
+        return super().itemChange(change, value)
 
     def _should_show_label(self) -> bool:
         """Determines if the relation label badge should be rendered."""

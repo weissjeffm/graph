@@ -112,9 +112,9 @@ class GraphView(QGraphicsView):
 
     def _find_node_at_pos(self, view_pos) -> Optional[NodeItem]:
         """Finds a NodeItem under or near the given viewport position."""
-        item = self.itemAt(view_pos)
-        if isinstance(item, NodeItem):
-            return item
+        for it in self.items(view_pos):
+            if isinstance(it, NodeItem):
+                return it
         scene_pos = self.mapToScene(view_pos)
         rect = QRectF(scene_pos.x() - 20, scene_pos.y() - 20, 40, 40)
         for it in self.scene().items(rect):
@@ -123,7 +123,10 @@ class GraphView(QGraphicsView):
         return None
 
     def mousePressEvent(self, event):
-        item = self.itemAt(event.pos())
+        items_under = self.items(event.pos())
+        clicked_node = next((it for it in items_under if isinstance(it, NodeItem)), None)
+        clicked_edge = next((it for it in items_under if isinstance(it, EdgeItem)), None)
+        item = clicked_node if clicked_node else clicked_edge
 
         # Shift+Click or Shift+Drag connection
         if event.button() == Qt.LeftButton and (event.modifiers() & Qt.ShiftModifier):
@@ -144,25 +147,29 @@ class GraphView(QGraphicsView):
                     scene_pos = self.mapToScene(event.pos())
                     self.temp_connection_line = QGraphicsLineItem(QLineF(node_target.pos(), scene_pos))
                     self.temp_connection_line.setPen(QPen(QColor("#60A5FA"), 2.5, Qt.DashLine))
-                    self.temp_connection_line.setZValue(10)
+                    self.temp_connection_line.setZValue(30)
                     self.scene().addItem(self.temp_connection_line)
                     event.accept()
                     return
 
         if event.button() == Qt.LeftButton:
-            if not (event.modifiers() & Qt.ShiftModifier) and isinstance(item, NodeItem):
-                self.dragged_node = item
+            if not (event.modifiers() & Qt.ShiftModifier) and clicked_node:
+                self.dragged_node = clicked_node
                 self.drag_start_pos = event.pos()
                 self.is_node_dragging = False
-                if self.physics_timer.isActive():
-                    self.physics_timer.stop()
-                    self.physics_steps = 0
 
-            if isinstance(item, NodeItem):
-                self.node_selected.emit(item)
-            elif isinstance(item, EdgeItem):
-                self.edge_selected.emit(item)
+            if clicked_node:
+                self.scene().clearSelection()
+                clicked_node.setSelected(True)
+                self.node_selected.emit(clicked_node)
+            elif clicked_edge:
+                self.dragged_node = None
+                self.scene().clearSelection()
+                clicked_edge.setSelected(True)
+                self.edge_selected.emit(clicked_edge)
             else:
+                self.dragged_node = None
+                self.scene().clearSelection()
                 self.node_selected.emit(None)
 
         elif event.button() == Qt.MiddleButton or (event.button() == Qt.RightButton and not item):
@@ -180,11 +187,19 @@ class GraphView(QGraphicsView):
             event.accept()
             return
 
-        if self.dragged_node and not self.is_node_dragging:
-            if (event.pos() - self.drag_start_pos).manhattanLength() > 4:
-                self.is_node_dragging = True
-                self.dragged_node.is_pinned = True
-                self.dragged_node._update_tooltip()
+        if self.dragged_node:
+            if not self.is_node_dragging:
+                if (event.pos() - self.drag_start_pos).manhattanLength() > 3:
+                    self.is_node_dragging = True
+                    self.dragged_node.is_pinned = True
+                    self.dragged_node._update_tooltip()
+
+            if self.is_node_dragging:
+                # Live interactive physics while dragging
+                self.physics_steps = max(self.physics_steps, 80)
+                self.initial_physics_steps = 80
+                if not self.physics_timer.isActive():
+                    self.physics_timer.start(16)
 
         super().mouseMoveEvent(event)
 
@@ -212,6 +227,13 @@ class GraphView(QGraphicsView):
             event.accept()
             return
 
+        if self.is_node_dragging:
+            # Settle smoothly after drag release
+            self.physics_steps = max(self.physics_steps, 90)
+            self.initial_physics_steps = 90
+            if not self.physics_timer.isActive():
+                self.physics_timer.start(16)
+
         self.is_node_dragging = False
         self.dragged_node = None
 
@@ -219,7 +241,12 @@ class GraphView(QGraphicsView):
         super().mouseReleaseEvent(event)
 
     def contextMenuEvent(self, event):
-        item = self.itemAt(event.pos())
+        items_under = self.items(event.pos())
+        item = next((it for it in items_under if isinstance(it, NodeItem)), None)
+        if not item:
+            item = next((it for it in items_under if isinstance(it, EdgeItem)), None)
+        if not item and items_under:
+            item = items_under[0]
         menu = QMenu(self)
         menu.setStyleSheet("""
             QMenu { background-color: #1F2937; color: #F9FAFB; border: 1px solid #374151; padding: 4px; }
@@ -410,8 +437,12 @@ class GraphView(QGraphicsView):
         total_steps = max(1, getattr(self, "initial_physics_steps", 420))
         progress = 1.0 - (self.physics_steps / total_steps)
         # Simulated annealing: temperature caps max displacement per step
-        temp = max(0.8, 28.0 * (1.0 - progress))
-        damping = 0.82 + 0.10 * progress
+        if getattr(self, "is_node_dragging", False) and getattr(self, "dragged_node", None):
+            temp = 20.0
+            damping = 0.85
+        else:
+            temp = max(0.8, 28.0 * (1.0 - progress))
+            damping = 0.82 + 0.10 * progress
 
         repulsion = 28000.0
         spring_k = 0.008

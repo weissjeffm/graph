@@ -2209,6 +2209,133 @@ Here are the revised hitchhiker guide sections.
 
         win.close()
 
+    def test_37_node_click_priority_and_drag_physics(self):
+        """Validates that nodes have strict click focus priority over underlying edges, and dragging has live physics."""
+        from PySide6.QtCore import QEvent, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+        from gui.items import EdgeItem, NodeItem
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # 1. Verify Z-value hierarchy: NodeItem strictly above EdgeItem
+        node_a = NodeItem("node_test_a", "TestType", "Node A", {})
+        node_b = NodeItem("node_test_b", "TestType", "Node B", {})
+        edge = EdgeItem(node_a, node_b, "relates_to", {})
+
+        # Base Z values
+        self.assertEqual(node_a.zValue(), 10)
+        self.assertEqual(edge.zValue(), 1)
+        self.assertGreater(node_a.zValue(), edge.zValue())
+
+        # Hovered Z values
+        edge.hoverEnterEvent(None)
+        self.assertEqual(edge.zValue(), 4)
+        self.assertGreater(node_a.zValue(), edge.zValue())
+
+        # Selected Z values
+        edge.setSelected(True)
+        self.assertEqual(edge.zValue(), 3)
+        self.assertGreater(node_a.zValue(), edge.zValue())
+
+        node_a.setSelected(True)
+        self.assertEqual(node_a.zValue(), 15)
+        self.assertGreater(node_a.zValue(), edge.zValue())
+
+        # 2. Test Hit Priority: Node item over underlying edge
+        # Position node_a at (0, 100) and node_b at (200, 100). Place intermediate node_c at (100, 100)
+        # where edge passes directly beneath node_c!
+        node_c = NodeItem("node_test_c", "TestType", "Node C", {})
+        win.scene.addItem(node_a)
+        win.scene.addItem(node_b)
+        win.scene.addItem(node_c)
+        win.scene.addItem(edge)
+
+        node_a.setPos(0, 100)
+        node_b.setPos(200, 100)
+        node_c.setPos(100, 100)
+        edge.adjust()
+
+        # Check view position of node_c
+        c_view_pos = win.view.mapFromScene(node_c.pos())
+        c_global_pos = win.view.mapToGlobal(c_view_pos)
+        items_at_c = win.view.items(c_view_pos)
+        self.assertIn(node_c, items_at_c)
+        self.assertIn(edge, items_at_c)
+
+        # Simulate left-click directly on node_c
+        selected_nodes = []
+        selected_edges = []
+        win.view.node_selected.connect(lambda n: selected_nodes.append(n))
+        win.view.edge_selected.connect(lambda e: selected_edges.append(e))
+
+        press_ev = QMouseEvent(
+            QEvent.Type.MouseButtonPress,
+            QPointF(c_view_pos),
+            QPointF(c_view_pos),
+            QPointF(c_global_pos),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        win.view.mousePressEvent(press_ev)
+
+        # Node C MUST be selected, and Edge MUST NOT be selected
+        self.assertTrue(node_c.isSelected())
+        self.assertFalse(edge.isSelected())
+        self.assertEqual(len(selected_nodes), 1)
+        self.assertEqual(selected_nodes[0], node_c)
+        self.assertEqual(len(selected_edges), 0)
+        self.assertEqual(win.view.dragged_node, node_c)
+
+        # 3. Test Live Drag Physics
+        # Before drag starts, is_node_dragging is False
+        self.assertFalse(win.view.is_node_dragging)
+
+        # Move mouse > 3px to trigger dragging
+        move_pos = QPointF(c_view_pos.x() + 25, c_view_pos.y() + 25)
+        move_gp = QPointF(c_global_pos.x() + 25, c_global_pos.y() + 25)
+        move_ev = QMouseEvent(
+            QEvent.Type.MouseMove,
+            move_pos,
+            move_pos,
+            move_gp,
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        win.view.mouseMoveEvent(move_ev)
+
+        # Dragging is active, node is pinned, physics timer is running
+        self.assertTrue(win.view.is_node_dragging)
+        self.assertTrue(node_c.is_pinned)
+        self.assertTrue(win.view.physics_timer.isActive())
+        self.assertGreaterEqual(win.view.physics_steps, 80)
+
+        # 4. Test Release smooth settling
+        release_ev = QMouseEvent(
+            QEvent.Type.MouseButtonRelease,
+            move_pos,
+            move_pos,
+            move_gp,
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        win.view.mouseReleaseEvent(release_ev)
+
+        # Dragging flag cleared, dragged_node cleared, but physics continues settling
+        self.assertFalse(win.view.is_node_dragging)
+        self.assertIsNone(win.view.dragged_node)
+        self.assertTrue(win.view.physics_timer.isActive())
+        self.assertGreaterEqual(win.view.physics_steps, 90)
+
+        win.view.physics_timer.stop()
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()
