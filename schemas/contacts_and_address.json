@@ -226,21 +226,6 @@
         "is_core": true,
         "stream_id": "stream_schema_contacts_v1"
       }
-    },
-    {
-      "id": "rel_composed_of",
-      "type": "RelationType",
-      "name": "composed_of",
-      "properties": {
-        "aliases": [
-          "contains_component",
-          "has_part"
-        ],
-        "description": "Component relationship connecting a compound entity (e.g. PostalAddress) to its constituent elements (Street, City, PostalCode, Neighborhood).",
-        "inverse": "component_of",
-        "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
-      }
     }
   ],
   "edges": [
@@ -340,6 +325,15 @@
       "relation": "employed_by",
       "properties": {
         "description": "Schema template: Person employed_by Organization",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_person",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: Organization is composed_of Person",
         "stream_id": "stream_schema_contacts_v1"
       }
     },

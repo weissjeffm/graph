@@ -87,15 +87,65 @@
       }
     },
     {
+      "id": "node_insurer",
+      "type": "NodeType",
+      "name": "Insurer",
+      "properties": {
+        "aliases": [
+          "InsuranceCarrier",
+          "Underwriter",
+          "Carrier",
+          "InsuranceCompany"
+        ],
+        "description": "Insurance carrier or underwriting institution that issues and guarantees coverage policies.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "naic_code": "string (optional)",
+          "am_best_rating": "string (optional)",
+          "website": "string (optional)",
+          "phone": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "node_insurance_broker",
+      "type": "NodeType",
+      "name": "InsuranceBroker",
+      "properties": {
+        "aliases": [
+          "Broker",
+          "InsuranceAgency",
+          "InsuranceAgent",
+          "BrokerageAgency"
+        ],
+        "description": "Independent insurance agency, brokerage firm, or licensed agent servicing quotes and policies.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "license_number": "string (optional)",
+          "agency_name": "string (optional)",
+          "website": "string (optional)",
+          "email": "string (optional)",
+          "phone": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
       "id": "rel_underwritten_by",
       "type": "RelationType",
       "name": "underwritten_by",
       "properties": {
         "aliases": [
           "carrier",
-          "insured_by_carrier"
+          "insured_by_carrier",
+          "underwriter"
         ],
-        "description": "The underwriting insurance carrier organization guaranteeing the policy or quote.",
+        "description": "The underwriting insurance carrier (Insurer) guaranteeing the policy or quote.",
         "inverse": "underwrites",
         "is_core": false,
         "stream_id": "stream_schema_insurance_v1"
@@ -108,7 +158,8 @@
       "properties": {
         "aliases": [
           "agency",
-          "serviced_by_broker"
+          "serviced_by_broker",
+          "broker"
         ],
         "description": "The independent insurance agency or broker servicing the quote or policy.",
         "inverse": "brokers",
@@ -117,30 +168,18 @@
       }
     },
     {
-      "id": "rel_insures_person",
+      "id": "rel_insures",
       "type": "RelationType",
-      "name": "insures_person",
+      "name": "insures",
       "properties": {
         "aliases": [
+          "covers",
           "named_insured",
-          "covers_person"
+          "insured_item",
+          "insures_person",
+          "insures_asset"
         ],
-        "description": "Connects an insurance policy or quote to the named insured Person.",
-        "inverse": "insured_under",
-        "is_core": false,
-        "stream_id": "stream_schema_insurance_v1"
-      }
-    },
-    {
-      "id": "rel_insures_asset",
-      "type": "RelationType",
-      "name": "insures_asset",
-      "properties": {
-        "aliases": [
-          "covers_property",
-          "insured_item"
-        ],
-        "description": "Connects an insurance policy or quote to the insured RealEstateProperty or Structure.",
+        "description": "Universal insurance coverage relation connecting a policy or quote to the insured Person, RealEstateProperty, or asset.",
         "inverse": "insured_by",
         "is_core": false,
         "stream_id": "stream_schema_insurance_v1"
@@ -165,37 +204,37 @@
   "edges": [
     {
       "source_id": "node_insurance_quote",
-      "target_id": "node_organization",
+      "target_id": "node_insurer",
       "relation": "underwritten_by",
       "properties": {
-        "description": "Schema template: InsuranceQuote underwritten_by Organization",
+        "description": "Schema template: InsuranceQuote underwritten_by Insurer",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
     {
       "source_id": "node_insurance_quote",
-      "target_id": "node_organization",
+      "target_id": "node_insurance_broker",
       "relation": "brokered_by",
       "properties": {
-        "description": "Schema template: InsuranceQuote brokered_by Organization",
+        "description": "Schema template: InsuranceQuote brokered_by InsuranceBroker",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
     {
       "source_id": "node_insurance_quote",
       "target_id": "node_person",
-      "relation": "insures_person",
+      "relation": "insures",
       "properties": {
-        "description": "Schema template: InsuranceQuote insures_person Person",
+        "description": "Schema template: InsuranceQuote insures Person (named insured)",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
     {
       "source_id": "node_insurance_quote",
       "target_id": "node_real_estate_property",
-      "relation": "insures_asset",
+      "relation": "insures",
       "properties": {
-        "description": "Schema template: InsuranceQuote insures_asset RealEstateProperty",
+        "description": "Schema template: InsuranceQuote insures RealEstateProperty (dwelling/structures)",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
@@ -210,37 +249,64 @@
     },
     {
       "source_id": "node_insurance_policy",
-      "target_id": "node_organization",
+      "target_id": "node_insurer",
       "relation": "underwritten_by",
       "properties": {
-        "description": "Schema template: InsurancePolicy underwritten_by Organization",
+        "description": "Schema template: InsurancePolicy underwritten_by Insurer",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
     {
       "source_id": "node_insurance_policy",
-      "target_id": "node_organization",
+      "target_id": "node_insurance_broker",
       "relation": "brokered_by",
       "properties": {
-        "description": "Schema template: InsurancePolicy brokered_by Organization",
+        "description": "Schema template: InsurancePolicy brokered_by InsuranceBroker",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
     {
       "source_id": "node_insurance_policy",
       "target_id": "node_person",
-      "relation": "insures_person",
+      "relation": "insures",
       "properties": {
-        "description": "Schema template: InsurancePolicy insures_person Person",
+        "description": "Schema template: InsurancePolicy insures Person (named insured)",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
     {
       "source_id": "node_insurance_policy",
       "target_id": "node_real_estate_property",
-      "relation": "insures_asset",
+      "relation": "insures",
       "properties": {
-        "description": "Schema template: InsurancePolicy insures_asset RealEstateProperty",
+        "description": "Schema template: InsurancePolicy insures RealEstateProperty (dwelling/structures)",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "node_property",
+      "relation": "insures",
+      "properties": {
+        "description": "Schema template: InsurancePolicy insures Property (personal asset floater)",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurer",
+      "target_id": "node_person",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: Insurer is composed_of Person (underwriters/officers)",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_broker",
+      "target_id": "node_person",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: InsuranceBroker is composed_of Person (brokers/agents)",
         "stream_id": "stream_schema_insurance_v1"
       }
     },
@@ -478,6 +544,26 @@
         "required": false,
         "stream_id": "stream_schema_insurance_v1"
       }
+    },
+    {
+      "source_id": "node_insurer",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_broker",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_insurance_v1"
+      }
     }
   ],
   "queries": [
@@ -499,14 +585,14 @@
       "name": "Insurance Coverage by Property",
       "description": "Find insurance policies and quotes that insure a real estate property.",
       "params": {},
-      "cypher": "MATCH (p:RealEstateProperty)<-[:insures_asset]-(pol)\nMATCH (pol)-[:underwritten_by]->(carrier:Organization)\nRETURN p.name AS property, pol.type AS agreement_type, pol.annual_premium AS premium, carrier.name AS carrier"
+      "cypher": "MATCH (p:RealEstateProperty)<-[:insures]-(pol)\nMATCH (pol)-[:underwritten_by]->(carrier:Insurer)\nRETURN p.name AS property, pol.type AS agreement_type, pol.annual_premium AS premium, carrier.name AS carrier"
     },
     {
       "id": "query_insurance_carriers_and_brokers",
       "name": "Insurance Carrier and Broker Network",
       "description": "Explore the underwriting carriers and servicing brokers for policies and quotes.",
       "params": {},
-      "cypher": "MATCH (pol)-[:underwritten_by]->(carrier:Organization)\nOPTIONAL MATCH (pol)-[:brokered_by]->(broker:Organization)\nRETURN pol.quote_number AS quote_number, pol.policy_number AS policy_number, carrier.name AS underwriter, broker.name AS broker"
+      "cypher": "MATCH (pol)-[:underwritten_by]->(carrier:Insurer)\nOPTIONAL MATCH (pol)-[:brokered_by]->(broker:InsuranceBroker)\nRETURN pol.quote_number AS quote_number, pol.policy_number AS policy_number, carrier.name AS underwriter, broker.name AS broker"
     }
   ]
 }

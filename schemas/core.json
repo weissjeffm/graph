@@ -179,6 +179,21 @@
       }
     },
     {
+      "id": "rel_composed_of",
+      "type": "RelationType",
+      "name": "composed_of",
+      "properties": {
+        "aliases": [
+          "contains_component",
+          "made_up_of",
+          "has_element",
+          "has_part"
+        ],
+        "description": "Universal composition relationship linking a whole, collective institution, compound, or container to its constituent parts or members.",
+        "is_core": true
+      }
+    },
+    {
       "id": "rel_subclass_of",
       "type": "RelationType",
       "name": "subclass_of",

@@ -8,7 +8,8 @@
     "stream_schema_contacts_v1",
     "stream_schema_people_and_family_v1",
     "stream_schema_contracts_and_proposals_v1",
-    "stream_schema_filesystem_and_media_v1"
+    "stream_schema_filesystem_and_media_v1",
+    "stream_schema_insurance_v1"
   ],
   "nodes": [
     {
@@ -159,10 +160,10 @@
     },
     {
       "source_id": "node_financial_institution",
-      "target_id": "node_organization",
-      "relation": "subclass_of",
+      "target_id": "node_person",
+      "relation": "composed_of",
       "properties": {
-        "description": "Schema taxonomy: FinancialInstitution is a subclass_of Organization",
+        "description": "Schema template: FinancialInstitution is composed_of Person (officers/staff)",
         "stream_id": "stream_schema_finance_v1"
       }
     },
@@ -298,6 +299,15 @@
       "relation": "pays_for",
       "properties": {
         "description": "Schema template: Payment pays_for QuoteOption",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_insurance_policy",
+      "relation": "pays_for",
+      "properties": {
+        "description": "Schema template: Payment pays_for InsurancePolicy",
         "stream_id": "stream_schema_finance_v1"
       }
     },

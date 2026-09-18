@@ -50,6 +50,22 @@
         "is_core": true
       }
     },
+    {
+      "id": "node_telecom_carrier",
+      "type": "NodeType",
+      "name": "TelecomCarrier",
+      "properties": {
+        "aliases": ["Carrier", "Telco", "MobileNetworkOperator", "PhoneCompany"],
+        "description": "Telecommunications service provider or network operator.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "website": "string (optional)",
+          "support_phone": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
 
     {
       "id": "rel_reachable_by",
@@ -128,6 +144,31 @@
       "relation": "has_field",
       "properties": {
         "name": "line_number",
+        "required": true
+      }
+    },
+    {
+      "source_id": "node_phone_number",
+      "target_id": "node_telecom_carrier",
+      "relation": "managed_by",
+      "properties": {
+        "description": "Schema template: PhoneNumber is managed_by TelecomCarrier"
+      }
+    },
+    {
+      "source_id": "node_telecom_carrier",
+      "target_id": "node_person",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: TelecomCarrier is composed_of Person"
+      }
+    },
+    {
+      "source_id": "node_telecom_carrier",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
         "required": true
       }
     }

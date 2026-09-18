@@ -53,10 +53,7 @@
           "parcel_id": "string (optional)",
           "lot_size_sqft": "float (optional)",
           "zoning": "string (optional)",
-          "acquisition_date": "datetime (optional)",
-          "acquisition_price": "float (optional)",
-          "currency": "string (optional)",
-          "status": "string (optional)"
+          "description": "string (optional)"
         },
         "is_core": false,
         "stream_id": "stream_schema_property_and_assets_v1"
@@ -113,9 +110,18 @@
     {
       "source_id": "node_real_estate_property",
       "target_id": "node_property",
-      "relation": "subclass_of",
+      "relation": "part_of",
       "properties": {
-        "description": "Schema taxonomy: RealEstateProperty is a subclass_of Property",
+        "description": "Schema template: RealEstateProperty is part_of Property asset holding",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "node_real_estate_property",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: Property asset holding is composed_of RealEstateProperty",
         "stream_id": "stream_schema_property_and_assets_v1"
       }
     },
@@ -302,26 +308,6 @@
     },
     {
       "source_id": "node_real_estate_property",
-      "target_id": "val_datetime",
-      "relation": "has_field",
-      "properties": {
-        "name": "acquisition_date",
-        "required": false,
-        "stream_id": "stream_schema_property_and_assets_v1"
-      }
-    },
-    {
-      "source_id": "node_real_estate_property",
-      "target_id": "val_float",
-      "relation": "has_field",
-      "properties": {
-        "name": "acquisition_price",
-        "required": false,
-        "stream_id": "stream_schema_property_and_assets_v1"
-      }
-    },
-    {
-      "source_id": "node_real_estate_property",
       "target_id": "val_float",
       "relation": "has_field",
       "properties": {
@@ -345,7 +331,7 @@
       "target_id": "val_string",
       "relation": "has_field",
       "properties": {
-        "name": "status",
+        "name": "description",
         "required": false,
         "stream_id": "stream_schema_property_and_assets_v1"
       }
