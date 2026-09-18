@@ -183,7 +183,7 @@
           "subpart_of",
           "member_of_container"
         ],
-        "description": "Universal composition and containment relationship linking a part, component, file, room, or division to its containing whole.",
+        "description": "Universal whole-to-part containment and structural membership relationship linking a constituent part, component, zone, or sub-unit back to its containing whole (e.g. Structure part_of RealEstateProperty, Zone part_of Structure, AreaCode part_of PhoneNumber). Inverse of has_part / component_of. Note: For type specialization, use (X)-[:composed_of]->(Y) instead of part_of.",
         "inverse": "has_part",
         "is_core": true
       }
@@ -199,7 +199,7 @@
           "has_element",
           "has_part"
         ],
-        "description": "Universal composition relationship linking a whole, collective institution, compound, or container to its constituent parts or members.",
+        "description": "Universal composition and subtyping relationship. Usage rules: 1) Subtyping: Use instead of subclassing. If Y is a type of X, model as (X)-[:composed_of]->(Y) and define the specialized extensions/properties directly on Y (e.g. Organization composed_of FinancialInstitution, Organization composed_of Insurer, Organization composed_of TelecomCarrier, Property composed_of RealEstateProperty). 2) Member/Part aggregation: Links collective wholes, compounds, or groups to constituent entities (e.g. Organization composed_of Person).",
         "is_core": true
       }
     },
@@ -213,7 +213,7 @@
           "subtype_of",
           "specialization_of"
         ],
-        "description": "Taxonomic relationship declaring that a specialized NodeType or Concept inherits characteristics from a parent NodeType.",
+        "description": "DEPRECATED in this ontology in favor of composition. Do NOT use subclass_of for subtyping or inheritance. Instead use 'composed_of': if Y is a type of X, say (X)-[:composed_of]->(Y) and define the extensions on Y.",
         "inverse": "has_subclass",
         "is_core": true
       }
@@ -229,7 +229,7 @@
           "supervises",
           "custodies"
         ],
-        "description": "Universal management, administrative, custodial, or governance relationship.",
+        "description": "Universal administrative, operational, custodial, or governance relationship. Use when an entity oversees, services, administers, or custodies an account, resource, or unit (e.g. FinancialInstitution manages FinancialAccount, TelecomCarrier manages PhoneNumber). Inverse of managed_by.",
         "inverse": "managed_by",
         "is_core": true
       }

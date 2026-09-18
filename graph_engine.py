@@ -6,6 +6,12 @@ Provides:
 - Sub-millisecond Spreading Activation for context relevance
 - Dynamic Cypher Macro Expansion for virtual/derived relations
 - Full-Text Search (FTS5) for fuzzy anchor discovery
+
+Ontological Design Conventions:
+- Composition over Inheritance: Do NOT use subclass_of. If entity type Y is a specialization/type
+  of base type X, express as (X)-[:composed_of]->(Y), and place the specialized extension fields
+  directly on Y (e.g. Organization composed_of FinancialInstitution, Property composed_of RealEstateProperty).
+- Whole-to-Part: Use part_of to link components back to their containing whole (e.g. Structure part_of RealEstateProperty).
 """
 
 import json

@@ -156,11 +156,11 @@
       }
     },
     {
-      "source_id": "node_telecom_carrier",
-      "target_id": "node_organization",
+      "source_id": "node_organization",
+      "target_id": "node_telecom_carrier",
       "relation": "composed_of",
       "properties": {
-        "description": "Schema template: TelecomCarrier is composed_of Organization"
+        "description": "Schema template: Organization is composed_of TelecomCarrier (subtyping composition: TelecomCarrier is a type of Organization)"
       }
     },
     {

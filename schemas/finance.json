@@ -159,11 +159,11 @@
       }
     },
     {
-      "source_id": "node_financial_institution",
-      "target_id": "node_organization",
+      "source_id": "node_organization",
+      "target_id": "node_financial_institution",
       "relation": "composed_of",
       "properties": {
-        "description": "Schema template: FinancialInstitution is composed_of Organization",
+        "description": "Schema template: Organization is composed_of FinancialInstitution (subtyping composition: FinancialInstitution is a type of Organization)",
         "stream_id": "stream_schema_finance_v1"
       }
     },
