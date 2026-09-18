@@ -1,0 +1,692 @@
+{
+  "name": "Contracts, Proposals & Quotes Schema",
+  "description": "Entity schemas and relationship types for formal contracts, contractor proposals, quotes, line items, agreement parties, and invoices.",
+  "stream_id": "stream_schema_contracts_and_proposals_v1",
+  "icon": "📝",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_contacts_v1",
+    "stream_schema_people_and_family_v1",
+    "stream_schema_filesystem_and_media_v1",
+    "stream_schema_property_and_assets_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_quote",
+      "type": "NodeType",
+      "name": "Quote",
+      "properties": {
+        "aliases": [
+          "Estimate",
+          "Proposal",
+          "Bid",
+          "WorkEstimate",
+          "ServiceQuote"
+        ],
+        "description": "Contractor estimate, proposal, or price quote for services, repairs, or materials.",
+        "format_string": "$title ($quote_number)",
+        "fields": {
+          "quote_number": "string (optional)",
+          "title": "string (required)",
+          "quote_date": "datetime (optional)",
+          "total_amount": "float (optional)",
+          "currency": "string (optional)",
+          "status": "string (optional)",
+          "valid_until": "datetime (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "node_quote_option",
+      "type": "NodeType",
+      "name": "QuoteOption",
+      "properties": {
+        "aliases": [
+          "LineItem",
+          "EstimateOption",
+          "QuoteItem",
+          "OptionItem"
+        ],
+        "description": "Individual line item, scope option, or priced line within a Quote.",
+        "format_string": "$name: $amount $currency",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (optional)",
+          "amount": "float (required)",
+          "currency": "string (optional)",
+          "is_selected": "boolean (optional)",
+          "item_quantity": "float (optional)",
+          "unit_price": "float (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "node_contract",
+      "type": "NodeType",
+      "name": "Contract",
+      "properties": {
+        "aliases": [
+          "Agreement",
+          "LegalContract",
+          "ServiceContract"
+        ],
+        "description": "Legally binding agreement or executed contract.",
+        "format_string": "$title ($contract_number)",
+        "fields": {
+          "contract_number": "string (optional)",
+          "title": "string (required)",
+          "effective_date": "datetime (optional)",
+          "expiration_date": "datetime (optional)",
+          "total_value": "float (optional)",
+          "currency": "string (optional)",
+          "status": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "node_contract_party",
+      "type": "NodeType",
+      "name": "ContractParty",
+      "properties": {
+        "aliases": [
+          "Party",
+          "Signatory",
+          "AgreementParty"
+        ],
+        "description": "Reified contract role entity representing a party to an agreement (e.g. Purchaser, Lessee, Contractor, Client).",
+        "format_string": "Party: $role",
+        "fields": {
+          "role": "string (required)",
+          "title": "string (optional)",
+          "signed_at": "datetime (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "node_invoice",
+      "type": "NodeType",
+      "name": "Invoice",
+      "properties": {
+        "aliases": [
+          "Bill",
+          "ServiceBill",
+          "TaxBill",
+          "FeeStatement"
+        ],
+        "description": "Billing statement, contractor invoice, or tax bill with amount due and payment terms.",
+        "format_string": "Invoice $invoice_number: $amount_due $currency",
+        "fields": {
+          "invoice_number": "string (required)",
+          "issue_date": "datetime (optional)",
+          "due_date": "datetime (optional)",
+          "amount_due": "float (required)",
+          "currency": "string (optional)",
+          "payment_status": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "rel_has_party",
+      "type": "RelationType",
+      "name": "has_party",
+      "properties": {
+        "aliases": [
+          "includes_party",
+          "signatory_of"
+        ],
+        "description": "Associates a Contract, Quote, or Invoice with a reified ContractParty.",
+        "inverse": "party_in",
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "rel_party_entity",
+      "type": "RelationType",
+      "name": "party_entity",
+      "properties": {
+        "aliases": [
+          "represented_by",
+          "party_actor"
+        ],
+        "description": "Connects a ContractParty to the Person or Organization acting in that role.",
+        "inverse": "acts_as_party",
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+
+    {
+      "id": "rel_fulfills_quote",
+      "type": "RelationType",
+      "name": "fulfills_quote",
+      "properties": {
+        "aliases": [
+          "converts_quote",
+          "contracts_quote"
+        ],
+        "description": "Connects an executed Contract or Invoice to the original Quote it was converted from.",
+        "inverse": "fulfilled_by",
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "rel_bills_for",
+      "type": "RelationType",
+      "name": "bills_for",
+      "properties": {
+        "aliases": [
+          "charges_for",
+          "covers_item"
+        ],
+        "description": "Connects an Invoice to the Contract, Quote, or QuoteOption being billed.",
+        "inverse": "billed_in",
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "id": "rel_party_to",
+      "type": "DerivedRelation",
+      "name": "party_to",
+      "properties": {
+        "description": "Derived direct relation connecting a Person or Organization directly to an agreement.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:party_to\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>)<-[:party_entity]-(_gen_party:ContractParty)<-[:has_party]-(\\g<b>)",
+        "inverse": "has_direct_party",
+        "is_core": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_contract",
+      "target_id": "node_contract_party",
+      "relation": "has_party",
+      "properties": {
+        "description": "Schema template: Contract has_party ContractParty",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "node_contract_party",
+      "relation": "has_party",
+      "properties": {
+        "description": "Schema template: Quote has_party ContractParty",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "node_contract_party",
+      "relation": "has_party",
+      "properties": {
+        "description": "Schema template: Invoice has_party ContractParty",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract_party",
+      "target_id": "node_person",
+      "relation": "party_entity",
+      "properties": {
+        "description": "Schema template: ContractParty party_entity Person",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract_party",
+      "target_id": "node_organization",
+      "relation": "party_entity",
+      "properties": {
+        "description": "Schema template: ContractParty party_entity Organization",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "node_quote",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: QuoteOption is part_of Quote",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "node_real_estate_property",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Quote references RealEstateProperty",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "node_real_estate_property",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Contract references RealEstateProperty",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "node_quote",
+      "relation": "fulfills_quote",
+      "properties": {
+        "description": "Schema template: Contract fulfills_quote Quote",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "node_contract",
+      "relation": "bills_for",
+      "properties": {
+        "description": "Schema template: Invoice bills_for Contract",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "node_quote",
+      "relation": "bills_for",
+      "properties": {
+        "description": "Schema template: Invoice bills_for Quote",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "node_quote_option",
+      "relation": "bills_for",
+      "properties": {
+        "description": "Schema template: Invoice bills_for QuoteOption",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "node_document",
+      "relation": "evidenced_by",
+      "properties": {
+        "description": "Schema template: Quote evidenced_by Document",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "node_document",
+      "relation": "evidenced_by",
+      "properties": {
+        "description": "Schema template: Contract evidenced_by Document",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "node_document",
+      "relation": "evidenced_by",
+      "properties": {
+        "description": "Schema template: Invoice evidenced_by Document",
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "quote_number",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": true,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "quote_date",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "total_amount",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "valid_until",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "amount",
+        "required": true,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "val_boolean",
+      "relation": "has_field",
+      "properties": {
+        "name": "is_selected",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "item_quantity",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_quote_option",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "unit_price",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "contract_number",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": true,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "effective_date",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "expiration_date",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "total_value",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract_party",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "role",
+        "required": true,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract_party",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "title",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_contract_party",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "signed_at",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "invoice_number",
+        "required": true,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "issue_date",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "due_date",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "amount_due",
+        "required": true,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    },
+    {
+      "source_id": "node_invoice",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "payment_status",
+        "required": false,
+        "stream_id": "stream_schema_contracts_and_proposals_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_contracts_by_party_role",
+      "name": "Contracts and Parties by Role",
+      "description": "Find contracts and their associated parties filtered by role (e.g. Contractor, Lessee, Purchaser).",
+      "params": {
+        "party_role": {
+          "type": "string",
+          "default": "Contractor",
+          "description": "Party role filter"
+        }
+      },
+      "cypher": "MATCH (c:Contract)-[:has_party]->(p:ContractParty)-[:party_entity]->(e)\nWHERE p.role = $party_role\nRETURN c.title AS contract, p.role AS role, e.name AS party_name, e.type AS party_type, c.total_value AS total_value"
+    },
+    {
+      "id": "query_quotes_by_property",
+      "name": "Quotes and Proposals by Property",
+      "description": "Query contractor proposals and price quotes referencing a real estate property.",
+      "params": {},
+      "cypher": "MATCH (q:Quote)-[:references]->(p:RealEstateProperty)\nOPTIONAL MATCH (q)-[:has_party]->(cp:ContractParty)-[:party_entity]->(e)\nRETURN p.name AS property, q.title AS quote_title, q.total_amount AS total, cp.role AS party_role, e.name AS party_name"
+    },
+    {
+      "id": "query_quote_options_breakdown",
+      "name": "Quote Line Items Breakdown",
+      "description": "Decompose a quote into its line items and selection status.",
+      "params": {
+        "quote_title": {
+          "type": "string",
+          "default": "Fence",
+          "description": "Substring filter for quote title"
+        }
+      },
+      "cypher": "MATCH (q:Quote)-[:has_part]->(opt:QuoteOption)\nWHERE q.title CONTAINS $quote_title\nRETURN opt.name AS option_name, opt.amount AS amount, opt.currency AS currency, opt.is_selected AS selected"
+    },
+    {
+      "id": "query_unpaid_invoices",
+      "name": "Unpaid Invoices and Bills",
+      "description": "Query all invoices with pending, overdue, or partial payment status.",
+      "params": {},
+      "cypher": "MATCH (inv:Invoice)\nWHERE inv.payment_status IN ['unpaid', 'partial', 'overdue']\nRETURN inv.invoice_number AS invoice_num, inv.amount_due AS amount, inv.currency AS currency, inv.due_date AS due_date, inv.payment_status AS status"
+    }
+  ]
+}

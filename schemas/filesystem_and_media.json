@@ -1,0 +1,527 @@
+{
+  "name": "Filesystem & Media Storage Schema",
+  "description": "Entity schemas and relationship types for hierarchical filesystem storage, folders, document archives, image blobs, 3D assets, and document provenance.",
+  "stream_id": "stream_schema_filesystem_and_media_v1",
+  "icon": "📁",
+  "dependencies": [
+    "stream_schema_core_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_folder",
+      "type": "NodeType",
+      "name": "Folder",
+      "properties": {
+        "aliases": [
+          "Directory",
+          "FolderDir",
+          "DirectoryNode"
+        ],
+        "description": "Filesystem directory or folder containing files and subfolders.",
+        "format_string": "$name",
+        "fields": {
+          "path": "string (required)",
+          "name": "string (required)",
+          "parent_path": "string (optional)",
+          "depth": "integer (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "id": "node_file",
+      "type": "NodeType",
+      "name": "File",
+      "properties": {
+        "aliases": [
+          "FileSystemFile",
+          "RawFile",
+          "StoredFile"
+        ],
+        "description": "Individual file record residing on the filesystem or archive storage.",
+        "format_string": "$filename",
+        "fields": {
+          "path": "string (required)",
+          "filename": "string (required)",
+          "extension": "string (optional)",
+          "byte_size": "integer (optional)",
+          "sha256": "string (optional)",
+          "mime_type": "string (optional)",
+          "modified_at": "datetime (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "id": "node_image",
+      "type": "NodeType",
+      "name": "Image",
+      "properties": {
+        "aliases": [
+          "Photo",
+          "Picture",
+          "Graphic",
+          "Snapshot"
+        ],
+        "description": "Still image, photograph, scan, or graphic asset.",
+        "format_string": "$filename",
+        "fields": {
+          "filename": "string (required)",
+          "path": "string (optional)",
+          "format": "string (optional)",
+          "width": "integer (optional)",
+          "height": "integer (optional)",
+          "byte_size": "integer (optional)",
+          "sha256": "string (optional)",
+          "caption": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "id": "node_model3d",
+      "type": "NodeType",
+      "name": "Model3D",
+      "properties": {
+        "aliases": [
+          "BlendFile",
+          "3DScan",
+          "GlbModel",
+          "SpatialModel"
+        ],
+        "description": "Three-dimensional computer graphics model, spatial scan, or Blender project asset.",
+        "format_string": "$filename",
+        "fields": {
+          "filename": "string (required)",
+          "path": "string (required)",
+          "format": "string (optional)",
+          "byte_size": "integer (optional)",
+          "sha256": "string (optional)",
+          "description": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "id": "rel_evidenced_by",
+      "type": "RelationType",
+      "name": "evidenced_by",
+      "properties": {
+        "aliases": [
+          "provenance_from",
+          "sourced_from",
+          "backed_by"
+        ],
+        "description": "Associates any factual graph entity (Quote, Policy, Payment, Property) with its primary source canonical Document, File, or Image.",
+        "inverse": "evidences",
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "id": "rel_has_preview",
+      "type": "RelationType",
+      "name": "has_preview",
+      "properties": {
+        "aliases": [
+          "thumbnail",
+          "renders_preview"
+        ],
+        "description": "Associates a Document, File, or Model3D with a rendered thumbnail Image preview.",
+        "inverse": "preview_of",
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_file",
+      "target_id": "node_folder",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: File is part_of Folder",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_folder",
+      "target_id": "node_folder",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Folder is part_of parent Folder",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "node_folder",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Document is part_of Folder",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "node_folder",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Image is part_of Folder",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "node_folder",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Model3D is part_of Folder",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_document",
+      "target_id": "node_image",
+      "relation": "has_preview",
+      "properties": {
+        "description": "Schema template: Document has_preview Image",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "node_image",
+      "relation": "has_preview",
+      "properties": {
+        "description": "Schema template: Model3D has_preview Image",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_folder",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "path",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_folder",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_folder",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "parent_path",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_folder",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "depth",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "path",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "filename",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "extension",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "byte_size",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "sha256",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "mime_type",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "modified_at",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "filename",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "path",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "format",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "width",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "height",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "byte_size",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "sha256",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_image",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "caption",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "filename",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "path",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "format",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "byte_size",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "sha256",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_model3d",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_fs_find",
+      "name": "Find Files by Name Pattern",
+      "description": "Unix 'find' equivalent: search for files or folders under a directory hierarchy matching a name pattern.",
+      "params": {
+        "folder_path": {
+          "type": "string",
+          "default": "~/family",
+          "description": "Root folder path to search within"
+        },
+        "name_pattern": {
+          "type": "string",
+          "default": "quote",
+          "description": "Filename or item name substring"
+        }
+      },
+      "cypher": "MATCH (dir:Folder)-[:has_part*1..10]->(item)\nWHERE dir.path = $folder_path AND (item.name CONTAINS $name_pattern OR item.filename CONTAINS $name_pattern)\nRETURN item.path AS path, item.type AS type, item.byte_size AS size"
+    },
+    {
+      "id": "query_fs_du",
+      "name": "Disk Usage by Subdirectory",
+      "description": "Unix 'du' equivalent: calculate cumulative disk usage rollup by immediate subdirectory.",
+      "params": {
+        "folder_path": {
+          "type": "string",
+          "default": "~/family",
+          "description": "Parent folder path to analyze"
+        }
+      },
+      "cypher": "MATCH (dir:Folder {path: $folder_path})-[:has_part]->(sub:Folder)-[:has_part*0..10]->(f)\nWHERE f.byte_size IS NOT NULL\nRETURN sub.path AS folder, sum(f.byte_size) AS total_bytes, count(f) AS file_count\nORDER BY total_bytes DESC"
+    },
+    {
+      "id": "query_fs_ls_l",
+      "name": "Directory Contents (Long Listing)",
+      "description": "Unix 'ls -la' equivalent: detailed listing of immediate children with sizes, mime types, and timestamps.",
+      "params": {
+        "folder_path": {
+          "type": "string",
+          "default": "~/family",
+          "description": "Folder path to inspect"
+        }
+      },
+      "cypher": "MATCH (dir:Folder {path: $folder_path})-[:has_part]->(item)\nRETURN item.filename AS name, item.type AS type, item.byte_size AS size, item.mime_type AS mime_type, item.modified_at AS modified_at\nORDER BY type, name"
+    },
+    {
+      "id": "query_fs_find_by_type",
+      "name": "Find Files by Extension",
+      "description": "Locate files under a directory tree filtered by extension (e.g. pdf, blend, jpg).",
+      "params": {
+        "folder_path": {
+          "type": "string",
+          "default": "~/family",
+          "description": "Root folder path"
+        },
+        "extension": {
+          "type": "string",
+          "default": "pdf",
+          "description": "File extension filter"
+        }
+      },
+      "cypher": "MATCH (dir:Folder {path: $folder_path})-[:has_part*1..10]->(item)\nWHERE item.extension = $extension\nRETURN item.path AS path, item.filename AS filename, item.byte_size AS size"
+    },
+    {
+      "id": "query_fs_evidenced_entities",
+      "name": "Entities Evidenced by Documents",
+      "description": "Trace factual graph entities back to their canonical source files or documents.",
+      "params": {},
+      "cypher": "MATCH (entity)-[:evidenced_by]->(d)\nRETURN entity.type AS entity_type, entity.name AS entity_name, d.filename AS source_file, d.path AS file_path"
+    }
+  ]
+}

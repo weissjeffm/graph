@@ -1895,6 +1895,322 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("rows returned", win.lbl_cypher_status.text())
         self.assertGreater(win.table_cypher_results.rowCount(), 0)
 
+    def test_34_personal_archive_schemas(self):
+        """Validates the 5 new ontology schema streams for personal archive modeling."""
+        # 1. Verify schema streams are loaded
+        streams = {s["id"]: s for s in self.engine.get_schema_streams()}
+        self.assertIn("stream_schema_filesystem_and_media_v1", streams)
+        self.assertIn("stream_schema_property_and_assets_v1", streams)
+        self.assertIn("stream_schema_contracts_and_proposals_v1", streams)
+        self.assertIn("stream_schema_insurance_v1", streams)
+        self.assertIn("stream_schema_finance_v1", streams)
+
+        # 2. Verify registered NodeTypes and Edge Relations
+        vocab = self.engine.get_schema_vocabulary()
+        node_types = set(vocab["node_types"])
+        expected_types = {
+            "Folder", "File", "Image", "Model3D",
+            "Property", "RealEstateProperty", "Structure", "Zone",
+            "Quote", "QuoteOption", "Contract", "ContractParty", "Invoice",
+            "InsuranceQuote", "InsurancePolicy", "Coverage",
+            "FinancialInstitution", "FinancialAccount", "CryptoAddress", "Payment"
+        }
+        for et in expected_types:
+            self.assertIn(et, node_types, f"Expected NodeType {et} not found in vocabulary")
+
+        edge_relations = set(vocab["edge_relations"])
+        expected_relations = {
+            "owns", "owned_by", "part_of", "has_part",
+            "evidenced_by", "evidences",
+            "has_party", "party_in", "party_entity", "acts_as_party", "party_to", "has_direct_party",
+            "references", "referenced_by", "fulfills_quote", "fulfilled_by", "bills_for", "billed_in",
+            "underwritten_by", "underwrites", "brokered_by", "brokers",
+            "insures_person", "insured_under", "insures_asset", "insured_by",
+            "has_coverage", "coverage_of",
+            "manages", "managed_by",
+            "source", "source_for", "destination", "destination_for",
+            "subclass_of", "has_subclass",
+            "pays_for", "paid_by", "transferred_to", "received_transfer_from"
+        }
+        for er in expected_relations:
+            self.assertIn(er, edge_relations, f"Expected relation {er} not found in vocabulary")
+
+        # 3. Insert end-to-end multi-stream test scenario
+        # Filesystem
+        self.engine.upsert_node("fld_durham", "Folder", "durham", {"path": "~/family/home/durham", "name": "durham"})
+        self.engine.upsert_node("file_quote_pdf", "File", "dickerson-estimate.pdf", {
+            "path": "~/family/home/durham/dickerson-estimate.pdf",
+            "filename": "dickerson-estimate.pdf",
+            "extension": "pdf",
+            "byte_size": 245000,
+            "mime_type": "application/pdf"
+        })
+        self.engine.upsert_node("doc_canonical_quote", "Document", "Dickerson Fencing Estimate Q26-08072", {
+            "title": "Dickerson Fencing Estimate Q26-08072",
+            "file_path": "~/family/home/durham/dickerson-estimate.pdf"
+        })
+        self.engine.upsert_edge("file_quote_pdf", "fld_durham", "part_of", {})
+        self.engine.upsert_edge("doc_canonical_quote", "fld_durham", "part_of", {})
+
+        # Generic Property & RealEstateProperty & Structure & Zone
+        self.engine.upsert_node("person_me", "Person", "Jeff Weiss", {
+            "first_name": "Jeff", "last_name": "Weiss"
+        })
+        self.engine.upsert_node("prop_pickett", "RealEstateProperty", "3614 Pickett Rd", {
+            "name": "3614 Pickett Rd", "property_type": "single_family",
+            "acquisition_date": "2020-06-15T00:00:00Z", "acquisition_price": 540000.0, "currency": "USD"
+        })
+        self.engine.upsert_node("struct_house", "Structure", "Main House", {
+            "name": "Main House", "structure_type": "main_house", "square_feet": 3200.0
+        })
+        self.engine.upsert_node("zone_yard", "Zone", "Backyard Perimeter", {
+            "name": "Backyard Perimeter", "floor_level": "outdoor"
+        })
+        self.engine.upsert_edge("struct_house", "prop_pickett", "part_of", {})
+        self.engine.upsert_edge("zone_yard", "prop_pickett", "part_of", {})
+        self.engine.upsert_edge("person_me", "prop_pickett", "owns", {})
+
+        # Contractor & Proposal
+        self.engine.upsert_node("org_dickerson", "Organization", "Dickerson Fencing LLC", {})
+        self.engine.upsert_node("quote_fence", "Quote", "Aluminum Fence Installation", {
+            "title": "Aluminum Fence Installation", "quote_number": "Q26-08072",
+            "total_amount": 7832.0, "currency": "USD", "status": "accepted"
+        })
+        self.engine.upsert_node("opt_fence_line", "QuoteOption", "Aluminum Fence 240ft", {
+            "name": "Aluminum Fence 240ft", "amount": 7832.0, "currency": "USD", "is_selected": True
+        })
+        self.engine.upsert_edge("opt_fence_line", "quote_fence", "part_of", {})
+        self.engine.upsert_edge("quote_fence", "prop_pickett", "references", {})
+        self.engine.upsert_edge("quote_fence", "doc_canonical_quote", "evidenced_by", {})
+
+        # Contract Parties
+        self.engine.upsert_node("party_contractor", "ContractParty", "Party: Contractor", {"role": "Contractor"})
+        self.engine.upsert_node("party_client", "ContractParty", "Party: Client", {"role": "Client"})
+        self.engine.upsert_edge("quote_fence", "party_contractor", "has_party", {})
+        self.engine.upsert_edge("quote_fence", "party_client", "has_party", {})
+        self.engine.upsert_edge("party_contractor", "org_dickerson", "party_entity", {})
+        self.engine.upsert_edge("party_client", "person_me", "party_entity", {})
+
+        # Finance & Payment (with generic source/destination/manages)
+        self.engine.upsert_node("bank_fidelity", "FinancialInstitution", "Fidelity Investments", {})
+        self.engine.upsert_node("acc_checking", "FinancialAccount", "Checking Account", {
+            "name": "Checking Account", "mask": "...4321", "currency": "USD"
+        })
+        self.engine.upsert_node("acc_contractor", "FinancialAccount", "Dickerson Operating", {
+            "name": "Dickerson Operating", "currency": "USD"
+        })
+        self.engine.upsert_edge("bank_fidelity", "acc_checking", "manages", {})
+        self.engine.upsert_edge("person_me", "acc_checking", "owns", {})
+        self.engine.upsert_edge("org_dickerson", "acc_contractor", "owns", {})
+
+        self.engine.upsert_node("pay_fence_deposit", "Payment", "Payment: 7832.0 USD", {
+            "amount": 7832.0, "currency": "USD", "payment_date": "2026-08-15T14:30:00Z",
+            "payment_method": "ach", "status": "completed"
+        })
+        self.engine.upsert_edge("pay_fence_deposit", "acc_checking", "source", {})
+        self.engine.upsert_edge("pay_fence_deposit", "acc_contractor", "destination", {})
+        self.engine.upsert_edge("pay_fence_deposit", "opt_fence_line", "pays_for", {})
+        self.engine.upsert_edge("pay_fence_deposit", "doc_canonical_quote", "evidenced_by", {})
+
+        # 4. Test Packaged Queries & Cypher Execution
+        # (a) Unix-style fs_find
+        res_find = self.engine.execute_named_query("Find Files by Name Pattern", {
+            "folder_path": "~/family/home/durham",
+            "name_pattern": "dickerson"
+        })
+        self.assertEqual(len(res_find.rows), 2)
+        find_paths = [r["path"] for r in res_find.rows if r.get("path")]
+        self.assertIn("~/family/home/durham/dickerson-estimate.pdf", find_paths)
+
+        # (b) Quotes referencing Property
+        res_prop_quote = self.engine.execute_named_query("Quotes and Proposals by Property", {})
+        prop_titles = [r["quote_title"] for r in res_prop_quote.rows]
+        self.assertIn("Aluminum Fence Installation", prop_titles)
+
+        # (c) Contracts/Quotes by Party Role
+        res_roles = self.engine.execute_cypher(
+            "MATCH (q:Quote)-[:has_party]->(cp:ContractParty)-[:party_entity]->(e) "
+            "WHERE cp.role = 'Contractor' "
+            "RETURN q.title AS quote, e.name AS contractor"
+        )
+        self.assertEqual(len(res_roles.rows), 1)
+        self.assertEqual(res_roles.rows[0]["contractor"], "Dickerson Fencing LLC")
+
+        # (d) Payments by Purpose (via generic source & destination)
+        res_pay = self.engine.execute_named_query("Payments by Purpose and Accounts", {})
+        self.assertGreaterEqual(len(res_pay.rows), 1)
+        pay_rec = [r for r in res_pay.rows if r.get("item_name") == "Aluminum Fence 240ft"][0]
+        self.assertEqual(pay_rec["amount"], 7832.0)
+        self.assertEqual(pay_rec["from_account"], "Checking Account")
+        self.assertEqual(pay_rec["to_payee"], "Dickerson Operating")
+
+        # (e) DerivedRelation: transferred_to macro (using source and destination)
+        res_transfer = self.engine.execute_cypher(
+            "MATCH (src:FinancialAccount)-[:transferred_to]->(dst:FinancialAccount) "
+            "RETURN src.name AS sender_account, dst.name AS receiver_account"
+        )
+        self.assertEqual(len(res_transfer.rows), 1)
+        self.assertEqual(res_transfer.rows[0]["sender_account"], "Checking Account")
+        self.assertEqual(res_transfer.rows[0]["receiver_account"], "Dickerson Operating")
+
+        # (f) Accounts managed_by Financial Institution
+        res_inst = self.engine.execute_named_query("Accounts by Financial Institution", {})
+        self.assertGreaterEqual(len(res_inst.rows), 1)
+        self.assertEqual(res_inst.rows[0]["institution"], "Fidelity Investments")
+        self.assertEqual(res_inst.rows[0]["account_name"], "Checking Account")
+
+        # (g) DerivedRelation: party_to macro
+        res_party_to = self.engine.execute_cypher(
+            "MATCH (p:Person)-[:party_to]->(q:Quote) "
+            "RETURN p.name AS person, q.title AS quote"
+        )
+        self.assertEqual(len(res_party_to.rows), 1)
+        self.assertEqual(res_party_to.rows[0]["quote"], "Aluminum Fence Installation")
+
+        # (h) Provenance: facts evidenced_by canonical document
+        res_ev = self.engine.execute_cypher(
+            "MATCH (entity)-[:evidenced_by]->(doc:Document) "
+            "RETURN entity.type AS type, entity.name AS name, doc.title AS document"
+        )
+        ev_types = {r["type"] for r in res_ev.rows}
+        self.assertIn("Quote", ev_types)
+        self.assertIn("Payment", ev_types)
+
+    def test_35_gui_db_change_detection_and_refresh(self):
+        """Validates manual refresh button, F5/Ctrl+R shortcuts, and automatic PRAGMA data_version detection."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+        import sqlite3
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # 1. Verify refresh shortcuts exist and are bound
+        self.assertEqual(win._shortcut_f5.key().toString(), "F5")
+        self.assertEqual(win._shortcut_ctrl_r.key().toString(), "Ctrl+R")
+
+        # 2. Verify obsolete relation types (from_source, to_destination, held_at, applies_to_asset) are not present
+        registered_rels = win.engine.get_registered_relations()
+        self.assertNotIn("from_source", registered_rels)
+        self.assertNotIn("to_destination", registered_rels)
+        self.assertNotIn("held_at", registered_rels)
+        self.assertNotIn("applies_to_asset", registered_rels)
+        self.assertIn("source", registered_rels)
+        self.assertIn("destination", registered_rels)
+        self.assertIn("manages", registered_rels)
+
+        # 3. Test manual refresh_from_db
+        win.refresh_from_db(force_reload=True)
+        self.assertIn("Refreshed", win.lbl_canvas_status.text())
+
+        # 4. Test automatic external database change detection
+        v_initial = win._last_data_version
+        other_conn = sqlite3.connect("graph.db")
+        other_conn.execute("UPDATE nodes SET name = name WHERE id = 'person_me';")
+        other_conn.commit()
+        other_conn.close()
+
+        # Polling data_version detects the external commit
+        win._check_db_data_version()
+        self.assertNotEqual(win._last_data_version, v_initial)
+        self.assertTrue(win._debounce_refresh_timer.isActive())
+
+        win.close()
+
+    def test_36_boundary_and_external_neighbors_loading(self):
+        """Validates cross-stream boundary clustering, Boundary dropdown modes, and external neighbor loading."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # Switch to Schema View
+        schema_idx = win.mode_combo.findText("Schema / Metamodel Only")
+        win.mode_combo.setCurrentIndex(schema_idx)
+
+        # Select Personal Finance & Payments stream
+        stream_combo = getattr(win, "stream_combo", None) or getattr(win, "domain_combo", None)
+        finance_idx = -1
+        for i in range(stream_combo.count()):
+            if "stream_schema_finance_v1" == stream_combo.itemData(i):
+                finance_idx = i
+                break
+        self.assertGreater(finance_idx, 0, "Finance stream not found in dropdown")
+        stream_combo.setCurrentIndex(finance_idx)
+
+        # 1. Test Default Mode: Boundary: Collapsed
+        self.assertEqual(win.combo_boundary.currentData(), "collapsed")
+        # In Finance schema: node_financial_institution connects to node_organization (external) via subclass_of
+        self.assertIn("node_financial_institution", win.node_items_map)
+        fi_item = win.node_items_map["node_financial_institution"]
+        self.assertTrue(fi_item.is_collapsed)
+        self.assertTrue(getattr(fi_item, "is_external_cluster", False))
+        self.assertIn("node_organization", fi_item.collapsed_node_ids)
+
+        # node_organization should NOT be on canvas yet
+        self.assertNotIn("node_organization", win.node_items_map)
+
+        # node_payment also has external boundary nodes (Person, Organization, Invoice, Quote, etc.)
+        self.assertIn("node_payment", win.node_items_map)
+        pmt_item = win.node_items_map["node_payment"]
+        self.assertTrue(pmt_item.is_collapsed)
+        self.assertGreater(len(pmt_item.collapsed_node_ids), 0)
+
+        # 2. Test expand_node on collapsed boundary hub
+        win.expand_node("node_financial_institution")
+        self.assertFalse(fi_item.is_collapsed)
+        self.assertIn("node_organization", win.node_items_map)
+        org_item = win.node_items_map["node_organization"]
+        self.assertTrue(getattr(org_item, "is_external_boundary", False))
+
+        # Verify subclass_of edge is rendered connecting them
+        has_subclass_edge = any(
+            (e.source_node == fi_item and e.target_node == org_item and e.relation == "subclass_of")
+            or (e.source_node == org_item and e.target_node == fi_item and e.relation == "subclass_of")
+            for e in fi_item.edges
+        )
+        self.assertTrue(has_subclass_edge, "Expected subclass_of edge between FinancialInstitution and Organization")
+
+        # 3. Test get_external_neighbors on a node
+        ext_nbrs = win.get_external_neighbors("node_financial_account")
+        # In SQLite, node_financial_account connects to Person and Organization via 'owns'
+        # Since Organization is now on canvas, ext_nbrs should include Person!
+        ext_ids = [n["node_id"] for n in ext_nbrs]
+        self.assertIn("node_person", ext_ids)
+
+        # 4. Test expand_external_neighbors on node_financial_account
+        added = win.expand_external_neighbors("node_financial_account", candidate_ids=["node_person"])
+        self.assertIn("node_person", added)
+        self.assertIn("node_person", win.node_items_map)
+        person_item = win.node_items_map["node_person"]
+        self.assertTrue(getattr(person_item, "is_external_boundary", False))
+
+        # 5. Test Boundary Mode: Visible
+        win.combo_boundary.setCurrentIndex(win.combo_boundary.findData("visible"))
+        self.assertEqual(win.combo_boundary.currentData(), "visible")
+        # In Visible mode, external boundary nodes are loaded directly onto canvas
+        self.assertIn("node_organization", win.node_items_map)
+        self.assertTrue(getattr(win.node_items_map["node_organization"], "is_external_boundary", False))
+        self.assertIn("node_person", win.node_items_map)
+        self.assertTrue(getattr(win.node_items_map["node_person"], "is_external_boundary", False))
+
+        # 6. Test Boundary Mode: Hidden
+        win.combo_boundary.setCurrentIndex(win.combo_boundary.findData("hidden"))
+        self.assertEqual(win.combo_boundary.currentData(), "hidden")
+        # In Hidden mode, boundary nodes are not loaded and core nodes are not collapsed with boundary badges
+        self.assertNotIn("node_organization", win.node_items_map)
+        self.assertNotIn("node_person", win.node_items_map)
+        fi_hidden = win.node_items_map.get("node_financial_institution")
+        self.assertIsNotNone(fi_hidden)
+        self.assertFalse(fi_hidden.is_collapsed)
+
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()
+
+

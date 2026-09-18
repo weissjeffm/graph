@@ -77,8 +77,44 @@ class GraphEngine:
         nodes_count = 0
         edges_count = 0
 
-        # Phase 1: Nodes
+        # Phase 0: Prune obsolete schema elements if stream_id is provided
         stream_id = data.get("stream_id")
+        if stream_id:
+            new_node_ids = {stream_id}
+            for n in data.get("nodes", []):
+                if n.get("id"):
+                    new_node_ids.add(n["id"])
+            for q in data.get("queries", []):
+                q_name = q.get("name")
+                q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
+                qid = q.get("id") or f"query_{stream_id}_{q_slug}"
+                new_node_ids.add(qid)
+
+            old_nodes = self.conn.execute(
+                """
+                SELECT id FROM nodes 
+                WHERE json_extract(properties, '$.stream_id') = ?
+                   OR id IN (
+                       SELECT target_id FROM edges 
+                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query')
+                   );
+                """,
+                (stream_id, stream_id),
+            ).fetchall()
+            for r in old_nodes:
+                if r["id"] not in new_node_ids:
+                    self.conn.execute("DELETE FROM nodes WHERE id = ?;", (r["id"],))
+
+            self.conn.execute(
+                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'depends_on');",
+                (stream_id,),
+            )
+            self.conn.execute(
+                "DELETE FROM edges WHERE json_extract(properties, '$.stream_id') = ?;",
+                (stream_id,),
+            )
+
+        # Phase 1: Nodes
         if stream_id:
             stream_name = data.get("name") or stream_id
             stream_props = {
@@ -91,11 +127,14 @@ class GraphEngine:
             nodes_count += 1
 
         for n in data.get("nodes", []):
+            n_props = dict(n.get("properties") or {})
+            if stream_id and "stream_id" not in n_props:
+                n_props["stream_id"] = stream_id
             self.upsert_node(
                 node_id=n.get("id"),
                 node_type=n.get("type", "Concept"),
                 name=n.get("name"),
-                properties=n.get("properties", {}),
+                properties=n_props,
             )
             nodes_count += 1
 
@@ -191,6 +230,45 @@ class GraphEngine:
         nodes_count = 0
         edges_count = 0
 
+        # Phase 0: Prune obsolete schema elements for any stream in payloads
+        for data in payloads:
+            stream_id = data.get("stream_id")
+            if not stream_id:
+                continue
+            new_node_ids = {stream_id}
+            for n in data.get("nodes", []):
+                if n.get("id"):
+                    new_node_ids.add(n["id"])
+            for q in data.get("queries", []):
+                q_name = q.get("name")
+                q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
+                qid = q.get("id") or f"query_{stream_id}_{q_slug}"
+                new_node_ids.add(qid)
+
+            old_nodes = self.conn.execute(
+                """
+                SELECT id FROM nodes 
+                WHERE json_extract(properties, '$.stream_id') = ?
+                   OR id IN (
+                       SELECT target_id FROM edges 
+                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query')
+                   );
+                """,
+                (stream_id, stream_id),
+            ).fetchall()
+            for r in old_nodes:
+                if r["id"] not in new_node_ids:
+                    self.conn.execute("DELETE FROM nodes WHERE id = ?;", (r["id"],))
+
+            self.conn.execute(
+                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'depends_on');",
+                (stream_id,),
+            )
+            self.conn.execute(
+                "DELETE FROM edges WHERE json_extract(properties, '$.stream_id') = ?;",
+                (stream_id,),
+            )
+
         # Phase 1: Upsert all nodes across all files first
         for data in payloads:
             stream_id = data.get("stream_id")
@@ -205,11 +283,14 @@ class GraphEngine:
                 nodes_count += 1
 
             for n in data.get("nodes", []):
+                n_props = dict(n.get("properties") or {})
+                if stream_id and "stream_id" not in n_props:
+                    n_props["stream_id"] = stream_id
                 self.upsert_node(
                     node_id=n.get("id"),
                     node_type=n.get("type", "Concept"),
                     name=n.get("name"),
-                    properties=n.get("properties", {}),
+                    properties=n_props,
                 )
                 nodes_count += 1
 

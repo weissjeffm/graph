@@ -1,0 +1,463 @@
+{
+  "name": "Property & Real Estate Assets Schema",
+  "description": "Entity schemas and relationship types for generic capital property, real estate parcels, residential structures, and floor/space zones.",
+  "stream_id": "stream_schema_property_and_assets_v1",
+  "icon": "🏡",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_contacts_v1",
+    "stream_schema_people_and_family_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_property",
+      "type": "NodeType",
+      "name": "Property",
+      "properties": {
+        "aliases": [
+          "Asset",
+          "CapitalProperty",
+          "PhysicalAsset",
+          "Holding"
+        ],
+        "description": "Generic tangible property, physical asset, capital holding, or acquired resource.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "acquisition_date": "datetime (optional)",
+          "acquisition_price": "float (optional)",
+          "currency": "string (optional)",
+          "current_value": "float (optional)",
+          "status": "string (optional)",
+          "description": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "id": "node_real_estate_property",
+      "type": "NodeType",
+      "name": "RealEstateProperty",
+      "properties": {
+        "aliases": [
+          "RealEstate",
+          "Realty",
+          "LandParcel"
+        ],
+        "description": "Real estate parcel, residential property, condominium, or commercial land holding.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "property_type": "string (optional)",
+          "parcel_id": "string (optional)",
+          "lot_size_sqft": "float (optional)",
+          "zoning": "string (optional)",
+          "acquisition_date": "datetime (optional)",
+          "acquisition_price": "float (optional)",
+          "currency": "string (optional)",
+          "status": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "id": "node_structure",
+      "type": "NodeType",
+      "name": "Structure",
+      "properties": {
+        "aliases": [
+          "Building",
+          "Outbuilding",
+          "Construction"
+        ],
+        "description": "Physical building, outbuilding, house, garage, fence, or construction on a property.",
+        "format_string": "$name ($structure_type)",
+        "fields": {
+          "name": "string (required)",
+          "structure_type": "string (optional)",
+          "built_year": "integer (optional)",
+          "square_feet": "float (optional)",
+          "stories": "integer (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "id": "node_zone",
+      "type": "NodeType",
+      "name": "Zone",
+      "properties": {
+        "aliases": [
+          "Area",
+          "Room",
+          "Floor",
+          "Sector",
+          "Space"
+        ],
+        "description": "Interior or exterior spatial division, floor level, room, or perimeter sector.",
+        "format_string": "$name ($floor_level)",
+        "fields": {
+          "name": "string (required)",
+          "floor_level": "string (optional)",
+          "description": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "node_property",
+      "relation": "subclass_of",
+      "properties": {
+        "description": "Schema taxonomy: RealEstateProperty is a subclass_of Property",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "node_real_estate_property",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Structure is part_of RealEstateProperty",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "node_property",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Structure is part_of Property",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_zone",
+      "target_id": "node_structure",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Zone is part_of Structure",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_zone",
+      "target_id": "node_zone",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Sub-Zone is part_of parent Zone",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_property",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Person owns Property",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_property",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Organization owns Property",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_real_estate_property",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Person owns RealEstateProperty",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_real_estate_property",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Organization owns RealEstateProperty",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "node_postal_address",
+      "relation": "has_address",
+      "properties": {
+        "description": "Schema template: RealEstateProperty has_address PostalAddress",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "acquisition_date",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "acquisition_price",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "current_value",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "property_type",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "parcel_id",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "acquisition_date",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "acquisition_price",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "lot_size_sqft",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "zoning",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_real_estate_property",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "structure_type",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "built_year",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "square_feet",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "stories",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_zone",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_zone",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "floor_level",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_zone",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_property_zones_and_structures",
+      "name": "Property Structures and Zones",
+      "description": "Decompose a property into its buildings, structures, and interior/exterior zones via hierarchical part_of relations.",
+      "params": {
+        "property_name": {
+          "type": "string",
+          "default": "3614 Pickett Rd",
+          "description": "Name of the real estate property"
+        }
+      },
+      "cypher": "MATCH (p:RealEstateProperty {name: $property_name})-[:has_part*1..3]->(z:Zone)\nRETURN p.name AS property, z.name AS zone, z.floor_level AS floor"
+    },
+    {
+      "id": "query_property_ownership_network",
+      "name": "Property Ownership and Addresses",
+      "description": "Traverse property owners (Person or Organization), real estate properties, and mailing addresses.",
+      "params": {},
+      "cypher": "MATCH (person:Person)-[:owns]->(p:Property)\nOPTIONAL MATCH (p)-[:has_address]->(a:PostalAddress)\nRETURN person.name AS owner, p.name AS property, p.type AS type, a.street_line1 AS address"
+    },
+    {
+      "id": "query_property_all_structures",
+      "name": "Structures and Buildings by Property",
+      "description": "Enumerate physical buildings and outbuildings located on real estate properties.",
+      "params": {},
+      "cypher": "MATCH (p:RealEstateProperty)-[:has_part]->(s:Structure)\nRETURN p.name AS property, s.name AS structure, s.structure_type AS type, s.square_feet AS sqft"
+    }
+  ]
+}

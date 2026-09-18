@@ -50,6 +50,14 @@ class CypherStudioMixin:
         self.combo_query_stream.currentIndexChanged.connect(self._on_query_stream_changed)
         row_stream.addWidget(lbl_stream)
         row_stream.addWidget(self.combo_query_stream)
+
+        btn_refresh_queries = QPushButton("🔄")
+        btn_refresh_queries.setObjectName("secondaryBtn")
+        btn_refresh_queries.setToolTip("Reload queries and schema streams from database")
+        btn_refresh_queries.setFixedWidth(32)
+        btn_refresh_queries.clicked.connect(lambda: self._populate_schema_queries())
+        row_stream.addWidget(btn_refresh_queries)
+
         f_top.addLayout(row_stream)
 
         # Query selector row
@@ -181,8 +189,12 @@ class CypherStudioMixin:
         self._populate_schema_queries()
         return widget
 
-    def _populate_schema_queries(self):
+    def _populate_schema_queries(self, default_stream: Optional[str] = None):
         """Populates the schema streams and query templates dropdowns dynamically from the GraphEngine."""
+        target_stream = default_stream
+        if target_stream is None and hasattr(self, "combo_query_stream") and self.combo_query_stream:
+            target_stream = self.combo_query_stream.currentData()
+
         self.combo_query_stream.blockSignals(True)
         self.combo_cypher_templates.blockSignals(True)
 
@@ -207,11 +219,19 @@ class CypherStudioMixin:
             streams_map[sid]["count"] += 1
 
         self.combo_query_stream.addItem(f"🌐 All Streams ({len(self._all_schema_queries)})", "all")
-        for sid, sinfo in sorted(streams_map.items(), key=lambda x: x[1]["name"]):
+        selected_idx = 0
+        for idx, (sid, sinfo) in enumerate(sorted(streams_map.items(), key=lambda x: x[1]["name"]), start=1):
             self.combo_query_stream.addItem(
                 f"{sinfo['icon']} {sinfo['name']} ({sinfo['count']})",
                 sid,
             )
+            if target_stream and target_stream == sid:
+                selected_idx = idx
+
+        if selected_idx > 0:
+            self.combo_query_stream.setCurrentIndex(selected_idx)
+        else:
+            self.combo_query_stream.setCurrentIndex(0)
 
         self.combo_query_stream.blockSignals(False)
         self.combo_cypher_templates.blockSignals(False)

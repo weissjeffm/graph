@@ -2,6 +2,7 @@
 Zoomable, Pannable Interactive Graph Canvas with Force-Directed Physics.
 """
 
+import collections
 import math
 from typing import Optional
 
@@ -287,6 +288,37 @@ class GraphView(QGraphicsView):
 
             act_edit = menu.addAction(f"✏️ Inspect & Edit '{item.name}'")
             act_edit.triggered.connect(lambda: self.node_selected.emit(item))
+
+            if hasattr(app, "get_external_neighbors"):
+                ext_nbrs = app.get_external_neighbors(item.node_id)
+                if ext_nbrs:
+                    menu.addSeparator()
+                    num_ext = len(ext_nbrs)
+                    act_load_all = menu.addAction(f"🔍 Load External Neighbors (+{num_ext} in DB)")
+                    act_load_all.triggered.connect(
+                        lambda checked=False, nid=item.node_id: (
+                            app.expand_external_neighbors(nid)
+                            if hasattr(app, "expand_external_neighbors")
+                            else None
+                        )
+                    )
+                    by_rel = collections.defaultdict(list)
+                    for nbr in ext_nbrs:
+                        arrow = "→" if nbr["direction"] == "outgoing" else "←"
+                        key = f"{arrow} :{nbr['relation']} ({nbr['node_type']})"
+                        by_rel[key].append(nbr["node_id"])
+                    if len(by_rel) > 1:
+                        sub_ext = menu.addMenu("▶️ Load Specific External...")
+                        sub_ext.setStyleSheet(menu.styleSheet())
+                        for group_label, nids in sorted(by_rel.items(), key=lambda x: -len(x[1])):
+                            sub_act = sub_ext.addAction(f"{group_label} [{len(nids)}]")
+                            sub_act.triggered.connect(
+                                lambda checked=False, nid=item.node_id, targets=nids: (
+                                    app.expand_external_neighbors(nid, candidate_ids=targets)
+                                    if hasattr(app, "expand_external_neighbors")
+                                    else None
+                                )
+                            )
 
             menu.addSeparator()
             act_connect_self = menu.addAction("➰ Connect to Self (Loop)...")

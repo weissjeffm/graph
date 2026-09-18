@@ -154,6 +154,108 @@
       }
     },
     {
+      "id": "rel_owns",
+      "type": "RelationType",
+      "name": "owns",
+      "properties": {
+        "description": "Universal ownership relationship linking a Person or Organization to an asset, property, account, or resource.",
+        "inverse": "owned_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_part_of",
+      "type": "RelationType",
+      "name": "part_of",
+      "properties": {
+        "aliases": [
+          "component_of",
+          "subpart_of",
+          "member_of_container"
+        ],
+        "description": "Universal composition and containment relationship linking a part, component, file, room, or division to its containing whole.",
+        "inverse": "has_part",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_subclass_of",
+      "type": "RelationType",
+      "name": "subclass_of",
+      "properties": {
+        "aliases": [
+          "is_a",
+          "subtype_of",
+          "specialization_of"
+        ],
+        "description": "Taxonomic relationship declaring that a specialized NodeType or Concept inherits characteristics from a parent NodeType.",
+        "inverse": "has_subclass",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_manages",
+      "type": "RelationType",
+      "name": "manages",
+      "properties": {
+        "aliases": [
+          "administers",
+          "governs",
+          "supervises",
+          "custodies"
+        ],
+        "description": "Universal management, administrative, custodial, or governance relationship.",
+        "inverse": "managed_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_references",
+      "type": "RelationType",
+      "name": "references",
+      "properties": {
+        "aliases": [
+          "refers_to",
+          "cites",
+          "mentions",
+          "applies_to"
+        ],
+        "description": "Universal reference, citation, or applicability relationship.",
+        "inverse": "referenced_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_source",
+      "type": "RelationType",
+      "name": "source",
+      "properties": {
+        "aliases": [
+          "origin",
+          "from_source",
+          "payer"
+        ],
+        "description": "Identifies the source, origin, sender, or debit endpoint of a transfer, event, payment, or data flow.",
+        "inverse": "source_for",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_destination",
+      "type": "RelationType",
+      "name": "destination",
+      "properties": {
+        "aliases": [
+          "target",
+          "to_destination",
+          "payee"
+        ],
+        "description": "Identifies the destination, target, recipient, or credit endpoint of a transfer, event, payment, or data flow.",
+        "inverse": "destination_for",
+        "is_core": true
+      }
+    },
+    {
       "id": "val_list",
       "type": "ValueType",
       "name": "List",

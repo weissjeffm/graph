@@ -84,17 +84,7 @@
         "is_core": true
       }
     },
-    {
-      "id": "rel_references",
-      "type": "RelationType",
-      "name": "references",
-      "properties": {
-        "aliases": ["mentions", "relates_to", "about", "cites"],
-        "description": "Generic topical, informational, or conversational association.",
-        "inverse": "referenced_by",
-        "is_core": true
-      }
-    },
+
     {
       "id": "rel_sent",
       "type": "RelationType",

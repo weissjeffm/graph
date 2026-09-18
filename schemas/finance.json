@@ -1,0 +1,557 @@
+{
+  "name": "Personal Finance & Payments Schema",
+  "description": "Entity schemas and relationship types for banking, financial institutions, crypto wallets, payments, and multi-currency transfers linked to quotes, invoices, and assets.",
+  "stream_id": "stream_schema_finance_v1",
+  "icon": "💰",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_contacts_v1",
+    "stream_schema_people_and_family_v1",
+    "stream_schema_contracts_and_proposals_v1",
+    "stream_schema_filesystem_and_media_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_financial_institution",
+      "type": "NodeType",
+      "name": "FinancialInstitution",
+      "properties": {
+        "aliases": [
+          "Bank",
+          "Brokerage",
+          "Lender",
+          "Depository"
+        ],
+        "description": "Commercial bank, credit union, broker dealer, or cryptocurrency custodian institution.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "institution_type": "string (optional)",
+          "routing_number": "string (optional)",
+          "swift_bic": "string (optional)",
+          "website": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "id": "node_financial_account",
+      "type": "NodeType",
+      "name": "FinancialAccount",
+      "properties": {
+        "aliases": [
+          "BankAccount",
+          "CreditCard",
+          "DepositoryAccount",
+          "CardAccount"
+        ],
+        "description": "Deposit, credit, loan, or investment account held at a financial institution.",
+        "format_string": "$name ($mask)",
+        "fields": {
+          "account_number": "string (optional)",
+          "name": "string (required)",
+          "account_type": "string (optional)",
+          "currency": "string (optional)",
+          "balance": "float (optional)",
+          "mask": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "id": "node_crypto_address",
+      "type": "NodeType",
+      "name": "CryptoAddress",
+      "properties": {
+        "aliases": [
+          "BitcoinAddress",
+          "WalletAddress",
+          "CryptoWallet"
+        ],
+        "description": "Public cryptocurrency address, wallet, or derivation key identifier.",
+        "format_string": "$network: $address",
+        "fields": {
+          "address": "string (required)",
+          "network": "string (required)",
+          "label": "string (optional)",
+          "derivation_path": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "id": "node_payment",
+      "type": "NodeType",
+      "name": "Payment",
+      "properties": {
+        "aliases": [
+          "Transaction",
+          "Disbursement",
+          "TransferEvent",
+          "Remittance"
+        ],
+        "description": "Thin transfer/event node linking source, destination, monetary amount, and underlying purpose.",
+        "format_string": "Payment: $amount $currency ($payment_date)",
+        "fields": {
+          "amount": "float (required)",
+          "currency": "string (required)",
+          "payment_date": "datetime (required)",
+          "payment_method": "string (optional)",
+          "reference_code": "string (optional)",
+          "status": "string (optional)",
+          "description": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "id": "rel_pays_for",
+      "type": "RelationType",
+      "name": "pays_for",
+      "properties": {
+        "aliases": [
+          "settles",
+          "covers_charge",
+          "payment_for"
+        ],
+        "description": "The specific Invoice, Quote, QuoteOption, InsurancePolicy, or RealEstateProperty covered by this Payment.",
+        "inverse": "paid_by",
+        "is_core": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "id": "rel_transferred_to",
+      "type": "DerivedRelation",
+      "name": "transferred_to",
+      "properties": {
+        "description": "Derived direct transfer relationship connecting source directly to destination through an intermediate Payment event node.",
+        "macro_regex": "\\((?P<a>\\w+)\\)-\\[:transferred_to\\]->\\((?P<b>\\w+)\\)",
+        "macro_expansion": "(\\g<a>)<-[:source]-(_gen_pay:Payment)-[:destination]->(\\g<b>)",
+        "inverse": "received_transfer_from",
+        "is_core": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_financial_account",
+      "target_id": "node_financial_institution",
+      "relation": "managed_by",
+      "properties": {
+        "description": "Schema template: FinancialAccount managed_by FinancialInstitution",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_institution",
+      "target_id": "node_financial_account",
+      "relation": "manages",
+      "properties": {
+        "description": "Schema template: FinancialInstitution manages FinancialAccount",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_institution",
+      "target_id": "node_organization",
+      "relation": "subclass_of",
+      "properties": {
+        "description": "Schema taxonomy: FinancialInstitution is a subclass_of Organization",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_financial_account",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Person owns FinancialAccount",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_financial_account",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Organization owns FinancialAccount",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_crypto_address",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Person owns CryptoAddress",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_crypto_address",
+      "relation": "owns",
+      "properties": {
+        "description": "Schema template: Organization owns CryptoAddress",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_financial_account",
+      "relation": "source",
+      "properties": {
+        "description": "Schema template: Payment source FinancialAccount",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_crypto_address",
+      "relation": "source",
+      "properties": {
+        "description": "Schema template: Payment source CryptoAddress",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_person",
+      "relation": "source",
+      "properties": {
+        "description": "Schema template: Payment source Person",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_organization",
+      "relation": "source",
+      "properties": {
+        "description": "Schema template: Payment source Organization",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_financial_account",
+      "relation": "destination",
+      "properties": {
+        "description": "Schema template: Payment destination FinancialAccount",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_crypto_address",
+      "relation": "destination",
+      "properties": {
+        "description": "Schema template: Payment destination CryptoAddress",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_person",
+      "relation": "destination",
+      "properties": {
+        "description": "Schema template: Payment destination Person",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_organization",
+      "relation": "destination",
+      "properties": {
+        "description": "Schema template: Payment destination Organization",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_invoice",
+      "relation": "pays_for",
+      "properties": {
+        "description": "Schema template: Payment pays_for Invoice",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_quote",
+      "relation": "pays_for",
+      "properties": {
+        "description": "Schema template: Payment pays_for Quote",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_quote_option",
+      "relation": "pays_for",
+      "properties": {
+        "description": "Schema template: Payment pays_for QuoteOption",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "node_document",
+      "relation": "evidenced_by",
+      "properties": {
+        "description": "Schema template: Payment evidenced_by Document",
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_institution",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_institution",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "institution_type",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_institution",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "routing_number",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_institution",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "swift_bic",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_institution",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "website",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_account",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "account_number",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_account",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_account",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "account_type",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_account",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_account",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "balance",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_financial_account",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "mask",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_crypto_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "address",
+        "required": true,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_crypto_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "network",
+        "required": true,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_crypto_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "label",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_crypto_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "derivation_path",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "amount",
+        "required": true,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": true,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "payment_date",
+        "required": true,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "payment_method",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "reference_code",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    },
+    {
+      "source_id": "node_payment",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_finance_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_finance_payments_by_purpose",
+      "name": "Payments by Purpose and Accounts",
+      "description": "Traverse payments, what they paid for (quote, invoice, line item), and the source/destination accounts.",
+      "params": {},
+      "cypher": "MATCH (pay:Payment)-[:pays_for]->(item)\nMATCH (pay)-[:source]->(src)\nMATCH (pay)-[:destination]->(dst)\nRETURN pay.payment_date AS date, pay.amount AS amount, pay.currency AS currency, item.type AS purpose_type, item.name AS item_name, src.name AS from_account, dst.name AS to_payee"
+    },
+    {
+      "id": "query_finance_direct_transfers",
+      "name": "Transfers Between Accounts and Wallets",
+      "description": "Find direct transfers between funding sources and receiving destinations.",
+      "params": {},
+      "cypher": "MATCH (pay:Payment)-[:source]->(src)\nMATCH (pay)-[:destination]->(dst)\nRETURN src.name AS sender, dst.name AS recipient, pay.amount AS amount, pay.currency AS currency, pay.payment_date AS date, pay.payment_method AS method"
+    },
+    {
+      "id": "query_finance_accounts_by_institution",
+      "name": "Accounts by Financial Institution",
+      "description": "Group financial accounts and balances by holding institution and owner.",
+      "params": {},
+      "cypher": "MATCH (acc:FinancialAccount)-[:managed_by]->(inst:FinancialInstitution)\nOPTIONAL MATCH (owner:Person)-[:owns]->(acc)\nRETURN owner.name AS owner, inst.name AS institution, acc.name AS account_name, acc.account_type AS type, acc.balance AS balance, acc.currency AS currency"
+    }
+  ]
+}

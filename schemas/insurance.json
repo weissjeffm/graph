@@ -1,0 +1,512 @@
+{
+  "name": "Insurance Policies & Quotes Schema",
+  "description": "Entity schemas and relationship types for underwriting quotes, insurance policies, coverage line items, deductibles, and insured parties/assets.",
+  "stream_id": "stream_schema_insurance_v1",
+  "icon": "🛡️",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_contacts_v1",
+    "stream_schema_people_and_family_v1",
+    "stream_schema_contracts_and_proposals_v1",
+    "stream_schema_filesystem_and_media_v1",
+    "stream_schema_property_and_assets_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_insurance_quote",
+      "type": "NodeType",
+      "name": "InsuranceQuote",
+      "properties": {
+        "aliases": [
+          "PremiumQuote",
+          "PolicyEstimate",
+          "UnderwritingQuote"
+        ],
+        "description": "Underwriting quote for property, casualty, liability, or umbrella insurance.",
+        "format_string": "$policy_type Quote #$quote_number ($annual_premium $currency)",
+        "fields": {
+          "quote_number": "string (required)",
+          "policy_type": "string (optional)",
+          "annual_premium": "float (optional)",
+          "currency": "string (optional)",
+          "effective_date": "datetime (optional)",
+          "expiration_date": "datetime (optional)",
+          "status": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "node_insurance_policy",
+      "type": "NodeType",
+      "name": "InsurancePolicy",
+      "properties": {
+        "aliases": [
+          "Policy",
+          "CoveragePolicy",
+          "UnderwrittenPolicy"
+        ],
+        "description": "Active or historical bound insurance policy.",
+        "format_string": "$policy_type Policy #$policy_number",
+        "fields": {
+          "policy_number": "string (required)",
+          "policy_type": "string (optional)",
+          "annual_premium": "float (optional)",
+          "currency": "string (optional)",
+          "start_date": "datetime (optional)",
+          "end_date": "datetime (optional)",
+          "status": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "node_coverage",
+      "type": "NodeType",
+      "name": "Coverage",
+      "properties": {
+        "aliases": [
+          "CoverageItem",
+          "InsuranceCoverage",
+          "PolicyLimit",
+          "Endorsement"
+        ],
+        "description": "Specific coverage category, loss limit amount, and deductible.",
+        "format_string": "$coverage_type: Limit $limit_amount $currency (Ded: $deductible)",
+        "fields": {
+          "coverage_type": "string (required)",
+          "limit_amount": "float (required)",
+          "currency": "string (optional)",
+          "deductible": "float (optional)",
+          "description": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "rel_underwritten_by",
+      "type": "RelationType",
+      "name": "underwritten_by",
+      "properties": {
+        "aliases": [
+          "carrier",
+          "insured_by_carrier"
+        ],
+        "description": "The underwriting insurance carrier organization guaranteeing the policy or quote.",
+        "inverse": "underwrites",
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "rel_brokered_by",
+      "type": "RelationType",
+      "name": "brokered_by",
+      "properties": {
+        "aliases": [
+          "agency",
+          "serviced_by_broker"
+        ],
+        "description": "The independent insurance agency or broker servicing the quote or policy.",
+        "inverse": "brokers",
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "rel_insures_person",
+      "type": "RelationType",
+      "name": "insures_person",
+      "properties": {
+        "aliases": [
+          "named_insured",
+          "covers_person"
+        ],
+        "description": "Connects an insurance policy or quote to the named insured Person.",
+        "inverse": "insured_under",
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "rel_insures_asset",
+      "type": "RelationType",
+      "name": "insures_asset",
+      "properties": {
+        "aliases": [
+          "covers_property",
+          "insured_item"
+        ],
+        "description": "Connects an insurance policy or quote to the insured RealEstateProperty or Structure.",
+        "inverse": "insured_by",
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "id": "rel_has_coverage",
+      "type": "RelationType",
+      "name": "has_coverage",
+      "properties": {
+        "aliases": [
+          "provides_coverage",
+          "coverage_limit"
+        ],
+        "description": "Decomposes an insurance policy or quote into individual Coverage limits and deductibles.",
+        "inverse": "coverage_of",
+        "is_core": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "node_organization",
+      "relation": "underwritten_by",
+      "properties": {
+        "description": "Schema template: InsuranceQuote underwritten_by Organization",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "node_organization",
+      "relation": "brokered_by",
+      "properties": {
+        "description": "Schema template: InsuranceQuote brokered_by Organization",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "node_person",
+      "relation": "insures_person",
+      "properties": {
+        "description": "Schema template: InsuranceQuote insures_person Person",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "node_real_estate_property",
+      "relation": "insures_asset",
+      "properties": {
+        "description": "Schema template: InsuranceQuote insures_asset RealEstateProperty",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "node_coverage",
+      "relation": "has_coverage",
+      "properties": {
+        "description": "Schema template: InsuranceQuote has_coverage Coverage",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "node_organization",
+      "relation": "underwritten_by",
+      "properties": {
+        "description": "Schema template: InsurancePolicy underwritten_by Organization",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "node_organization",
+      "relation": "brokered_by",
+      "properties": {
+        "description": "Schema template: InsurancePolicy brokered_by Organization",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "node_person",
+      "relation": "insures_person",
+      "properties": {
+        "description": "Schema template: InsurancePolicy insures_person Person",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "node_real_estate_property",
+      "relation": "insures_asset",
+      "properties": {
+        "description": "Schema template: InsurancePolicy insures_asset RealEstateProperty",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "node_coverage",
+      "relation": "has_coverage",
+      "properties": {
+        "description": "Schema template: InsurancePolicy has_coverage Coverage",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_coverage",
+      "target_id": "node_insurance_quote",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Coverage is part_of InsuranceQuote",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_coverage",
+      "target_id": "node_insurance_policy",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Coverage is part_of InsurancePolicy",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "node_document",
+      "relation": "evidenced_by",
+      "properties": {
+        "description": "Schema template: InsuranceQuote evidenced_by Document",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "node_document",
+      "relation": "evidenced_by",
+      "properties": {
+        "description": "Schema template: InsurancePolicy evidenced_by Document",
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "quote_number",
+        "required": true,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "policy_type",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "annual_premium",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "effective_date",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "expiration_date",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_quote",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "policy_number",
+        "required": true,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "policy_type",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "annual_premium",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "start_date",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "end_date",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_insurance_policy",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_coverage",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "coverage_type",
+        "required": true,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_coverage",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "limit_amount",
+        "required": true,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_coverage",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "currency",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_coverage",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "deductible",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    },
+    {
+      "source_id": "node_coverage",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_insurance_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_insurance_policy_coverage_breakdown",
+      "name": "Coverage Breakdown by Quote Number",
+      "description": "Inspect individual coverage limits, deductibles, and categories for a quote.",
+      "params": {
+        "quote_number": {
+          "type": "string",
+          "default": "004-979-46-55",
+          "description": "Insurance quote number"
+        }
+      },
+      "cypher": "MATCH (q:InsuranceQuote)-[:has_coverage]->(c:Coverage)\nWHERE q.quote_number = $quote_number\nRETURN q.policy_type AS policy_type, c.coverage_type AS coverage_type, c.limit_amount AS limit_amount, c.deductible AS deductible, c.currency AS currency"
+    },
+    {
+      "id": "query_insurance_policies_by_property",
+      "name": "Insurance Coverage by Property",
+      "description": "Find insurance policies and quotes that insure a real estate property.",
+      "params": {},
+      "cypher": "MATCH (p:RealEstateProperty)<-[:insures_asset]-(pol)\nMATCH (pol)-[:underwritten_by]->(carrier:Organization)\nRETURN p.name AS property, pol.type AS agreement_type, pol.annual_premium AS premium, carrier.name AS carrier"
+    },
+    {
+      "id": "query_insurance_carriers_and_brokers",
+      "name": "Insurance Carrier and Broker Network",
+      "description": "Explore the underwriting carriers and servicing brokers for policies and quotes.",
+      "params": {},
+      "cypher": "MATCH (pol)-[:underwritten_by]->(carrier:Organization)\nOPTIONAL MATCH (pol)-[:brokered_by]->(broker:Organization)\nRETURN pol.quote_number AS quote_number, pol.policy_number AS policy_number, carrier.name AS underwriter, broker.name AS broker"
+    }
+  ]
+}

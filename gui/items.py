@@ -33,6 +33,8 @@ class NodeItem(QGraphicsItem):
         self.is_collapsed = False
         self.collapsed_node_ids: Set[str] = set()
         self.total_cluster_count = 1
+        self.is_external_boundary = bool(properties.get("is_external_boundary", False))
+        self.is_external_cluster = False
 
         self.velocity = QPointF(0, 0)
         self.is_pinned: bool = False
@@ -45,11 +47,16 @@ class NodeItem(QGraphicsItem):
         self._update_tooltip()
 
     def _update_tooltip(self):
-        tt = f"[{self.node_type}] {self.name}\nID: {self.node_id}"
+        prefix = "[External Boundary] " if getattr(self, "is_external_boundary", False) else ""
+        tt = f"{prefix}[{self.node_type}] {self.name}\nID: {self.node_id}"
         if self.is_collapsed:
             hidden_count = len(self.collapsed_node_ids)
-            tt += f"\n📦 Collapsed Cluster: {hidden_count} hidden"
-            tt += "\n(Double-click: expand 10 | Right-click: options)"
+            if getattr(self, "is_external_cluster", False):
+                tt += f"\n📦 Collapsed Boundary: {hidden_count} external node(s) outside current view"
+                tt += "\n(Double-click: expand | Right-click: options)"
+            else:
+                tt += f"\n📦 Collapsed Cluster: {hidden_count} hidden"
+                tt += "\n(Double-click: expand 10 | Right-click: options)"
         else:
             if "timestamp" in self.properties:
                 tt += f"\nTime: {self.properties['timestamp']}"
@@ -97,7 +104,8 @@ class NodeItem(QGraphicsItem):
 
         # Concentric Outer Ring for Collapsed Cluster
         if self.is_collapsed:
-            outer_pen = QPen(QColor("#F59E0B"), 2.2, Qt.DashLine)
+            ring_color = QColor("#38BDF8") if getattr(self, "is_external_cluster", False) else QColor("#F59E0B")
+            outer_pen = QPen(ring_color, 2.2, Qt.DashLine)
             painter.setPen(outer_pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawEllipse(QPointF(0, 0), self.radius + 6.0, self.radius + 6.0)
@@ -107,7 +115,10 @@ class NodeItem(QGraphicsItem):
         is_dash_border = False
         border_color = QColor("#1F2937")
 
-        if self.node_type == "ValueType":
+        if getattr(self, "is_external_boundary", False):
+            is_dash_border = True
+            border_color = QColor("#38BDF8")
+        elif self.node_type == "ValueType":
             if self.properties.get("is_generic") is True:
                 base_color = QColor("#7C3AED")  # Deep Violet for generic constructors (List, Set, Map)
                 is_dash_border = True
@@ -128,7 +139,9 @@ class NodeItem(QGraphicsItem):
         if self.isSelected() or self.is_highlighted:
             pen = QPen(QColor("#FFFFFF"), 3.5, Qt.SolidLine)
         elif self.is_collapsed:
-            pen = QPen(QColor("#FBBF24"), 2.2, Qt.SolidLine)
+            pen = QPen(QColor("#38BDF8") if getattr(self, "is_external_cluster", False) else QColor("#FBBF24"), 2.2, Qt.SolidLine)
+        elif getattr(self, "is_external_boundary", False):
+            pen = QPen(QColor("#38BDF8"), 2.2, Qt.DashLine)
         elif is_dash_border:
             pen = QPen(border_color, 2.2, Qt.DashLine)
         else:
@@ -154,14 +167,19 @@ class NodeItem(QGraphicsItem):
         # 4. Energy Score Badge or Collapsed Cluster Badge
         if self.is_collapsed:
             badge_rect = QRectF(-self.radius - 14, self.radius + 4, 2 * self.radius + 28, 18)
-            painter.setPen(QPen(QColor("#F59E0B"), 1.2))
+            border_c = QColor("#0284C7") if getattr(self, "is_external_cluster", False) else QColor("#F59E0B")
+            text_c = QColor("#38BDF8") if getattr(self, "is_external_cluster", False) else QColor("#FBBF24")
+            painter.setPen(QPen(border_c, 1.2))
             painter.setBrush(QBrush(QColor(15, 23, 42, 235)))
             painter.drawRoundedRect(badge_rect, 4, 4)
 
-            painter.setPen(QColor("#FBBF24"))
+            painter.setPen(text_c)
             badge_font = QFont("Sans-Serif", 7, QFont.Bold)
             painter.setFont(badge_font)
-            badge_str = f"📦 +{len(self.collapsed_node_ids)} hidden"
+            if getattr(self, "is_external_cluster", False):
+                badge_str = f"📦 +{len(self.collapsed_node_ids)} external"
+            else:
+                badge_str = f"📦 +{len(self.collapsed_node_ids)} hidden"
             painter.drawText(badge_rect, Qt.AlignCenter, badge_str)
         elif self.energy > 0:
             painter.setPen(QColor("#FBBF24"))

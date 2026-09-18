@@ -203,6 +203,25 @@ class InspectorMixin:
         self.list_neighbors.customContextMenuRequested.connect(self._on_neighbors_context_menu)
         layout_neighbors.addWidget(self.list_neighbors)
 
+        self.btn_load_ext_neighbors = QPushButton("🔍 Load External Neighbors from DB")
+        self.btn_load_ext_neighbors.setToolTip("Query database for connected nodes outside current view and load them onto canvas")
+        self.btn_load_ext_neighbors.setStyleSheet("""
+            QPushButton {
+                background-color: #0284C7;
+                color: white;
+                font-weight: bold;
+                border: 1px solid #0369A1;
+                border-radius: 4px;
+                padding: 6px 10px;
+                font-size: 11px;
+            }
+            QPushButton:hover { background-color: #0EA5E9; }
+            QPushButton:pressed { background-color: #0369A1; }
+        """)
+        self.btn_load_ext_neighbors.clicked.connect(self._on_load_external_neighbors_clicked)
+        self.btn_load_ext_neighbors.setVisible(False)
+        layout_neighbors.addWidget(self.btn_load_ext_neighbors)
+
         self.inspector_node_tabs.addTab(tab_neighbors, "🔗 Neighbors (0)")
 
         layout.addWidget(self.inspector_node_tabs)
@@ -419,6 +438,22 @@ class InspectorMixin:
                 )
             else:
                 self.lbl_cluster_status.setText(f"Connected: {len(db_edges)} relation(s)")
+
+        if hasattr(self, "btn_load_ext_neighbors"):
+            ext_nbrs = self.get_external_neighbors(nid) if hasattr(self, "get_external_neighbors") else []
+            if ext_nbrs:
+                self.btn_load_ext_neighbors.setText(f"🔍 Load External Neighbors from DB (+{len(ext_nbrs)})")
+                self.btn_load_ext_neighbors.setVisible(True)
+            else:
+                self.btn_load_ext_neighbors.setVisible(False)
+
+    def _on_load_external_neighbors_clicked(self):
+        if not self.selected_node_item:
+            return
+        if hasattr(self, "expand_external_neighbors"):
+            added = self.expand_external_neighbors(self.selected_node_item.node_id)
+            if added:
+                self._on_node_selected(self.selected_node_item)
 
     def _on_edge_selected(self, edge_item: Optional[EdgeItem]):
         self.selected_edge_item = edge_item
@@ -689,6 +724,7 @@ class InspectorMixin:
             self.view.centerOn(node)
         else:
             # If the neighbor is currently collapsed inside a cluster, expand that cluster and select the node
+            expanded = False
             for hub_id, cluster_ids in list(self.collapsed_clusters.items()):
                 if target_id in cluster_ids:
                     self.expand_node(hub_id)
@@ -698,7 +734,17 @@ class InspectorMixin:
                         expanded_node.setSelected(True)
                         self._on_node_selected(expanded_node)
                         self.view.centerOn(expanded_node)
+                    expanded = True
                     break
+
+            if not expanded and hasattr(self, "expand_external_neighbors") and self.selected_node_item:
+                self.expand_external_neighbors(self.selected_node_item.node_id, candidate_ids=[target_id])
+                expanded_node = self.node_items_map.get(target_id)
+                if expanded_node:
+                    self.scene.clearSelection()
+                    expanded_node.setSelected(True)
+                    self._on_node_selected(expanded_node)
+                    self.view.centerOn(expanded_node)
 
     def _on_add_connection_clicked(self):
         if not self.selected_node_item:

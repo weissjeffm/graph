@@ -6,10 +6,12 @@ Coordinates toolbar controls, stream filtering, canvas viewports, and dock mixin
 import collections
 import json
 import math
+import os
 import sys
 from typing import Dict, List, Optional, Set
 
-from PySide6.QtCore import QPointF, Qt, QTimer
+from PySide6.QtCore import QEvent, QFileSystemWatcher, QPointF, Qt, QTimer
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -129,9 +131,8 @@ class GraphExplorerApp(
         self.current_view_mode: str = "data"
         self.current_subgraph_node_ids: Optional[Set[str]] = None
         self.current_subgraph_edge_ids: Optional[Set[int]] = None
-        self._display_capped: bool = False
-
         self._init_ui()
+        self._init_db_change_watcher()
         self.load_graph_data(mode="data")
 
     def _populate_stream_combo(self, default_stream: Optional[str] = None):
@@ -244,6 +245,12 @@ class GraphExplorerApp(
         relayout_btn.clicked.connect(self._on_relayout_clicked)
         row1.addWidget(relayout_btn)
 
+        refresh_btn = QPushButton("🔄 Refresh")
+        refresh_btn.setObjectName("secondaryBtn")
+        refresh_btn.setToolTip("Reload graph, schemas, and queries from database (F5 / Ctrl+R)")
+        refresh_btn.clicked.connect(lambda: self.refresh_from_db(force_reload=True))
+        row1.addWidget(refresh_btn)
+
         toolbar_container.addLayout(row1)
 
         # Row 2: Visibility Filters and Hub Clustering
@@ -326,6 +333,26 @@ class GraphExplorerApp(
         self.spin_max_nodes.valueChanged.connect(lambda: self.load_graph_data(mode=self._current_mode()))
         row2.addWidget(self.spin_max_nodes)
 
+        row2.addSpacing(8)
+
+        lbl_boundary = QLabel("Boundary:")
+        lbl_boundary.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        row2.addWidget(lbl_boundary)
+
+        self.combo_boundary = QComboBox()
+        self.combo_boundary.setStyleSheet("font-size: 11px;")
+        self.combo_boundary.addItem("📦 Collapsed", "collapsed")
+        self.combo_boundary.addItem("👁️ Visible", "visible")
+        self.combo_boundary.addItem("🚫 Hidden", "hidden")
+        self.combo_boundary.setToolTip(
+            "Boundary nodes connected across schema streams or filters:\n"
+            "• Collapsed: badge external nodes (+N external) into the hub node for 1-click on-demand expansion\n"
+            "• Visible: show connected external boundary nodes directly with dashed sky-blue outlines\n"
+            "• Hidden: hide external boundary nodes completely"
+        )
+        self.combo_boundary.currentIndexChanged.connect(lambda: self.load_graph_data(mode=self._current_mode()))
+        row2.addWidget(self.combo_boundary)
+
         row2.addStretch()
         toolbar_container.addLayout(row2)
 
@@ -386,6 +413,120 @@ class GraphExplorerApp(
         self.lbl_canvas_status.setMinimumWidth(50)
         self.lbl_canvas_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         status_bar.addWidget(self.lbl_canvas_status, 1)
+
+        # 4. Global Shortcuts for Refreshing Database State
+        self._shortcut_f5 = QShortcut(QKeySequence("F5"), self)
+        self._shortcut_f5.activated.connect(lambda: self.refresh_from_db(force_reload=True))
+        self._shortcut_ctrl_r = QShortcut(QKeySequence("Ctrl+R"), self)
+        self._shortcut_ctrl_r.activated.connect(lambda: self.refresh_from_db(force_reload=True))
+
+    def _init_db_change_watcher(self):
+        """Initializes automatic SQLite database change detection and filesystem monitoring."""
+        # 1. Initialize data_version baseline
+        self._last_data_version: Optional[int] = None
+        try:
+            row = self.engine.conn.execute("PRAGMA data_version;").fetchone()
+            if row:
+                self._last_data_version = row[0]
+        except Exception:
+            pass
+
+        # 2. Debounce timer for refreshing (consolidates rapid updates)
+        self._debounce_refresh_timer = QTimer(self)
+        self._debounce_refresh_timer.setSingleShot(True)
+        self._debounce_refresh_timer.timeout.connect(lambda: self.refresh_from_db(force_reload=False))
+
+        # 3. Periodic polling timer for PRAGMA data_version (every 1000ms)
+        self._db_poll_timer = QTimer(self)
+        self._db_poll_timer.setInterval(1000)
+        self._db_poll_timer.timeout.connect(self._check_db_data_version)
+        self._db_poll_timer.start()
+
+        # 4. QFileSystemWatcher on database file & WAL file
+        self._fs_watcher = QFileSystemWatcher(self)
+        if self.db_path and os.path.exists(self.db_path):
+            abs_db = os.path.abspath(self.db_path)
+            self._fs_watcher.addPath(abs_db)
+            abs_wal = abs_db + "-wal"
+            if os.path.exists(abs_wal):
+                self._fs_watcher.addPath(abs_wal)
+            self._fs_watcher.fileChanged.connect(self._on_db_file_changed)
+
+    def _check_db_data_version(self):
+        """Polls SQLite's internal PRAGMA data_version to detect commits from other processes."""
+        try:
+            row = self.engine.conn.execute("PRAGMA data_version;").fetchone()
+            if not row:
+                return
+            current_version = row[0]
+            if self._last_data_version is None:
+                self._last_data_version = current_version
+            elif current_version != self._last_data_version:
+                self._last_data_version = current_version
+                self._debounce_refresh_timer.start(250)
+        except Exception:
+            pass
+
+    def _on_db_file_changed(self, path: str):
+        """Handles filesystem notification when the database file is touched or modified."""
+        if os.path.exists(path) and path not in self._fs_watcher.files():
+            self._fs_watcher.addPath(path)
+        self._check_db_data_version()
+
+    def changeEvent(self, event):
+        """Checks for database updates when application window gains focus."""
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self._check_db_data_version()
+        super().changeEvent(event)
+
+    def _refresh_inspector_types(self):
+        """Refreshes the node type selector in the Inspector dock."""
+        if hasattr(self, "edit_node_type") and self.edit_node_type:
+            curr = self.edit_node_type.currentText()
+            self.edit_node_type.blockSignals(True)
+            self.edit_node_type.clear()
+            self.edit_node_type.addItems(self.engine.get_schema_vocabulary()["node_types"])
+            idx = self.edit_node_type.findText(curr)
+            if idx >= 0:
+                self.edit_node_type.setCurrentIndex(idx)
+            self.edit_node_type.blockSignals(False)
+
+    def refresh_from_db(self, force_reload: bool = False):
+        """Refreshes schema vocabulary, macros, stream dropdown, and canvas data from SQLite."""
+        try:
+            row = self.engine.conn.execute("PRAGMA data_version;").fetchone()
+            if row:
+                self._last_data_version = row[0]
+        except Exception:
+            pass
+
+        # Invalidate and reload engine relation, macro, and format caches
+        self.engine.refresh_relation_cache()
+        self.engine.refresh_macro_cache()
+        self.engine.refresh_format_cache()
+
+        # Repopulate schema streams dropdown (preserving current selection)
+        current_stream = None
+        combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
+        if combo:
+            current_stream = combo.currentData()
+        self._populate_stream_combo(default_stream=current_stream)
+
+        # Reload graph canvas data
+        self.load_graph_data(mode=self._current_mode())
+
+        # Refresh Cypher Studio if active/initialized
+        if hasattr(self, "combo_query_stream") and self.combo_query_stream:
+            self._populate_schema_queries()
+
+        # Refresh Inspector node types
+        self._refresh_inspector_types()
+
+        # Temporary visual feedback in status bar
+        if hasattr(self, "lbl_canvas_status") and self.lbl_canvas_status:
+            cur_txt = self.lbl_canvas_status.text()
+            if "• 🔄" not in cur_txt:
+                self.lbl_canvas_status.setText(f"{cur_txt}  •  🔄 Refreshed from DB")
 
     def _on_relayout_clicked(self):
         for item in self.scene.items():
@@ -514,17 +655,12 @@ class GraphExplorerApp(
                 if core_types:
                     placeholders = ",".join("?" for _ in core_types)
                     sql_nodes = f"""
-                        WITH core AS (
-                            SELECT id FROM nodes WHERE type IN ({placeholders})
-                        ),
-                        boundary AS (
-                            SELECT target_id AS id FROM edges WHERE source_id IN (SELECT id FROM core)
-                        )
                         SELECT id, type, name, properties FROM nodes
-                        WHERE (id IN (SELECT id FROM core) OR id IN (SELECT id FROM boundary))
-                          AND type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery');
+                        WHERE type IN ({placeholders})
+                          AND type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery')
+                          AND (? OR type != 'Message');
                     """
-                    node_rows = self.engine.conn.execute(sql_nodes, core_types).fetchall()
+                    node_rows = self.engine.conn.execute(sql_nodes, core_types + [1 if show_msgs else 0]).fetchall()
                 else:
                     node_rows = []
             else:
@@ -540,14 +676,8 @@ class GraphExplorerApp(
                 if core_types:
                     placeholders = ",".join("?" for _ in core_types)
                     sql_nodes = f"""
-                        WITH core AS (
-                            SELECT id FROM nodes WHERE type IN ({placeholders}) OR id = ?
-                        ),
-                        boundary AS (
-                            SELECT target_id AS id FROM edges WHERE source_id IN (SELECT id FROM core)
-                        )
                         SELECT id, type, name, properties FROM nodes
-                        WHERE id IN (SELECT id FROM core) OR id IN (SELECT id FROM boundary);
+                        WHERE type IN ({placeholders}) OR id = ?;
                     """
                     node_rows = self.engine.conn.execute(sql_nodes, core_types + [stream_id]).fetchall()
                 else:
@@ -556,6 +686,105 @@ class GraphExplorerApp(
                     ).fetchall()
             else:
                 node_rows = self.engine.conn.execute("SELECT id, type, name, properties FROM nodes;").fetchall()
+
+        # Boundary Nodes & Cross-Stream Edge Handling
+        self.boundary_node_ids = set()
+        self.boundary_clusters = collections.defaultdict(set)
+        boundary_mode = self.combo_boundary.currentData() if hasattr(self, "combo_boundary") else "collapsed"
+
+        b_nodes_dict = {}
+        if stream_id and boundary_mode != "hidden" and node_rows:
+            if mode == "schema":
+                sql_b = """
+                    WITH stream_types AS (
+                        SELECT target_id AS id FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation')
+                    ),
+                    core AS (
+                        SELECT id FROM stream_types
+                        UNION
+                        SELECT ? AS id
+                        UNION
+                        SELECT target_id AS id FROM edges WHERE source_id IN (SELECT id FROM stream_types) AND relation = 'has_field'
+                    )
+                    SELECT DISTINCT
+                        e.id as edge_id, e.source_id, e.target_id, e.relation, e.properties as edge_props,
+                        n.id as node_id, n.type as node_type, n.name as node_name, n.properties as node_props
+                    FROM edges e
+                    JOIN nodes n ON (n.id = CASE WHEN e.source_id IN (SELECT id FROM stream_types) THEN e.target_id ELSE e.source_id END)
+                    WHERE (e.source_id IN (SELECT id FROM stream_types) OR e.target_id IN (SELECT id FROM stream_types))
+                      AND n.id NOT IN (SELECT id FROM core)
+                      AND n.type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type')
+                      AND (? OR (json_extract(n.properties, '$.primitive') IS NULL OR json_extract(n.properties, '$.primitive') = 0));
+                """
+                b_rows = self.engine.conn.execute(sql_b, (stream_id, stream_id, 1 if show_prim else 0)).fetchall()
+                for br in b_rows:
+                    bid = br["node_id"]
+                    self.boundary_node_ids.add(bid)
+                    b_nodes_dict[bid] = {
+                        "id": bid,
+                        "type": br["node_type"],
+                        "name": br["node_name"],
+                        "properties": br["node_props"],
+                    }
+                    hub_id = br["source_id"] if br["target_id"] == bid else br["target_id"]
+                    self.boundary_clusters[hub_id].add(bid)
+
+            elif mode == "data" and core_types:
+                core_ph = ",".join("?" for _ in core_types)
+                sql_b = f"""
+                    WITH core AS (
+                        SELECT id FROM nodes WHERE type IN ({core_ph})
+                    )
+                    SELECT DISTINCT
+                        e.id as edge_id, e.source_id, e.target_id, e.relation, e.properties as edge_props,
+                        n.id as node_id, n.type as node_type, n.name as node_name, n.properties as node_props
+                    FROM edges e
+                    JOIN nodes n ON (n.id = CASE WHEN e.source_id IN (SELECT id FROM core) THEN e.target_id ELSE e.source_id END)
+                    WHERE (e.source_id IN (SELECT id FROM core) OR e.target_id IN (SELECT id FROM core))
+                      AND n.id NOT IN (SELECT id FROM core)
+                      AND n.type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery')
+                      AND (? OR n.type != 'Message');
+                """
+                b_rows = self.engine.conn.execute(sql_b, core_types + [1 if show_msgs else 0]).fetchall()
+                for br in b_rows:
+                    bid = br["node_id"]
+                    self.boundary_node_ids.add(bid)
+                    b_nodes_dict[bid] = {
+                        "id": bid,
+                        "type": br["node_type"],
+                        "name": br["node_name"],
+                        "properties": br["node_props"],
+                    }
+                    hub_id = br["source_id"] if br["target_id"] == bid else br["target_id"]
+                    self.boundary_clusters[hub_id].add(bid)
+
+            elif mode == "all":
+                core_ids = [r["id"] for r in node_rows]
+                core_ph = ",".join("?" for _ in core_ids)
+                sql_b = f"""
+                    SELECT DISTINCT
+                        e.id as edge_id, e.source_id, e.target_id, e.relation, e.properties as edge_props,
+                        n.id as node_id, n.type as node_type, n.name as node_name, n.properties as node_props
+                    FROM edges e
+                    JOIN nodes n ON (n.id = CASE WHEN e.source_id IN ({core_ph}) THEN e.target_id ELSE e.source_id END)
+                    WHERE (e.source_id IN ({core_ph}) OR e.target_id IN ({core_ph}))
+                      AND n.id NOT IN ({core_ph});
+                """
+                b_rows = self.engine.conn.execute(sql_b, core_ids + core_ids + core_ids).fetchall()
+                for br in b_rows:
+                    bid = br["node_id"]
+                    self.boundary_node_ids.add(bid)
+                    b_nodes_dict[bid] = {
+                        "id": bid,
+                        "type": br["node_type"],
+                        "name": br["node_name"],
+                        "properties": br["node_props"],
+                    }
+                    hub_id = br["source_id"] if br["target_id"] == bid else br["target_id"]
+                    self.boundary_clusters[hub_id].add(bid)
+
+        if boundary_mode == "visible":
+            node_rows = list(node_rows) + list(b_nodes_dict.values())
 
         max_limit = self.spin_max_nodes.value() if hasattr(self, "spin_max_nodes") else self.MAX_CANVAS_NODES
         total_matching = len(node_rows)
@@ -599,6 +828,8 @@ class GraphExplorerApp(
 
         # Cache complete graph in memory
         self.all_node_rows = {r["id"]: dict(r) for r in node_rows}
+        for bid, b_data in b_nodes_dict.items():
+            self.all_node_rows[bid] = b_data
         self.all_edge_rows = [dict(r) for r in edge_rows]
 
         # 3. Adjacency & Degree mapping for active nodes
@@ -613,14 +844,21 @@ class GraphExplorerApp(
                 degree[s] += 1
                 degree[t] += 1
 
-        # 4. Progressive Hub Auto-Collapse (Dense hubs with active degree > threshold collapse spokes)
+        # 4. Hub Auto-Collapse & Boundary Clustering
+        hidden_node_ids = set()
+        if boundary_mode == "collapsed":
+            for hub_id, c_ids in self.boundary_clusters.items():
+                if hub_id not in self.collapsed_clusters:
+                    self.collapsed_clusters[hub_id] = set()
+                self.collapsed_clusters[hub_id].update(c_ids)
+                hidden_node_ids.update(c_ids)
+
         auto_col = (
             getattr(self, "chk_auto_collapse", None) is not None
             and self.chk_auto_collapse.isChecked()
             and mode != "schema"
         )
         thresh = self.spin_collapse_thresh.value() if hasattr(self, "spin_collapse_thresh") else 10
-        hidden_node_ids = set()
 
         if auto_col:
             hub_candidates = sorted(
@@ -649,7 +887,9 @@ class GraphExplorerApp(
                         to_hide.update(nlist[initial_shown:])
 
                 if to_hide:
-                    self.collapsed_clusters[hub_id] = to_hide
+                    if hub_id not in self.collapsed_clusters:
+                        self.collapsed_clusters[hub_id] = set()
+                    self.collapsed_clusters[hub_id].update(to_hide)
                     hidden_node_ids.update(to_hide)
 
         # 5. Determine visible nodes
@@ -695,12 +935,21 @@ class GraphExplorerApp(
                 node_item.is_collapsed = True
                 node_item.collapsed_node_ids = set(self.collapsed_clusters[r["id"]])
                 node_item.total_cluster_count = len(node_item.collapsed_node_ids)
+                if r["id"] in getattr(self, "boundary_clusters", {}):
+                    node_item.is_external_cluster = True
                 node_item._update_tooltip()
+
+            if r["id"] in getattr(self, "boundary_node_ids", set()):
+                node_item.is_external_boundary = True
 
             self.scene.addItem(node_item)
             self.node_items_map[r["id"]] = node_item
 
-            disp_badge = f" [📦 +{len(node_item.collapsed_node_ids)}]" if node_item.is_collapsed else ""
+            if node_item.is_collapsed:
+                ext_str = " external" if getattr(node_item, "is_external_cluster", False) else ""
+                disp_badge = f" [📦 +{len(node_item.collapsed_node_ids)}{ext_str}]"
+            else:
+                disp_badge = ""
             item_widget = QListWidgetItem(f"[{r['type']}] {computed_name}{disp_badge} ({r['id']})")
             item_widget.setData(Qt.UserRole, r["id"])
             self.list_anchor_select.addItem(item_widget)

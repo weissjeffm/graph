@@ -50,17 +50,7 @@
         "is_core": true
       }
     },
-    {
-      "id": "rel_part_of",
-      "type": "RelationType",
-      "name": "part_of",
-      "properties": {
-        "aliases": ["subpart_of", "component_of", "member_of_container"],
-        "description": "Universal whole-part mereological containment relation.",
-        "inverse": "has_part",
-        "is_core": true
-      }
-    },
+
     {
       "id": "rel_reachable_by",
       "type": "RelationType",

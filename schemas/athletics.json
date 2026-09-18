@@ -57,17 +57,7 @@
         "is_core": true
       }
     },
-    {
-      "id": "rel_manages",
-      "type": "RelationType",
-      "name": "manages",
-      "properties": {
-        "aliases": ["coaches", "directs", "leads", "runs"],
-        "description": "Administrative, leadership, or athletic coaching responsibility.",
-        "inverse": "managed_by",
-        "is_core": true
-      }
-    },
+
     {
       "id": "rel_located_at",
       "type": "RelationType",
