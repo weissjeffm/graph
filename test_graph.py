@@ -2892,6 +2892,82 @@ Here are the revised hitchhiker guide sections.
         cal_val_ids = {n["id"] for n in cal_schema.get("nodes", []) if n.get("type") == "ValueType"}
         self.assertIn("val_weekday_recurrence", cal_val_ids)
 
+    def test_48_stream_schema_value_types_and_initial_canvas_visibility(self):
+        """Validates that SchemaStreams bind their declared ValueTypes via defines_type,
+        and that TimeUnit, DayOfWeek, TimeInterval, and WeekdayRecurrence appear initially
+        in both Schema View and Data View when filtering by Core or Calendar stream."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        main_engine = GraphEngine("graph.db")
+
+        # 1. Verify get_stream_node_types includes ValueTypes defined by each stream
+        core_types = main_engine.get_stream_node_types("stream_schema_core_v1")
+        self.assertIn("TimeUnit", core_types, "Core stream must declare TimeUnit")
+        self.assertIn("DayOfWeek", core_types, "Core stream must declare DayOfWeek")
+        self.assertIn("TimeInterval", core_types, "Core stream must declare TimeInterval")
+
+        cal_types = main_engine.get_stream_node_types("stream_schema_calendar_v1")
+        self.assertIn("WeekdayRecurrence", cal_types, "Calendar stream must declare WeekdayRecurrence")
+
+        # 2. Verify schema vocabulary includes non-primitive ValueTypes in node_types
+        vocab = main_engine.get_schema_vocabulary()
+        self.assertIn("TimeUnit", vocab["node_types"])
+        self.assertIn("DayOfWeek", vocab["node_types"])
+        self.assertIn("TimeInterval", vocab["node_types"])
+        self.assertIn("WeekdayRecurrence", vocab["node_types"])
+        self.assertNotIn("String", vocab["node_types"], "Primitive ValueType should not be in node_types")
+        self.assertNotIn("Integer", vocab["node_types"], "Primitive ValueType should not be in node_types")
+
+        # 3. Verify GUI initial canvas loading
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        stream_combo = getattr(win, "stream_combo", None) or getattr(win, "domain_combo", None)
+
+        def switch_stream(stream_id):
+            idx = 0
+            for i in range(stream_combo.count()):
+                if stream_combo.itemData(i) == stream_id:
+                    idx = i
+                    break
+            stream_combo.setCurrentIndex(idx)
+
+        # 3a. Core Stream in Schema View: TimeUnit, DayOfWeek, TimeInterval visible
+        switch_stream("stream_schema_core_v1")
+        win.load_graph_data(mode="schema")
+        self.assertIn("val_time_unit", win.node_items_map, "val_time_unit must be visible in Core Schema view")
+        self.assertIn("val_day_of_week", win.node_items_map, "val_day_of_week must be visible in Core Schema view")
+        self.assertIn("val_time_interval", win.node_items_map, "val_time_interval must be visible in Core Schema view")
+
+        # 3b. Core Stream in Data View: 7 TimeUnit nodes, 7 DayOfWeek nodes, and TimeInterval nodes visible
+        win.load_graph_data(mode="data")
+        expected_time_units = {"unit_second", "unit_minute", "unit_hour", "unit_day", "unit_week", "unit_month", "unit_year"}
+        for tu in expected_time_units:
+            self.assertIn(tu, win.node_items_map, f"{tu} must be visible in Core Data view")
+
+        expected_days = {"day_monday", "day_tuesday", "day_wednesday", "day_thursday", "day_friday", "day_saturday", "day_sunday"}
+        for d in expected_days:
+            self.assertIn(d, win.node_items_map, f"{d} must be visible in Core Data view")
+
+        self.assertIn("interval_1_day", win.node_items_map, "interval_1_day must be visible in Core Data view")
+        self.assertIn("interval_1_week", win.node_items_map, "interval_1_week must be visible in Core Data view")
+
+        # 3c. Calendar Stream in Schema View: WeekdayRecurrence visible
+        switch_stream("stream_schema_calendar_v1")
+        win.load_graph_data(mode="schema")
+        self.assertIn("val_weekday_recurrence", win.node_items_map, "val_weekday_recurrence must be visible in Calendar Schema view")
+        self.assertIn("node_recurrence_rule", win.node_items_map, "node_recurrence_rule must be visible in Calendar Schema view")
+
+        # 3d. Calendar Stream in Data View: WeekdayRecurrence nodes visible
+        win.load_graph_data(mode="data")
+        self.assertIn("weekday_recurrence_tu_th", win.node_items_map, "weekday_recurrence_tu_th must be visible in Calendar Data view")
+        self.assertIn("weekday_recurrence_mo_we", win.node_items_map, "weekday_recurrence_mo_we must be visible in Calendar Data view")
+
+        win.close()
+        main_engine.close()
+
 
 if __name__ == "__main__":
     unittest.main()

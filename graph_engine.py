@@ -198,7 +198,7 @@ class GraphEngine:
         if stream_id:
             for n in data.get("nodes", []):
                 ntype = n.get("type")
-                if ntype in ("NodeType", "Type"):
+                if ntype in ("NodeType", "Type", "ValueType"):
                     self.upsert_edge(
                         source_id=stream_id,
                         target_id=n.get("id"),
@@ -400,7 +400,7 @@ class GraphEngine:
             if stream_id:
                 for n in data.get("nodes", []):
                     ntype = n.get("type")
-                    if ntype in ("NodeType", "Type"):
+                    if ntype in ("NodeType", "Type", "ValueType"):
                         self.upsert_edge(
                             source_id=stream_id,
                             target_id=n.get("id"),
@@ -604,6 +604,12 @@ class GraphEngine:
         Falls back to 'name', 'title', 'label', 'summary', fallback_name, or node_id if empty.
         """
         props = properties or {}
+        if node_type == "TimeInterval" and "amount" in props and "unit" in props:
+            amt = props["amount"]
+            u = props["unit"]
+            plural = f"{u}s" if amt != 1 and not str(u).endswith("s") else str(u)
+            return f"{amt} {plural}"
+
         fmt = self.get_type_format_string(node_type)
         if fmt:
 
@@ -1398,15 +1404,24 @@ class GraphEngine:
         """Returns the dynamic vocabulary of all schema types, relations, value types, and property keys."""
         # 1. Value Types
         value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]
+        primitive_types = [
+            r[0]
+            for r in self.conn.execute(
+                "SELECT name FROM nodes WHERE type = 'ValueType' AND json_extract(properties, '$.primitive') = 1;"
+            ).fetchall()
+        ]
 
         # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType, NamedQuery, and PathSummary instances)
         meta_types = [
-            r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type NOT IN ('ValueType', 'NamedQuery', 'PathSummary');").fetchall()
+            r[0]
+            for r in self.conn.execute(
+                "SELECT DISTINCT type FROM nodes WHERE type NOT IN ('ValueType', 'NamedQuery', 'PathSummary');"
+            ).fetchall()
         ]
         seed_types = [
             r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()
         ]
-        node_types = sorted(list((set(meta_types) | set(seed_types)) - set(value_types)))
+        node_types = sorted(list((set(meta_types) | set(seed_types)) - set(primitive_types)))
 
         # 3. Registered Schema RelationTypes, Inverses & DerivedRelations
         relations = [
