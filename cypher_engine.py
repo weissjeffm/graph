@@ -367,11 +367,29 @@ class CypherCompiler:
                     if edge_rel:
                         if "|" in edge_rel:
                             rels = [r.strip() for r in edge_rel.split("|") if r.strip()]
-                            resolved_rels = [self.inverses_map.get(r, r) for r in rels]
-                            in_list = ", ".join(f"'{r}'" for r in resolved_rels)
+                            resolved_rels = set(rels)
+                            if edge_dir == "-":
+                                for r in rels:
+                                    if r in self.inverses_map:
+                                        resolved_rels.add(self.inverses_map[r])
+                                    for inv_k, inv_v in self.inverses_map.items():
+                                        if inv_v == r:
+                                            resolved_rels.add(inv_k)
+                            in_list = ", ".join(f"'{r}'" for r in sorted(resolved_rels))
                             rel_filter = f"e.relation IN ({in_list})"
                         else:
-                            rel_filter = f"e.relation = '{edge_rel}'"
+                            resolved_rels = {edge_rel}
+                            if edge_dir == "-":
+                                if edge_rel in self.inverses_map:
+                                    resolved_rels.add(self.inverses_map[edge_rel])
+                                for inv_k, inv_v in self.inverses_map.items():
+                                    if inv_v == edge_rel:
+                                        resolved_rels.add(inv_k)
+                            if len(resolved_rels) > 1:
+                                in_list = ", ".join(f"'{r}'" for r in sorted(resolved_rels))
+                                rel_filter = f"e.relation IN ({in_list})"
+                            else:
+                                rel_filter = f"e.relation = '{edge_rel}'"
                     else:
                         rel_filter = "1=1"
 

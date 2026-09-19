@@ -62,6 +62,17 @@
       }
     },
     {
+      "id": "rel_sibling_of",
+      "type": "RelationType",
+      "name": "sibling_of",
+      "properties": {
+        "aliases": ["brother_of", "sister_of"],
+        "description": "Biological or legal sibling relationship shortcut. Use when parents are unmodeled, unknown, or omitted from the graph, or as an explicit assertion between siblings.",
+        "symmetric": true,
+        "is_core": true
+      }
+    },
+    {
       "id": "macro_sibling_of",
       "type": "DerivedRelation",
       "name": "sibling_of",
@@ -111,6 +122,14 @@
       "relation": "child_of",
       "properties": {
         "description": "Schema template: Person is child of Person"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_person",
+      "relation": "sibling_of",
+      "properties": {
+        "description": "Schema template: Person is sibling of Person (when parents unknown)"
       }
     },
     {
@@ -235,7 +254,7 @@
     {
       "id": "query_family_reachable_kin",
       "name": "All Reachable Kin (Variable Hops)",
-      "description": "Traverse family connections up to 4 hops away.",
+      "description": "Traverse family connections up to 6 hops away (including cousins, aunts/uncles, and siblings).",
       "params": {
         "first_name": {
           "type": "string",
@@ -243,7 +262,20 @@
           "description": "Starting person's first name"
         }
       },
-      "cypher": "MATCH p = (me:Person)-[r:child_of|spouse_of*1..4]-(rel:Person)\nWHERE me.first_name = $first_name\nRETURN DISTINCT rel.name AS relative, r.depth AS hops, r.steps AS steps, r.path AS path"
+      "cypher": "MATCH p = (me:Person)-[r:child_of|parent_of|spouse_of|sibling_of*1..6]-(rel:Person)\nWHERE me.first_name = $first_name AND rel.id <> me.id\nRETURN DISTINCT rel.name AS relative, r.depth AS hops, r.steps AS steps, r.path AS path"
+    },
+    {
+      "id": "query_family_cousins",
+      "name": "First Cousins",
+      "description": "Find first cousins who share grandparents, or whose parents are declared siblings.",
+      "params": {
+        "first_name": {
+          "type": "string",
+          "default": "Serena",
+          "description": "First name of person"
+        }
+      },
+      "cypher": "MATCH (me:Person)-[:child_of]->(parent:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person)<-[:child_of]-(cousin:Person)\nWHERE me.first_name = $first_name AND parent.id <> au.id AND cousin.id <> me.id\nRETURN DISTINCT me.name AS person, cousin.name AS cousin, au.name AS aunt_or_uncle, gp.name AS grandparent"
     }
   ]
 }

@@ -1811,13 +1811,14 @@ Here are the revised hitchhiker guide sections.
 
         # 3. Stream filtering
         fam_queries = self.engine.get_schema_queries(stream_id="stream_schema_people_and_family_v1")
-        self.assertEqual(len(fam_queries), 5)
+        self.assertEqual(len(fam_queries), 6)
         fam_names = {q["name"] for q in fam_queries}
         self.assertIn("Immediate Kinship", fam_names)
         self.assertIn("Spouses (Undirected)", fam_names)
         self.assertIn("Family Daughters (Macro)", fam_names)
         self.assertIn("Siblings (Shared Parents)", fam_names)
         self.assertIn("All Reachable Kin (Variable Hops)", fam_names)
+        self.assertIn("First Cousins", fam_names)
 
         # 4. (SchemaStream)-[:defines_query]->(NamedQuery) edges
         query_edges = self.engine.conn.execute(
@@ -1867,8 +1868,8 @@ Here are the revised hitchhiker guide sections.
         self.assertNotEqual(fam_idx, -1)
         win.combo_query_stream.setCurrentIndex(fam_idx)
 
-        # Query dropdown should now be filtered to 5 family queries (+1 placeholder)
-        self.assertEqual(win.combo_cypher_templates.count(), 6)
+        # Query dropdown should now be filtered to 6 family queries (+1 placeholder)
+        self.assertEqual(win.combo_cypher_templates.count(), 7)
 
         # Select "Immediate Kinship"
         kin_idx = -1
@@ -2384,6 +2385,74 @@ Here are the revised hitchhiker guide sections.
 
         win.view.physics_timer.stop()
         win.close()
+
+    def test_42_cousins_and_reachable_kin_queries(self):
+        """Validates that reachable kin query traverses up to 6 hops reaching cousins, and validates First Cousins query and sibling_of shortcut."""
+        from graph_engine import GraphEngine
+
+        engine = GraphEngine("graph.db")
+
+        # 1. Check rel_sibling_of exists in schema vocabulary
+        vocab = engine.get_schema_vocabulary()
+        self.assertIn("sibling_of", vocab["edge_relations"])
+
+        sibling_node = engine.conn.execute("SELECT properties FROM nodes WHERE id = 'rel_sibling_of';").fetchone()
+        self.assertIsNotNone(sibling_node)
+        s_props = json.loads(sibling_node["properties"])
+        self.assertTrue(s_props.get("symmetric"))
+
+        # 2. Test query_family_reachable_kin from Serena
+        q_kin = engine.conn.execute("SELECT properties FROM nodes WHERE id = 'query_family_reachable_kin';").fetchone()
+        self.assertIsNotNone(q_kin)
+        kin_cypher = json.loads(q_kin["properties"])["cypher"]
+        res_kin = engine.execute_cypher(kin_cypher, {"first_name": "Serena"})
+
+        kin_map = {r["relative"]: r for r in res_kin.rows}
+        self.assertIn("Danielle Duma", kin_map)
+        self.assertEqual(kin_map["Danielle Duma"]["hops"], 1)
+
+        self.assertIn("Cristiano Duma", kin_map)
+        self.assertEqual(kin_map["Cristiano Duma"]["hops"], 3)
+
+        # Serena's cousin Nina Duma must be reached
+        self.assertIn("Nina Duma", kin_map)
+        self.assertEqual(kin_map["Nina Duma"]["hops"], 4)
+
+        # Extended relatives within 6 hops
+        self.assertIn("Irwin Deutsch", kin_map)
+        self.assertIn("Linda Korn", kin_map)
+        self.assertIn("Lauren Korn", kin_map)
+
+        # 3. Test query_family_cousins ("First Cousins")
+        q_cousins = engine.conn.execute("SELECT properties FROM nodes WHERE id = 'query_family_cousins';").fetchone()
+        self.assertIsNotNone(q_cousins)
+        cousins_cypher = json.loads(q_cousins["properties"])["cypher"]
+        res_cousins = engine.execute_cypher(cousins_cypher, {"first_name": "Serena"})
+
+        self.assertGreaterEqual(len(res_cousins.rows), 1)
+        cousin_row = next(r for r in res_cousins.rows if r["cousin"] == "Nina Duma")
+        self.assertEqual(cousin_row["aunt_or_uncle"], "Cristiano Duma")
+        self.assertIn(cousin_row["grandparent"], ("Zenilda Duma", "LEONIS DUMA"))
+
+        # 4. Test sibling_of shortcut when parents are unmodeled (in-memory graph)
+        mem_engine = GraphEngine(":memory:")
+        with open("schema.sql") as f:
+            mem_engine.conn.executescript(f.read())
+        mem_engine.upsert_node("p_a", "Person", "Parent A", {"first_name": "ParentA"})
+        mem_engine.upsert_node("p_b", "Person", "Parent B", {"first_name": "ParentB"})
+        mem_engine.upsert_node("c_a", "Person", "Child A", {"first_name": "ChildA"})
+        mem_engine.upsert_node("c_b", "Person", "Child B", {"first_name": "ChildB"})
+
+        # Direct sibling edge between parents (no grandparents modeled)
+        mem_engine.upsert_edge("p_a", "p_b", "sibling_of")
+        mem_engine.upsert_edge("c_a", "p_a", "child_of")
+        mem_engine.upsert_edge("c_b", "p_b", "child_of")
+
+        res_shortcut = mem_engine.execute_cypher(kin_cypher, {"first_name": "ChildA"})
+        shortcut_relatives = {r["relative"]: r for r in res_shortcut.rows}
+        self.assertIn("Child B", shortcut_relatives)
+        self.assertEqual(shortcut_relatives["Child B"]["hops"], 3)
+        self.assertIn("sibling_of", shortcut_relatives["Child B"]["steps"])
 
 
 if __name__ == "__main__":
