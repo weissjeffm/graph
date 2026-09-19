@@ -24,8 +24,8 @@ class GraphView(QGraphicsView):
     toggle_collapse_requested = Signal(str)  # (node_id)
     expand_type_requested = Signal(str, str)  # (node_id, target_type)
 
-    MIN_ZOOM = 0.01
-    MAX_ZOOM = 4.00
+    MIN_ZOOM = 0.005
+    MAX_ZOOM = 12.00
 
     def __init__(self, scene, parent=None):
         super().__init__(scene, parent)
@@ -95,7 +95,7 @@ class GraphView(QGraphicsView):
         if event.modifiers() & Qt.ControlModifier:
             delta = event.angleDelta().y()
             if delta != 0:
-                factor = 1.12 if delta > 0 else 1.0 / 1.12
+                factor = 1.15 if delta > 0 else 1.0 / 1.15
                 self.apply_zoom(factor)
             event.accept()
         else:
@@ -395,6 +395,12 @@ class GraphView(QGraphicsView):
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
             self.delete_selected_requested.emit()
+            event.accept()
+        elif event.key() in (Qt.Key_Plus, Qt.Key_Equal):
+            self.apply_zoom(1.20)
+            event.accept()
+        elif event.key() in (Qt.Key_Minus, Qt.Key_Underscore):
+            self.apply_zoom(1.0 / 1.20)
             event.accept()
         else:
             super().keyPressEvent(event)

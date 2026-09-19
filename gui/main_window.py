@@ -903,63 +903,112 @@ class GraphExplorerApp(
         visible_node_ids = [nid for nid in self.all_node_rows.keys() if nid not in hidden_node_ids]
         vis_set = set(visible_node_ids)
 
-        # 6. Breadth-first search ordering on visible nodes
-        visited = set()
-        ordered_node_rows = []
+        # 6. Group visible nodes into connected components (via BFS from high-degree seeds)
+        visited_comp = set()
+        components = []
         vis_seeds = sorted(visible_node_ids, key=lambda nid: (degree[nid], nid), reverse=True)
         for seed in vis_seeds:
-            if seed not in visited:
+            if seed not in visited_comp:
+                comp = []
                 queue = collections.deque([seed])
-                visited.add(seed)
+                visited_comp.add(seed)
                 while queue:
                     curr = queue.popleft()
-                    ordered_node_rows.append(self.all_node_rows[curr])
+                    comp.append(curr)
                     neighbors = sorted(
                         [nbr for nbr in adj[curr] if nbr in vis_set], key=lambda nid: (degree[nid], nid), reverse=True
                     )
                     for nbr in neighbors:
-                        if nbr not in visited:
-                            visited.add(nbr)
+                        if nbr not in visited_comp:
+                            visited_comp.add(nbr)
                             queue.append(nbr)
+                components.append(comp)
+
         for nid in visible_node_ids:
-            if nid not in visited:
-                ordered_node_rows.append(self.all_node_rows[nid])
-                visited.add(nid)
+            if nid not in visited_comp:
+                components.append([nid])
+                visited_comp.add(nid)
 
-        visible_total = len(ordered_node_rows)
-        radius_circle = max(220.0, math.sqrt(max(1, visible_total)) * 95.0)
-        for i, r in enumerate(ordered_node_rows):
-            angle = (2 * math.pi * i) / max(1, visible_total)
-            x = math.cos(angle) * radius_circle
-            y = math.sin(angle) * radius_circle
+        # Sort components by size descending (largest connected hubs in center, singletons in surrounding sparse field)
+        components.sort(key=lambda c: len(c), reverse=True)
 
-            props = json.loads(r["properties"] or "{}")
-            computed_name = self.engine.format_node_label(r["type"], props, fallback_name=r["name"], node_id=r["id"])
-            node_item = NodeItem(node_id=r["id"], node_type=r["type"], name=computed_name, properties=props)
-            node_item.setPos(x, y)
+        # 7. Compute 2D Clustered Phyllotaxis positions
+        node_positions = {}
+        c_spacing = 110.0  # Base spacing constant for uniform 2D density
+        cum_area = 0.0
+        golden_angle = 2.399963229728653  # pi * (3 - sqrt(5))
 
-            if r["id"] in self.collapsed_clusters:
-                node_item.is_collapsed = True
-                node_item.collapsed_node_ids = set(self.collapsed_clusters[r["id"]])
-                node_item.total_cluster_count = len(node_item.collapsed_node_ids)
-                if r["id"] in getattr(self, "boundary_clusters", {}):
-                    node_item.is_external_cluster = True
-                node_item._update_tooltip()
+        for k, comp in enumerate(components):
+            sz = len(comp)
+            r_centroid = c_spacing * math.sqrt(cum_area + 0.5 * sz)
+            theta = k * golden_angle
+            cx = math.cos(theta) * r_centroid
+            cy = math.sin(theta) * r_centroid
+            cum_area += max(1.0, float(sz))
 
-            if r["id"] in getattr(self, "boundary_node_ids", set()):
-                node_item.is_external_boundary = True
-
-            self.scene.addItem(node_item)
-            self.node_items_map[r["id"]] = node_item
-
-            if node_item.is_collapsed:
-                ext_str = " external" if getattr(node_item, "is_external_cluster", False) else ""
-                disp_badge = f" [📦 +{len(node_item.collapsed_node_ids)}{ext_str}]"
+            if sz == 1:
+                nid = comp[0]
+                j_angle = (hash(nid) % 360) * (math.pi / 180.0)
+                j_dist = (hash(nid) % 16) - 8.0
+                node_positions[nid] = (
+                    cx + math.cos(j_angle) * j_dist,
+                    cy + math.sin(j_angle) * j_dist,
+                )
             else:
-                disp_badge = ""
-            item_widget = QListWidgetItem(f"[{r['type']}] {computed_name}{disp_badge} ({r['id']})")
-            item_widget.setData(Qt.UserRole, r["id"])
-            self.list_anchor_select.addItem(item_widget)
+                hub_id = comp[0]
+                node_positions[hub_id] = (cx, cy)
+                spoke_nodes = comp[1:]
+                num_spokes = len(spoke_nodes)
+
+                if num_spokes <= 12:
+                    local_r = max(80.0, min(180.0, 45.0 + 12.0 * num_spokes))
+                    for j, spk_id in enumerate(spoke_nodes):
+                        spk_angle = (2.0 * math.pi * j) / max(1, num_spokes)
+                        node_positions[spk_id] = (
+                            cx + math.cos(spk_angle) * local_r,
+                            cy + math.sin(spk_angle) * local_r,
+                        )
+                else:
+                    for j, spk_id in enumerate(spoke_nodes, start=1):
+                        loc_r = 50.0 * math.sqrt(j)
+                        loc_theta = j * golden_angle
+                        node_positions[spk_id] = (
+                            cx + math.cos(loc_theta) * loc_r,
+                            cy + math.sin(loc_theta) * loc_r,
+                        )
+
+        for comp in components:
+            for nid in comp:
+                r = self.all_node_rows[nid]
+                x, y = node_positions[nid]
+
+                props = json.loads(r["properties"] or "{}")
+                computed_name = self.engine.format_node_label(r["type"], props, fallback_name=r["name"], node_id=r["id"])
+                node_item = NodeItem(node_id=r["id"], node_type=r["type"], name=computed_name, properties=props)
+                node_item.setPos(x, y)
+
+                if r["id"] in self.collapsed_clusters:
+                    node_item.is_collapsed = True
+                    node_item.collapsed_node_ids = set(self.collapsed_clusters[r["id"]])
+                    node_item.total_cluster_count = len(node_item.collapsed_node_ids)
+                    if r["id"] in getattr(self, "boundary_clusters", {}):
+                        node_item.is_external_cluster = True
+                    node_item._update_tooltip()
+
+                if r["id"] in getattr(self, "boundary_node_ids", set()):
+                    node_item.is_external_boundary = True
+
+                self.scene.addItem(node_item)
+                self.node_items_map[r["id"]] = node_item
+
+                if node_item.is_collapsed:
+                    ext_str = " external" if getattr(node_item, "is_external_cluster", False) else ""
+                    disp_badge = f" [📦 +{len(node_item.collapsed_node_ids)}{ext_str}]"
+                else:
+                    disp_badge = ""
+                item_widget = QListWidgetItem(f"[{r['type']}] {computed_name}{disp_badge} ({r['id']})")
+                item_widget.setData(Qt.UserRole, r["id"])
+                self.list_anchor_select.addItem(item_widget)
 
         for r in self.all_edge_rows:
             src = self.node_items_map.get(r["source_id"])
@@ -986,7 +1035,14 @@ class GraphExplorerApp(
         self._display_capped = capped
         self._update_status_banner()
 
-        physics_steps = 420 if visible_total < 80 else (260 if visible_total < 200 else 150)
+        # Update sceneRect dynamically based on all items with margin so mouse-anchor zooming/panning is unrestricted
+        items_rect = self.scene.itemsBoundingRect()
+        if not items_rect.isEmpty():
+            pad = max(800.0, items_rect.width() * 0.20)
+            self.scene.setSceneRect(items_rect.adjusted(-pad, -pad, pad, pad))
+
+        visible_total = len(self.node_items_map)
+        physics_steps = 420 if visible_total < 80 else (260 if visible_total < 200 else (100 if visible_total <= 400 else 0))
         self.view.start_physics(physics_steps)
         QTimer.singleShot(250, self._fit_in_view)
 
@@ -1073,7 +1129,9 @@ class GraphExplorerApp(
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()
         if not items_rect.isEmpty():
-            self.view.fit_in_view_clamped(items_rect.adjusted(-60, -60, 60, 60), min_zoom=0.01, max_zoom=1.2)
+            pad = max(800.0, items_rect.width() * 0.20)
+            self.scene.setSceneRect(items_rect.adjusted(-pad, -pad, pad, pad))
+            self.view.fit_in_view_clamped(items_rect.adjusted(-60, -60, 60, 60), min_zoom=0.06, max_zoom=1.2)
 
 
 def main():

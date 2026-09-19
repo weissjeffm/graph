@@ -2720,6 +2720,37 @@ Here are the revised hitchhiker guide sections.
         self.assertIsNone(mem.conn.execute("SELECT * FROM edges WHERE target_id = ?;", (psid,)).fetchone())
         self.assertNotIn("granddaughter_of", mem._macro_cache)
 
+    def test_45_canvas_2d_field_layout_and_unrestricted_zoom(self):
+        """Verifies that large node collections are laid out in a 2D organic sparse field rather than a 1D perimeter ring, and that sceneRect dynamically encloses all nodes."""
+        from PySide6.QtWidgets import QApplication
+
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db", default_stream="all")
+        win.spin_max_nodes.setValue(1000)
+        win.load_graph_data(mode="data")
+
+        nodes = [item for item in win.scene.items() if hasattr(item, "node_id")]
+        self.assertGreater(len(nodes), 200, "Should load over 200 nodes")
+
+        xs = [n.x() for n in nodes]
+        ys = [n.y() for n in nodes]
+        radii = [(n.x() ** 2 + n.y() ** 2) ** 0.5 for n in nodes]
+        mean_r = sum(radii) / len(radii)
+        max_r = max(radii)
+
+        # In a 1D perimeter circle, mean_r / max_r is ~1.0.
+        # In a uniform 2D disc field, mean_r / max_r is ~0.667.
+        ratio = mean_r / max_r
+        self.assertLess(ratio, 0.80, f"Expected 2D disc distribution with ratio < 0.80, got {ratio:.3f}")
+
+        # Verify dynamic sceneRect encompasses all nodes with comfortable margin
+        s_rect = win.scene.sceneRect()
+        self.assertTrue(s_rect.contains(min(xs), min(ys)), "SceneRect must contain minimum node coordinate")
+        self.assertTrue(s_rect.contains(max(xs), max(ys)), "SceneRect must contain maximum node coordinate")
+        self.assertEqual(win.view.MAX_ZOOM, 12.00)
+
 
 if __name__ == "__main__":
     unittest.main()
