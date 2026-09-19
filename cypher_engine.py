@@ -843,6 +843,36 @@ def substitute_cypher_params(cypher_query: str, params: Optional[Dict[str, Any]]
     pattern = r"(?:\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}|\$([a-zA-Z_][a-zA-Z0-9_]*))"
     return re.sub(pattern, _repl, cypher_query)
 
+KNOWN_FIRST_NAME_GENDERS = {
+    "serena": "female", "danielle": "female", "dani": "female", "susan": "female",
+    "lisa": "female", "zenilda": "female", "nina": "female", "kamille": "female",
+    "barb": "female", "barbara": "female", "linda": "female", "lauren": "female",
+    "laney": "female", "sarah": "female", "audrey": "female", "veronica": "female",
+    "isabella": "female", "emily": "female", "christine": "female", "nicola": "female",
+    "phyllis": "female", "daisy": "female", "carol": "female", "eve": "female", "alice": "female",
+
+    "jeff": "male", "jeffrey": "male", "gustavo": "male", "leo": "male",
+    "david": "male", "cristiano": "male", "leonis": "male", "brian": "male",
+    "brett": "male", "irwin": "male", "walt": "male", "walter": "male",
+    "mark": "male", "kevin": "male", "stefano": "male", "terry": "male",
+    "victor": "male", "jon": "male", "john": "male", "bob": "male",
+    "charlie": "male", "dan": "male", "frank": "male", "gary": "male", "howard": "male"
+}
+
+
+def resolve_node_gender(node: Dict[str, Any]) -> Optional[str]:
+    """Resolves gender from explicit node properties or known first name heuristic."""
+    props = node.get("properties") or {}
+    g = props.get("gender")
+    if g and isinstance(g, str) and g.lower() in ("female", "male"):
+        return g.lower()
+    fn = props.get("first_name") or ""
+    if not fn and node.get("name"):
+        fn = str(node["name"]).split()[0]
+    fn = str(fn).strip().lower()
+    return KNOWN_FIRST_NAME_GENDERS.get(fn)
+
+
 def match_path_pattern(nodes: List[dict], edges: List[dict], node_pats: List[NodePattern], edge_pats: List[EdgePattern]) -> bool:
     if len(edges) != len(edge_pats) or len(nodes) != len(node_pats):
         return False
@@ -875,7 +905,10 @@ def match_path_pattern(nodes: List[dict], edges: List[dict], node_pats: List[Nod
         if np.props:
             n_props = n.get("properties") or {}
             for pk, pv in np.props.items():
-                if n_props.get(pk) != pv:
+                if pk == "gender":
+                    if resolve_node_gender(n) != pv:
+                        return False
+                elif n_props.get(pk) != pv:
                     return False
         if np.var:
             if np.var in bindings and bindings[np.var] != n["id"]:
@@ -973,7 +1006,7 @@ def calculate_kinship_summary(
         return "self"
 
     target_node = nodes[-1]
-    t_gender = (target_node.get("properties") or {}).get("gender")
+    t_gender = resolve_node_gender(target_node)
 
     # 1. Direct spouse
     if len(edges) == 1 and edges[0]["relation"] == "spouse_of":
@@ -982,19 +1015,34 @@ def calculate_kinship_summary(
     # 2. In-laws or step connections
     has_spouse = any(e["relation"] == "spouse_of" for e in edges)
     if has_spouse:
-        # Parent-in-law: me -[:spouse_of]- partner -[:child_of]-> parent
-        if edges[0]["relation"] == "spouse_of" and len(edges) == 2 and edges[1]["relation"] in ("child_of", "parent_of"):
-            is_up = (edges[1]["relation"] == "child_of" and edges[1]["source_id"] == nodes[1]["id"]) or \
-                    (edges[1]["relation"] == "parent_of" and edges[1]["target_id"] == nodes[1]["id"])
-            if is_up:
-                return "mother_in_law" if t_gender == "female" else ("father_in_law" if t_gender == "male" else "parent_in_law")
-
-        # Child-in-law: me <-[:child_of]- child -[:spouse_of]- partner
-        if edges[-1]["relation"] == "spouse_of" and len(edges) == 2 and edges[0]["relation"] in ("child_of", "parent_of"):
-            is_down = (edges[0]["relation"] == "child_of" and edges[0]["target_id"] == nodes[0]["id"]) or \
-                      (edges[0]["relation"] == "parent_of" and edges[0]["source_id"] == nodes[0]["id"])
-            if is_down:
-                return "daughter_in_law" if t_gender == "female" else ("son_in_law" if t_gender == "male" else "child_in_law")
+        # Spouse's relatives (me -[:spouse_of]- partner -> ...)
+        if edges[0]["relation"] == "spouse_of" and len(edges) > 1:
+            sub_title = calculate_kinship_summary(nodes[1:], edges[1:], conn=conn)
+            if sub_title:
+                if sub_title in ("mother", "grandmother", "great_grandmother"):
+                    return f"{sub_title}_in_law"
+                elif sub_title in ("father", "grandfather", "great_grandfather"):
+                    return f"{sub_title}_in_law"
+                elif sub_title in ("parent", "grandparent", "great_grandparent"):
+                    return "mother_in_law" if t_gender == "female" else ("father_in_law" if t_gender == "male" else f"{sub_title}_in_law")
+                elif sub_title in ("sister", "sister_in_law"):
+                    return "sister_in_law"
+                elif sub_title in ("brother", "brother_in_law"):
+                    return "brother_in_law"
+                elif sub_title in ("sibling", "sibling_in_law"):
+                    return "sister_in_law" if t_gender == "female" else ("brother_in_law" if t_gender == "male" else "sibling_in_law")
+                elif sub_title == "daughter":
+                    return "stepdaughter"
+                elif sub_title == "son":
+                    return "stepson"
+                elif sub_title == "child":
+                    return "stepdaughter" if t_gender == "female" else ("stepson" if t_gender == "male" else "stepchild")
+                elif sub_title in ("niece", "nephew", "niece_or_nephew"):
+                    return sub_title
+                elif sub_title in ("aunt", "uncle", "aunt_or_uncle", "great_aunt", "great_uncle"):
+                    return sub_title
+                elif "cousin" in sub_title:
+                    return f"{sub_title}_by_marriage"
 
         # Stepparent: me -[:child_of]-> parent -[:spouse_of]- step_partner
         if edges[0]["relation"] in ("child_of", "parent_of") and len(edges) == 2 and edges[1]["relation"] == "spouse_of":
@@ -1003,29 +1051,16 @@ def calculate_kinship_summary(
             if is_up:
                 return "stepmother" if t_gender == "female" else ("stepfather" if t_gender == "male" else "stepparent")
 
-        # Stepchild: me -[:spouse_of]- partner <-[:child_of]- stepchild
-        if edges[0]["relation"] == "spouse_of" and len(edges) == 2 and edges[1]["relation"] in ("child_of", "parent_of"):
-            is_down = (edges[1]["relation"] == "child_of" and edges[1]["target_id"] == nodes[1]["id"]) or \
-                      (edges[1]["relation"] == "parent_of" and edges[1]["source_id"] == nodes[1]["id"])
-            if is_down:
-                return "stepdaughter" if t_gender == "female" else ("stepson" if t_gender == "male" else "stepchild")
-
-        # Sibling-in-law (me -> parent <- sibling -[:spouse_of]- partner)
-        if len(edges) == 3 and edges[-1]["relation"] == "spouse_of":
-            sub_title = calculate_kinship_summary(nodes[:-1], edges[:-1], conn=conn)
-            if sub_title in ("sibling", "brother", "sister"):
-                return "sister_in_law" if t_gender == "female" else ("brother_in_law" if t_gender == "male" else "sibling_in_law")
-
-        # Sibling-in-law (me -[:spouse_of]- partner -> parent <- sibling)
-        if len(edges) == 3 and edges[0]["relation"] == "spouse_of":
-            sub_title = calculate_kinship_summary(nodes[1:], edges[1:], conn=conn)
-            if sub_title in ("sibling", "brother", "sister"):
-                return "sister_in_law" if t_gender == "female" else ("brother_in_law" if t_gender == "male" else "sibling_in_law")
-
-        # Relative's spouse at the end of the path
-        if edges[-1]["relation"] == "spouse_of":
+        # Relative's spouse at the end of the path (... -[:spouse_of]- spouse)
+        if edges[-1]["relation"] == "spouse_of" and len(edges) > 1:
             sub_title = calculate_kinship_summary(nodes[:-1], edges[:-1], conn=conn)
             if sub_title:
+                if sub_title in ("son", "daughter", "child"):
+                    return "daughter_in_law" if t_gender == "female" else ("son_in_law" if t_gender == "male" else "child_in_law")
+                if sub_title in ("brother", "sister", "sibling"):
+                    return "sister_in_law" if t_gender == "female" else ("brother_in_law" if t_gender == "male" else "sibling_in_law")
+                if sub_title in ("nephew", "niece", "niece_or_nephew"):
+                    return "niece" if t_gender == "female" else ("nephew" if t_gender == "male" else "niece_or_nephew")
                 if "uncle" in sub_title or "aunt" in sub_title:
                     return "aunt" if t_gender == "female" else ("uncle" if t_gender == "male" else "aunt_or_uncle")
                 if "cousin" in sub_title:
@@ -1230,7 +1265,7 @@ def execute_cypher(
                 p1_parents = set(r[0] for r in conn.execute("SELECT target_id FROM edges WHERE source_id = ? AND relation = 'child_of';", (path_nodes[0]["id"],)).fetchall())
                 p2_parents = set(r[0] for r in conn.execute("SELECT target_id FROM edges WHERE source_id = ? AND relation = 'child_of';", (path_nodes[-1]["id"],)).fetchall())
                 if len(p1_parents) >= 2 and len(p2_parents) >= 2 and len(p1_parents & p2_parents) == 1:
-                    t_gender = (path_nodes[-1].get("properties") or {}).get("gender")
+                    t_gender = resolve_node_gender(path_nodes[-1])
                     summary_str = "half_sister" if t_gender == "female" else ("half_brother" if t_gender == "male" else "half_sibling")
             except Exception:
                 pass

@@ -943,7 +943,7 @@ class GraphEngine:
         ON CONFLICT(id) DO UPDATE SET
             type = excluded.type,
             name = excluded.name,
-            properties = excluded.properties,
+            properties = json_patch(COALESCE(nodes.properties, '{}'), excluded.properties),
             updated_at = unixepoch();
         """
         self.conn.execute(sql, (node_id, node_type, name, props_json))

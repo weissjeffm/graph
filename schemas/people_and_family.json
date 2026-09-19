@@ -280,6 +280,24 @@
   ],
   "path_summaries": [
     {
+      "id": "summary_daughter",
+      "summary": "daughter",
+      "pattern": "(a:Person)<-[:child_of]-(c:Person {gender: 'female'})",
+      "description": "Female child of a parent."
+    },
+    {
+      "id": "summary_son",
+      "summary": "son",
+      "pattern": "(a:Person)<-[:child_of]-(c:Person {gender: 'male'})",
+      "description": "Male child of a parent."
+    },
+    {
+      "id": "summary_child",
+      "summary": "child",
+      "pattern": "(a:Person)<-[:child_of]-(c:Person)",
+      "description": "Child of a parent."
+    },
+    {
       "id": "summary_mother",
       "summary": "mother",
       "pattern": "(a:Person)-[:child_of]->(p:Person {gender: 'female'})",
@@ -422,6 +440,36 @@
       "summary": "father_in_law",
       "pattern": "(a:Person)-[:spouse_of]-(:Person)-[:child_of]->(f:Person {gender: 'male'})",
       "description": "Father of a spouse."
+    },
+    {
+      "id": "summary_brother_in_law",
+      "summary": "brother_in_law",
+      "pattern": "(a:Person)-[:spouse_of]-(:Person)-[:child_of]->(:Person)<-[:child_of]-(b:Person {gender: 'male'})",
+      "description": "Brother of a spouse."
+    },
+    {
+      "id": "summary_sister_in_law",
+      "summary": "sister_in_law",
+      "pattern": "(a:Person)-[:spouse_of]-(:Person)-[:child_of]->(:Person)<-[:child_of]-(s:Person {gender: 'female'})",
+      "description": "Sister of a spouse."
+    },
+    {
+      "id": "summary_sibling_in_law",
+      "summary": "sibling_in_law",
+      "pattern": "(a:Person)-[:spouse_of]-(:Person)-[:child_of]->(:Person)<-[:child_of]-(b:Person)",
+      "description": "Sibling of a spouse."
+    },
+    {
+      "id": "summary_brother_in_law_spouse",
+      "summary": "brother_in_law",
+      "pattern": "(a:Person)-[:child_of]->(:Person)<-[:child_of]-(:Person)-[:spouse_of]-(b:Person {gender: 'male'})",
+      "description": "Husband of a sibling."
+    },
+    {
+      "id": "summary_sister_in_law_spouse",
+      "summary": "sister_in_law",
+      "pattern": "(a:Person)-[:child_of]->(:Person)<-[:child_of]-(:Person)-[:spouse_of]-(s:Person {gender: 'female'})",
+      "description": "Wife of a sibling."
     },
     {
       "id": "summary_stepmother",

@@ -62,6 +62,24 @@ KNOWN_PERSON_MAP = {
     "dr. smith": "person_dr_smith",
 }
 
+KNOWN_PERSON_GENDER = {
+    "person_me": "male",
+    "person_serena": "female",
+    "person_danielle_duma": "female",
+    "person_leo": "male",
+    "person_59b6703f": "male",
+    "person_ac38f690": "female",
+    "person_4fe269bb": "female",
+    "person_27afe612": "male",
+    "person_ca06a3d5": "female",
+    "person_60e028df": "male",
+    "person_207acce5": "female",
+    "person_6a2e9c5d": "female",
+    "person_brian_sokolow": "male",
+    "person_brett_sokolow": "male",
+    "person_barb_sokolow": "female",
+}
+
 
 def slugify(text: str) -> str:
     """Creates a clean ASCII snake_case identifier from arbitrary unicode strings."""
@@ -284,6 +302,9 @@ def build_contacts_graph(cards: List[Dict[str, Any]], limit: Optional[int] = Non
             "first_name": p["first_name"] or full_name,
             "last_name": p["last_name"] or "",
         }
+        gender = KNOWN_PERSON_GENDER.get(person_id)
+        if gender:
+            person_props["gender"] = gender
         add_node({"id": person_id, "type": "Person", "name": full_name, "properties": person_props})
 
         # 1. Phone Numbers

@@ -2491,10 +2491,25 @@ Here are the revised hitchhiker guide sections.
         # Check path summaries returned for Serena's relatives
         self.assertEqual(kin_map["Gustavo Weiss"]["relationship"], "brother")
         self.assertEqual(kin_map["Nina Duma"]["relationship"], "first_cousin")
-        self.assertEqual(kin_map["Cristiano Duma"]["relationship"], "aunt_or_uncle")
+        self.assertEqual(kin_map["Cristiano Duma"]["relationship"], "uncle")
         self.assertEqual(kin_map["Brian Sokolow"]["relationship"], "1st_cousin_once_removed")
         self.assertEqual(kin_map["Linda Korn"]["relationship"], "great_aunt")
         self.assertEqual(kin_map["Irwin Deutsch"]["relationship"], "great_grandfather")
+
+        # Check path summaries returned for Jeff's relatives
+        res_jeff = engine.execute_cypher(kin_cypher, {"first_name": "Jeff"})
+        jeff_map = {r["relative"]: r for r in res_jeff.rows}
+        self.assertEqual(jeff_map["Serena Weiss"]["relationship"], "daughter")
+        self.assertEqual(jeff_map["Gustavo Weiss"]["relationship"], "son")
+        self.assertEqual(jeff_map["Danielle Duma"]["relationship"], "wife")
+        self.assertEqual(jeff_map["David Weiss"]["relationship"], "father")
+        self.assertEqual(jeff_map["Susan Weiss"]["relationship"], "mother")
+        self.assertEqual(jeff_map["Lisa Weiss"]["relationship"], "sister")
+        self.assertEqual(jeff_map["Cristiano Duma"]["relationship"], "brother_in_law")
+        self.assertEqual(jeff_map["Zenilda Duma"]["relationship"], "mother_in_law")
+        self.assertEqual(jeff_map["LEONIS DUMA"]["relationship"], "father_in_law")
+        self.assertEqual(jeff_map["Nina Duma"]["relationship"], "niece")
+        self.assertEqual(jeff_map["Kamille Cunha"]["relationship"], "sister_in_law")
 
         # 3. Test mathematical kinship coordinate calculator directly
         # u=2, d=2 -> 1st cousin
