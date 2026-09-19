@@ -556,6 +556,26 @@ class InspectorMixin:
                     item.is_symmetric = self.engine.is_symmetric_relation(item.relation)
                     item.update()
 
+        if node_type in ("PathSummary", "DerivedRelation"):
+            self.engine.refresh_macro_cache()
+            if hasattr(self, "_refresh_macros_list"):
+                self._refresh_macros_list()
+
+        if node_type == "NamedQuery":
+            if hasattr(self, "_populate_schema_queries"):
+                self._populate_schema_queries()
+
+        # Ensure stream edge is updated if stream_id is set
+        sid = props.get("stream_id")
+        if sid:
+            if node_type == "NamedQuery":
+                self.engine.conn.execute("DELETE FROM edges WHERE target_id = ? AND relation = 'defines_query';", (node_id,))
+                self.engine.upsert_edge(sid, node_id, "defines_query", {"stream_id": sid})
+            elif node_type == "PathSummary":
+                self.engine.conn.execute("DELETE FROM edges WHERE target_id = ? AND relation = 'defines_summary';", (node_id,))
+                self.engine.upsert_edge(sid, node_id, "defines_summary", {"stream_id": sid})
+            self.engine.conn.commit()
+
         QMessageBox.information(self, "Saved", f"Node '{computed_name}' updated successfully.")
 
     def _save_edge_changes(self):

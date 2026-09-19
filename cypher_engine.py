@@ -148,6 +148,127 @@ def parse_path_pattern(path_str: str) -> List[Any]:
             elements.append(parse_edge_pattern(tok))
     return elements
 
+def expand_pattern_macro(query: str, rel_name: str, pattern_str: str, symmetric: bool = False) -> str:
+    """
+    Expands high-level macro edge -[:rel_name]-> into its constituent base Cypher path pattern.
+    Supports single-hop property constraints, multi-hop subgraphs, and incoming/outgoing/undirected edges.
+    """
+    elems = parse_path_pattern(pattern_str)
+    np = [e for e in elems if isinstance(e, NodePattern)]
+    ep = [e for e in elems if isinstance(e, EdgePattern)]
+    if len(np) < 2 or not ep:
+        return query
+
+    macro_edge_pat = rf'(?P<src>\([^\)]*\))\s*(?P<arrow1><-|-)\s*\[(?:\s*[a-zA-Z0-9_]*\s*:)?\s*{re.escape(rel_name)}\s*\]\s*(?P<arrow2>->|-)\s*(?P<tgt>\([^\)]*\))'
+    
+    counter = 0
+    def repl(m):
+        nonlocal counter
+        counter += 1
+        src_str = m.group('src').strip()
+        arr1 = m.group('arrow1')
+        arr2 = m.group('arrow2')
+        tgt_str = m.group('tgt').strip()
+        
+        is_incoming = (arr1 == '<-' and arr2 == '-')
+        is_outgoing = (arr1 == '-' and arr2 == '->')
+        is_undirected = (arr1 == '-' and arr2 == '-')
+        
+        if is_incoming:
+            first_pat = np[-1]
+            last_pat = np[0]
+        else:
+            first_pat = np[0]
+            last_pat = np[-1]
+            
+        def merge_node(n_str: str, pat: NodePattern) -> str:
+            match = re.match(r'\((?P<v>[a-zA-Z0-9_]*)(?::(?P<l>[a-zA-Z0-9_]+))?(?:\s*\{(?P<p>[^}]*)\})?\)', n_str)
+            if not match:
+                return n_str
+            v = match.group('v') or ''
+            l = match.group('l') or (pat.label or '')
+            p_str = match.group('p') or ''
+            
+            merged_props = {}
+            if p_str:
+                for part in p_str.split(','):
+                    if ':' in part:
+                        k, val = part.split(':', 1)
+                        merged_props[k.strip()] = val.strip()
+            if pat.props:
+                for k, val in pat.props.items():
+                    if k not in merged_props:
+                        merged_props[k] = repr(val) if isinstance(val, str) else str(val)
+            
+            label_part = f':{l}' if l else ''
+            props_part = ''
+            if merged_props:
+                props_part = ' {' + ', '.join(f'{k}: {v}' for k, v in merged_props.items()) + '}'
+            return f'({v}{label_part}{props_part})'
+
+        new_src = merge_node(src_str, first_pat)
+        new_tgt = merge_node(tgt_str, last_pat)
+        
+        if len(ep) == 1:
+            edge = ep[0]
+            if is_incoming:
+                if edge.direction == '->':
+                    arr = f'<-[:{edge.relation}]-'
+                elif edge.direction == '<-':
+                    arr = f'-[:{edge.relation}]->'
+                else:
+                    arr = f'-[:{edge.relation}]-'
+            elif is_outgoing:
+                if edge.direction == '->':
+                    arr = f'-[:{edge.relation}]->'
+                elif edge.direction == '<-':
+                    arr = f'<-[:{edge.relation}]-'
+                else:
+                    arr = f'-[:{edge.relation}]-'
+            else:
+                arr = f'-[:{edge.relation}]-'
+            return f'{new_src}{arr}{new_tgt}'
+        
+        mid_elems = elems[1:-1]
+        if is_incoming:
+            rev_mid = []
+            for item in reversed(mid_elems):
+                if isinstance(item, EdgePattern):
+                    if item.direction == '->':
+                        rev_mid.append(f'<-[:{item.relation}]-')
+                    elif item.direction == '<-':
+                        rev_mid.append(f'-[:{item.relation}]->')
+                    else:
+                        rev_mid.append(f'-[:{item.relation}]-')
+                elif isinstance(item, NodePattern):
+                    var_name = f'_gen_{rel_name}_{counter}_{item.var or "n"}'
+                    lbl = f':{item.label}' if item.label else ''
+                    prp = ''
+                    if item.props:
+                        prp = ' {' + ', '.join(f'{k}: {repr(v) if isinstance(v, str) else str(v)}' for k, v in item.props.items()) + '}'
+                    rev_mid.append(f'({var_name}{lbl}{prp})')
+            return f'{new_src}' + ''.join(rev_mid) + f'{new_tgt}'
+        else:
+            mid_strs = []
+            for item in mid_elems:
+                if isinstance(item, EdgePattern):
+                    if item.direction == '->':
+                        mid_strs.append(f'-[:{item.relation}]->')
+                    elif item.direction == '<-':
+                        mid_strs.append(f'<-[:{item.relation}]-')
+                    else:
+                        mid_strs.append(f'-[:{item.relation}]-')
+                elif isinstance(item, NodePattern):
+                    var_name = f'_gen_{rel_name}_{counter}_{item.var or "n"}'
+                    lbl = f':{item.label}' if item.label else ''
+                    prp = ''
+                    if item.props:
+                        prp = ' {' + ', '.join(f'{k}: {repr(v) if isinstance(v, str) else str(v)}' for k, v in item.props.items()) + '}'
+                    mid_strs.append(f'({var_name}{lbl}{prp})')
+            return f'{new_src}' + ''.join(mid_strs) + f'{new_tgt}'
+
+    return re.sub(macro_edge_pat, repl, query)
+
 def split_top_level_commas(text: str) -> List[str]:
     items = []
     current = []
@@ -850,13 +971,31 @@ KNOWN_FIRST_NAME_GENDERS = {
     "laney": "female", "sarah": "female", "audrey": "female", "veronica": "female",
     "isabella": "female", "emily": "female", "christine": "female", "nicola": "female",
     "phyllis": "female", "daisy": "female", "carol": "female", "eve": "female", "alice": "female",
+    "joanne": "female", "joanna": "female", "samantha": "female", "krysten": "female",
+    "kristen": "female", "amanda": "female", "andrea": "female", "andressa": "female",
+    "anna": "female", "ashley": "female", "caroline": "female", "claudia": "female",
+    "diana": "female", "elizabeth": "female", "erica": "female", "erin": "female",
+    "evelyn": "female", "fernanda": "female", "gabriela": "female", "hannah": "female",
+    "heather": "female", "jessica": "female", "julia": "female", "julie": "female",
+    "karen": "female", "kathy": "female", "katrina": "female", "kelly": "female",
+    "kimberly": "female", "mariana": "female", "mary": "female", "megan": "female",
+    "meghan": "female", "melissa": "female", "michelle": "female", "natalie": "female",
+    "nicole": "female", "patricia": "female", "rachel": "female", "rebecca": "female",
+    "renee": "female", "sandra": "female", "stephanie": "female", "vanessa": "female",
 
     "jeff": "male", "jeffrey": "male", "gustavo": "male", "leo": "male",
     "david": "male", "cristiano": "male", "leonis": "male", "brian": "male",
     "brett": "male", "irwin": "male", "walt": "male", "walter": "male",
     "mark": "male", "kevin": "male", "stefano": "male", "terry": "male",
     "victor": "male", "jon": "male", "john": "male", "bob": "male",
-    "charlie": "male", "dan": "male", "frank": "male", "gary": "male", "howard": "male"
+    "charlie": "male", "dan": "male", "frank": "male", "gary": "male", "howard": "male",
+    "steve": "male", "steven": "male", "stephen": "male", "alexandre": "male",
+    "alex": "male", "lucas": "male", "luke": "male", "robert": "male",
+    "arthur": "male", "carlos": "male", "marcelo": "male", "marcos": "male",
+    "richard": "male", "murilo": "male", "fernando": "male", "francisco": "male",
+    "rafael": "male", "rodrigo": "male", "roger": "male", "russell": "male",
+    "ryan": "male", "sean": "male", "thomas": "male", "timothy": "male",
+    "tony": "male", "wesley": "male", "xavier": "male"
 }
 
 
@@ -1062,7 +1201,8 @@ def calculate_kinship_summary(
                 if sub_title in ("nephew", "niece", "niece_or_nephew"):
                     return "niece" if t_gender == "female" else ("nephew" if t_gender == "male" else "niece_or_nephew")
                 if "uncle" in sub_title or "aunt" in sub_title:
-                    return "aunt" if t_gender == "female" else ("uncle" if t_gender == "male" else "aunt_or_uncle")
+                    prefix = "great_" if "great_" in sub_title else ""
+                    return f"{prefix}aunt" if t_gender == "female" else (f"{prefix}uncle" if t_gender == "male" else f"{prefix}aunt_or_uncle")
                 if "cousin" in sub_title:
                     return f"{sub_title}_spouse"
 

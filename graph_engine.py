@@ -1122,29 +1122,98 @@ class GraphEngine:
         return results
 
     def refresh_macro_cache(self):
-        """Loads all DerivedRelation macros from the database into memory."""
-        sql = "SELECT id, name, properties FROM nodes WHERE type = 'DerivedRelation';"
-        rows = self.conn.execute(sql).fetchall()
+        """Loads all DerivedRelation and PathSummary rules into memory as bidirectional macros."""
         self._macro_cache = {}
-        for r in rows:
-            props = json.loads(r["properties"])
-            if "macro_regex" in props and "macro_expansion" in props:
-                self._macro_cache[r["name"]] = {"regex": props["macro_regex"], "expansion": props["macro_expansion"]}
+        # 1. Load legacy DerivedRelation nodes
+        sql_dr = "SELECT id, name, properties FROM nodes WHERE type = 'DerivedRelation';"
+        for r in self.conn.execute(sql_dr).fetchall():
+            props = json.loads(r["properties"] or "{}")
+            if "pattern" in props and props["pattern"]:
+                self._macro_cache[r["name"]] = {
+                    "type": "pattern",
+                    "id": r["id"],
+                    "name": r["name"],
+                    "summary": props.get("summary") or r["name"],
+                    "pattern": props["pattern"],
+                    "symmetric": bool(props.get("symmetric", False)),
+                    "description": props.get("description", ""),
+                    "stream_id": props.get("stream_id", ""),
+                }
+            elif "macro_regex" in props and "macro_expansion" in props:
+                raw_exp = props["macro_expansion"]
+                converted_pat = re.sub(r"\\g<([a-zA-Z0-9_]+)>", r"\1", raw_exp)
+                self._macro_cache[r["name"]] = {
+                    "type": "pattern",
+                    "id": r["id"],
+                    "name": r["name"],
+                    "summary": props.get("summary") or r["name"],
+                    "pattern": converted_pat,
+                    "regex": props["macro_regex"],
+                    "expansion": props["macro_expansion"],
+                    "symmetric": bool(props.get("symmetric", False)),
+                    "description": props.get("description", ""),
+                    "stream_id": props.get("stream_id", ""),
+                }
+
+        # 2. Load PathSummary nodes (each pattern automatically functions as a Cypher macro!)
+        sql_ps = """
+            SELECT n.id, n.name, n.properties, e.source_id as stream_id
+            FROM nodes n
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_summary'
+            WHERE n.type = 'PathSummary';
+        """
+        for r in self.conn.execute(sql_ps).fetchall():
+            props = json.loads(r["properties"] or "{}")
+            pat = props.get("pattern", "")
+            if pat:
+                rule_name = r["name"]
+                summary_label = props.get("summary") or rule_name
+                entry = {
+                    "type": "pattern",
+                    "id": r["id"],
+                    "name": rule_name,
+                    "summary": summary_label,
+                    "pattern": pat,
+                    "symmetric": bool(props.get("symmetric", False)),
+                    "description": props.get("description", ""),
+                    "stream_id": r["stream_id"] or props.get("stream_id", ""),
+                }
+                self._macro_cache[rule_name] = entry
+                if summary_label and summary_label != rule_name:
+                    self._macro_cache[summary_label] = entry
 
     def expand_cypher_macros(self, cypher_query: str) -> str:
         """Expands virtual derived edges into concrete base paths in Cypher."""
         if not self._macro_cache:
             self.refresh_macro_cache()
+        from cypher_engine import expand_pattern_macro
+
         expanded = cypher_query
-        for rel_name, macro in self._macro_cache.items():
-            if f":{rel_name}" in expanded:
-                rgx = macro["regex"]
-                rgx_flex = rgx.replace(r"(?P<a>\w+)", r"(?P<a>[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?)")
-                rgx_flex = rgx_flex.replace(r"(?P<b>\w+)", r"(?P<b>[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?)")
-                try:
-                    expanded = re.sub(rgx_flex, macro["expansion"], expanded)
-                except Exception:
-                    expanded = re.sub(rgx, macro["expansion"], expanded)
+        for _ in range(5):  # allow chained macro expansion up to 5 hops
+            modified = False
+            for rel_name, macro in self._macro_cache.items():
+                if f":{rel_name}" in expanded:
+                    mtype = macro.get("type", "regex")
+                    if mtype == "pattern":
+                        new_expanded = expand_pattern_macro(
+                            expanded, rel_name, macro["pattern"], symmetric=macro.get("symmetric", False)
+                        )
+                        if new_expanded != expanded:
+                            expanded = new_expanded
+                            modified = True
+                    else:
+                        rgx = macro["regex"]
+                        rgx_flex = rgx.replace(r"(?P<a>\w+)", r"(?P<a>[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?)")
+                        rgx_flex = rgx_flex.replace(r"(?P<b>\w+)", r"(?P<b>[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?)")
+                        try:
+                            new_expanded = re.sub(rgx_flex, macro["expansion"], expanded)
+                        except Exception:
+                            new_expanded = re.sub(rgx, macro["expansion"], expanded)
+                        if new_expanded != expanded:
+                            expanded = new_expanded
+                            modified = True
+            if not modified:
+                break
         return expanded
 
     def compile_cypher_to_sql(self, cypher_query: str, expand_macros: bool = True) -> str:
@@ -1201,9 +1270,119 @@ class GraphEngine:
                 "summary": props.get("summary") or r["name"],
                 "pattern": props.get("pattern", ""),
                 "description": props.get("description", ""),
+                "symmetric": bool(props.get("symmetric", False)),
                 "stream_id": r["stream_id"] or props.get("stream_id", ""),
             })
         return summaries
+
+    def save_named_query(
+        self,
+        query_id: Optional[str],
+        name: str,
+        description: str,
+        cypher: str,
+        params: Optional[dict] = None,
+        stream_id: Optional[str] = None,
+    ) -> str:
+        """Saves a NamedQuery as a first-class node in SQLite and connects it to a SchemaStream."""
+        if not stream_id:
+            streams = [r[0] for r in self.conn.execute("SELECT id FROM nodes WHERE type = 'SchemaStream' ORDER BY id;").fetchall()]
+            stream_id = streams[0] if streams else "stream_schema_core"
+
+        q_name = name.strip() or "Unnamed Query"
+        q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", q_name.lower()).strip("_")
+        stream_slug = stream_id.replace("stream_schema_", "").replace("stream_", "")
+        qid = query_id or f"query_{stream_slug}_{q_slug}"
+
+        props = {
+            "name": q_name,
+            "description": description or "",
+            "cypher": cypher or "",
+            "params": params or {},
+            "stream_id": stream_id,
+        }
+        self.upsert_node(
+            node_id=qid,
+            node_type="NamedQuery",
+            name=q_name,
+            properties=props,
+        )
+        self.conn.execute(
+            "DELETE FROM edges WHERE target_id = ? AND relation = 'defines_query';",
+            (qid,),
+        )
+        self.upsert_edge(
+            source_id=stream_id,
+            target_id=qid,
+            relation="defines_query",
+            properties={"stream_id": stream_id},
+        )
+        self.conn.commit()
+        return qid
+
+    def delete_named_query(self, query_id: str) -> bool:
+        """Deletes a NamedQuery node and its incident edges from SQLite."""
+        self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (query_id, query_id))
+        self.conn.execute("DELETE FROM nodes WHERE id = ?;", (query_id,))
+        self.conn.commit()
+        return True
+
+    def save_path_summary(
+        self,
+        summary_id: Optional[str],
+        name: str,
+        summary: str,
+        pattern: str,
+        description: str = "",
+        stream_id: Optional[str] = None,
+        symmetric: bool = False,
+    ) -> str:
+        """Saves a PathSummary rule as a first-class node in SQLite and connects it to a SchemaStream."""
+        if not stream_id:
+            streams = [r[0] for r in self.conn.execute("SELECT id FROM nodes WHERE type = 'SchemaStream' ORDER BY id;").fetchall()]
+            stream_id = streams[0] if streams else "stream_schema_core"
+
+        ps_name = name.strip() or summary.strip() or "custom_rule"
+        ps_summary = summary.strip() or ps_name
+        slug = re.sub(r"[^a-zA-Z0-9_]+", "_", ps_summary.lower()).strip("_")
+        stream_slug = stream_id.replace("stream_schema_", "").replace("stream_", "")
+        psid = summary_id or f"summary_{stream_slug}_{slug}"
+
+        props = {
+            "name": ps_name,
+            "summary": ps_summary,
+            "pattern": pattern.strip(),
+            "description": description or "",
+            "symmetric": bool(symmetric),
+            "stream_id": stream_id,
+        }
+        self.upsert_node(
+            node_id=psid,
+            node_type="PathSummary",
+            name=ps_name,
+            properties=props,
+        )
+        self.conn.execute(
+            "DELETE FROM edges WHERE target_id = ? AND relation = 'defines_summary';",
+            (psid,),
+        )
+        self.upsert_edge(
+            source_id=stream_id,
+            target_id=psid,
+            relation="defines_summary",
+            properties={"stream_id": stream_id},
+        )
+        self.conn.commit()
+        self.refresh_macro_cache()
+        return psid
+
+    def delete_path_summary(self, summary_id: str) -> bool:
+        """Deletes a PathSummary node and its incident edges from SQLite."""
+        self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (summary_id, summary_id))
+        self.conn.execute("DELETE FROM nodes WHERE id = ?;", (summary_id,))
+        self.conn.commit()
+        self.refresh_macro_cache()
+        return True
 
     def get_schema_vocabulary(self) -> Dict[str, List[str]]:
         """Returns the dynamic vocabulary of all schema types, relations, value types, and property keys."""

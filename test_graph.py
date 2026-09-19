@@ -2598,6 +2598,128 @@ Here are the revised hitchhiker guide sections.
         self.assertEqual(charlie_kin.get("Gary"), "nephew")
         self.assertEqual(charlie_kin.get("Howard"), "great_uncle")
 
+    def test_44_unified_bidirectional_pattern_macros_and_crud(self):
+        """Validates unified bidirectional pattern macro expansion, path summarization, and query/rule CRUD."""
+        from graph_engine import GraphEngine
+
+        mem = GraphEngine(":memory:")
+        mem.load_bootstrap_ontology()
+
+        # 1. Test Unified Pattern Macro Expansion from PathSummary nodes
+        mem.refresh_macro_cache()
+        self.assertGreaterEqual(len(mem._macro_cache), 20)
+
+        # Forward outgoing expansion
+        q_daughter = "MATCH (d:Person)-[:daughter_of]->(p:Person) RETURN d, p"
+        exp_d = mem.expand_cypher_macros(q_daughter)
+        self.assertIn("gender: 'female'", exp_d)
+        self.assertIn("-[:child_of]->", exp_d)
+
+        # Forward incoming expansion
+        q_in = "MATCH (p:Person)<-[:daughter_of]-(d:Person) RETURN p, d"
+        exp_in = mem.expand_cypher_macros(q_in)
+        self.assertIn("gender: 'female'", exp_in)
+        self.assertIn("<-[:child_of]-", exp_in)
+
+        # Multi-hop uncle expansion
+        q_uncle = "MATCH (me:Person)-[:uncle]->(u:Person) RETURN me, u"
+        exp_u = mem.expand_cypher_macros(q_uncle)
+        self.assertIn("sibling_of", exp_u)
+        self.assertIn("gender: 'male'", exp_u)
+
+        # Multi-hop mother-in-law expansion
+        q_mil = "MATCH (me:Person)-[:mother_in_law]->(mil:Person) RETURN me, mil"
+        exp_mil = mem.expand_cypher_macros(q_mil)
+        self.assertIn("spouse_of", exp_mil)
+        self.assertIn("gender: 'female'", exp_mil)
+
+        # 2. Test NamedQuery CRUD as First-Class Nodes in Schema Streams
+        streams = mem.get_schema_streams()
+        stream_id = streams[0]["id"]
+
+        qid = mem.save_named_query(
+            query_id=None,
+            name="Test Custom Query",
+            description="A test query for testing CRUD",
+            cypher="MATCH (n:Person) RETURN n.name",
+            params={"limit": 10},
+            stream_id=stream_id,
+        )
+        self.assertTrue(qid.startswith("query_"))
+
+        # Verify node in SQLite
+        row = mem.conn.execute("SELECT * FROM nodes WHERE id = ?;", (qid,)).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["type"], "NamedQuery")
+        self.assertEqual(row["name"], "Test Custom Query")
+
+        # Verify edge in SQLite
+        edge = mem.conn.execute(
+            "SELECT * FROM edges WHERE source_id = ? AND target_id = ? AND relation = 'defines_query';",
+            (stream_id, qid),
+        ).fetchone()
+        self.assertIsNotNone(edge)
+
+        # Verify get_schema_queries
+        queries = mem.get_schema_queries(stream_id=stream_id)
+        self.assertTrue(any(q["id"] == qid for q in queries))
+
+        # Update NamedQuery
+        mem.save_named_query(
+            query_id=qid,
+            name="Test Custom Query Updated",
+            description="Updated description",
+            cypher="MATCH (n:Person) RETURN count(n)",
+            params={"limit": 5},
+            stream_id=stream_id,
+        )
+        row_up = mem.conn.execute("SELECT * FROM nodes WHERE id = ?;", (qid,)).fetchone()
+        self.assertEqual(row_up["name"], "Test Custom Query Updated")
+        props = json.loads(row_up["properties"])
+        self.assertEqual(props["cypher"], "MATCH (n:Person) RETURN count(n)")
+
+        # Delete NamedQuery
+        deleted = mem.delete_named_query(qid)
+        self.assertTrue(deleted)
+        self.assertIsNone(mem.conn.execute("SELECT * FROM nodes WHERE id = ?;", (qid,)).fetchone())
+        self.assertIsNone(mem.conn.execute("SELECT * FROM edges WHERE target_id = ?;", (qid,)).fetchone())
+
+        # 3. Test PathSummary / Macro Rule CRUD as First-Class Nodes
+        psid = mem.save_path_summary(
+            summary_id=None,
+            name="granddaughter_of",
+            summary="granddaughter",
+            pattern="(a:Person {gender: 'female'})-[:child_of]->()-[:child_of]->(b:Person)",
+            description="Female second generation descendant",
+            stream_id=stream_id,
+            symmetric=False,
+        )
+        self.assertTrue(psid.startswith("summary_"))
+
+        # Verify node and edge in SQLite
+        ps_node = mem.conn.execute("SELECT * FROM nodes WHERE id = ?;", (psid,)).fetchone()
+        self.assertIsNotNone(ps_node)
+        self.assertEqual(ps_node["type"], "PathSummary")
+
+        ps_edge = mem.conn.execute(
+            "SELECT * FROM edges WHERE source_id = ? AND target_id = ? AND relation = 'defines_summary';",
+            (stream_id, psid),
+        ).fetchone()
+        self.assertIsNotNone(ps_edge)
+
+        # Verify macro cache and expansion
+        self.assertIn("granddaughter_of", mem._macro_cache)
+        exp_gd = mem.expand_cypher_macros("MATCH (g)-[:granddaughter_of]->(gp) RETURN g, gp")
+        self.assertIn("gender: 'female'", exp_gd)
+        self.assertIn("-[:child_of]->", exp_gd)
+
+        # Delete PathSummary rule
+        del_ps = mem.delete_path_summary(psid)
+        self.assertTrue(del_ps)
+        self.assertIsNone(mem.conn.execute("SELECT * FROM nodes WHERE id = ?;", (psid,)).fetchone())
+        self.assertIsNone(mem.conn.execute("SELECT * FROM edges WHERE target_id = ?;", (psid,)).fetchone())
+        self.assertNotIn("granddaughter_of", mem._macro_cache)
+
 
 if __name__ == "__main__":
     unittest.main()

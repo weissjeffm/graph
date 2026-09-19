@@ -4,18 +4,24 @@ Cypher Studio Mixin with Query Editor, Macro Expansion, and Canvas Highlighting.
 
 from typing import Any, Dict, List, Optional, Set
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
+    QMessageBox,
     QPushButton,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -62,13 +68,41 @@ class CypherStudioMixin:
 
         # Query selector row
         row_query = QHBoxLayout()
+        row_query.setSpacing(4)
         lbl_query = QLabel("Packaged Query:")
         lbl_query.setFixedWidth(95)
         self.combo_cypher_templates = QComboBox()
         self.combo_cypher_templates.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.combo_cypher_templates.currentIndexChanged.connect(self._on_template_selected)
         row_query.addWidget(lbl_query)
-        row_query.addWidget(self.combo_cypher_templates)
+        row_query.addWidget(self.combo_cypher_templates, 1)
+
+        self.btn_save_query = QPushButton("💾 Save")
+        self.btn_save_query.setObjectName("secondaryBtn")
+        self.btn_save_query.setToolTip("Save query modifications directly to this NamedQuery node in SQLite")
+        self.btn_save_query.clicked.connect(self._on_save_current_query)
+        row_query.addWidget(self.btn_save_query)
+
+        self.btn_new_query = QPushButton("➕ New")
+        self.btn_new_query.setObjectName("secondaryBtn")
+        self.btn_new_query.setToolTip("Save editor Cypher as a new NamedQuery node attached to a stream")
+        self.btn_new_query.clicked.connect(self._on_new_query)
+        row_query.addWidget(self.btn_new_query)
+
+        self.btn_edit_query = QPushButton("✏️")
+        self.btn_edit_query.setObjectName("secondaryBtn")
+        self.btn_edit_query.setFixedWidth(28)
+        self.btn_edit_query.setToolTip("Edit query name, description, and schema stream")
+        self.btn_edit_query.clicked.connect(self._on_edit_query_details)
+        row_query.addWidget(self.btn_edit_query)
+
+        self.btn_delete_query = QPushButton("🗑️")
+        self.btn_delete_query.setObjectName("secondaryBtn")
+        self.btn_delete_query.setFixedWidth(28)
+        self.btn_delete_query.setToolTip("Delete this NamedQuery node from SQLite")
+        self.btn_delete_query.clicked.connect(self._on_delete_query)
+        row_query.addWidget(self.btn_delete_query)
+
         f_top.addLayout(row_query)
 
         # Query description label
@@ -173,13 +207,92 @@ class CypherStudioMixin:
         )
         self.tabs_cypher_out.addTab(self.txt_cypher_sql, "Compiled SQL")
 
-        # Tab C: Active Macros
+        # Tab C: Macros & Summaries Manager (Bidirectional)
         widget_macros = QWidget()
         box_m = QVBoxLayout(widget_macros)
         box_m.setContentsMargins(4, 4, 4, 4)
+        box_m.setSpacing(4)
+
+        row_m_filter = QHBoxLayout()
+        row_m_filter.setSpacing(4)
+        lbl_m_filter = QLabel("Search:")
+        lbl_m_filter.setStyleSheet("color: #9CA3AF; font-size: 11px;")
+        self.in_filter_macros = QLineEdit()
+        self.in_filter_macros.setPlaceholderText("Filter by relation name, summary, pattern...")
+        self.in_filter_macros.setStyleSheet("font-size: 11px; padding: 3px;")
+        self.in_filter_macros.textChanged.connect(self._filter_macro_items)
+        row_m_filter.addWidget(lbl_m_filter)
+        row_m_filter.addWidget(self.in_filter_macros)
+        box_m.addLayout(row_m_filter)
+
+        splitter_macros = QSplitter(Qt.Horizontal)
+
+        # Left list
         self.list_macros = QListWidget()
-        box_m.addWidget(self.list_macros)
-        self.tabs_cypher_out.addTab(widget_macros, "Active Macros")
+        self.list_macros.setStyleSheet("font-size: 11px; background-color: #0F172A; color: #F8FAFC;")
+        self.list_macros.currentItemChanged.connect(self._on_macro_selected)
+        splitter_macros.addWidget(self.list_macros)
+
+        # Right editor form
+        grp_macro_editor = QGroupBox("Rule Definition (Bidirectional)")
+        grp_macro_editor.setStyleSheet(
+            "QGroupBox { font-size: 11px; font-weight: bold; color: #A78BFA; border: 1px solid #374151; border-radius: 4px; margin-top: 6px; padding-top: 8px; }"
+            "QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 3px; }"
+        )
+        f_rule = QFormLayout(grp_macro_editor)
+        f_rule.setContentsMargins(6, 6, 6, 6)
+        f_rule.setSpacing(4)
+
+        self.in_rule_name = QLineEdit()
+        self.in_rule_name.setPlaceholderText("e.g. daughter_of, sibling_of, uncle")
+        f_rule.addRow("Rel Name:", self.in_rule_name)
+
+        self.in_rule_summary = QLineEdit()
+        self.in_rule_summary.setPlaceholderText("e.g. daughter, sibling, uncle")
+        f_rule.addRow("Summary:", self.in_rule_summary)
+
+        self.in_rule_pattern = QTextEdit()
+        self.in_rule_pattern.setMaximumHeight(50)
+        self.in_rule_pattern.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;")
+        self.in_rule_pattern.setPlaceholderText("e.g. (a:Person)-[:child_of]->(p:Person)<-[:child_of]-(b:Person)")
+        f_rule.addRow("Pattern:", self.in_rule_pattern)
+
+        self.in_rule_desc = QLineEdit()
+        self.in_rule_desc.setPlaceholderText("Description of semantic relation rule")
+        f_rule.addRow("Description:", self.in_rule_desc)
+
+        self.combo_rule_stream = QComboBox()
+        f_rule.addRow("Stream:", self.combo_rule_stream)
+
+        self.chk_rule_symmetric = QCheckBox("Symmetric (bidirectional edge matching)")
+        self.chk_rule_symmetric.setStyleSheet("color: #D1D5DB; font-size: 11px;")
+        f_rule.addRow("", self.chk_rule_symmetric)
+
+        row_rule_btns = QHBoxLayout()
+        row_rule_btns.setSpacing(6)
+        self.btn_save_rule = QPushButton("💾 Save Rule")
+        self.btn_save_rule.setStyleSheet("background-color: #7C3AED; color: white; font-weight: bold; padding: 4px 8px;")
+        self.btn_save_rule.clicked.connect(self._on_save_macro_rule)
+        row_rule_btns.addWidget(self.btn_save_rule)
+
+        self.btn_new_rule = QPushButton("➕ New Rule")
+        self.btn_new_rule.setObjectName("secondaryBtn")
+        self.btn_new_rule.clicked.connect(self._on_new_macro_rule)
+        row_rule_btns.addWidget(self.btn_new_rule)
+
+        self.btn_delete_rule = QPushButton("🗑 Delete")
+        self.btn_delete_rule.setObjectName("secondaryBtn")
+        self.btn_delete_rule.clicked.connect(self._on_delete_macro_rule)
+        row_rule_btns.addWidget(self.btn_delete_rule)
+
+        f_rule.addRow(row_rule_btns)
+
+        splitter_macros.addWidget(grp_macro_editor)
+        splitter_macros.setStretchFactor(0, 1)
+        splitter_macros.setStretchFactor(1, 1)
+
+        box_m.addWidget(splitter_macros)
+        self.tabs_cypher_out.addTab(widget_macros, "Macros & Summaries")
 
         layout.addWidget(self.tabs_cypher_out)
 
@@ -500,8 +613,322 @@ class CypherStudioMixin:
         self.lbl_cypher_status.setText("✓ Cypher macros expanded & compiled.")
         self.lbl_cypher_status.setStyleSheet("color: #60A5FA; font-size: 11px;")
 
+    def _on_save_current_query(self):
+        if not getattr(self, "_current_selected_query", None):
+            self._on_new_query()
+            return
+        q = self._current_selected_query
+        qid = q.get("id")
+        name = q.get("name", "Query")
+        desc = q.get("description", "")
+        stream_id = q.get("stream_id") or (self.combo_query_stream.currentData() if hasattr(self, "combo_query_stream") else "stream_schema_core")
+        cypher_text = self.txt_cypher_input.toPlainText().strip()
+
+        # Update parameter defaults from inputs
+        params = dict(q.get("params") or {})
+        for p_name, input_widget in self.param_inputs.items():
+            val = input_widget.text().strip()
+            if p_name in params and isinstance(params[p_name], dict):
+                params[p_name]["default"] = val
+            else:
+                params[p_name] = {"default": val, "type": "string"}
+
+        try:
+            self.engine.save_named_query(
+                query_id=qid,
+                name=name,
+                description=desc,
+                cypher=cypher_text,
+                params=params,
+                stream_id=stream_id,
+            )
+            self._populate_schema_queries(default_stream=stream_id)
+            for i in range(self.combo_cypher_templates.count()):
+                qdata = self.combo_cypher_templates.itemData(i)
+                if qdata and qdata.get("id") == qid:
+                    self.combo_cypher_templates.setCurrentIndex(i)
+                    break
+            self.lbl_cypher_status.setText(f"✓ Saved query node '{name}' to stream {stream_id}.")
+            self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
+        except Exception as e:
+            QMessageBox.warning(self, "Save Error", f"Failed to save query: {e}")
+
+    def _on_new_query(self):
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Create New Schema Query Node")
+        f = QFormLayout(dlg)
+
+        in_name = QLineEdit()
+        in_name.setPlaceholderText("e.g. My Custom Kinship Query")
+        f.addRow("Query Name:", in_name)
+
+        in_desc = QLineEdit()
+        in_desc.setPlaceholderText("Brief description of what this query does")
+        f.addRow("Description:", in_desc)
+
+        combo_streams = QComboBox()
+        streams = self.engine.get_schema_streams()
+        active_sid = self.combo_query_stream.currentData() if hasattr(self, "combo_query_stream") else None
+        selected_idx = 0
+        for idx, s in enumerate(streams):
+            combo_streams.addItem(f"{s.get('icon', '⚡')} {s['name']}", s["id"])
+            if active_sid and s["id"] == active_sid:
+                selected_idx = idx
+        combo_streams.setCurrentIndex(selected_idx)
+        f.addRow("Schema Stream:", combo_streams)
+
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        f.addRow(btns)
+
+        if dlg.exec() == QDialog.Accepted:
+            name = in_name.text().strip()
+            if not name:
+                QMessageBox.warning(self, "Validation", "Query name cannot be empty.")
+                return
+            desc = in_desc.text().strip()
+            target_stream = combo_streams.currentData()
+            cypher_text = self.txt_cypher_input.toPlainText().strip()
+            try:
+                qid = self.engine.save_named_query(
+                    query_id=None,
+                    name=name,
+                    description=desc,
+                    cypher=cypher_text,
+                    params={},
+                    stream_id=target_stream,
+                )
+                self._populate_schema_queries(default_stream=target_stream)
+                for i in range(self.combo_cypher_templates.count()):
+                    qdata = self.combo_cypher_templates.itemData(i)
+                    if qdata and qdata.get("id") == qid:
+                        self.combo_cypher_templates.setCurrentIndex(i)
+                        break
+                self.lbl_cypher_status.setText(f"✓ Created NamedQuery node '{name}' in {target_stream}.")
+                self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
+            except Exception as e:
+                QMessageBox.warning(self, "Error", f"Failed to create query: {e}")
+
+    def _on_edit_query_details(self):
+        q = getattr(self, "_current_selected_query", None)
+        if not q:
+            QMessageBox.information(self, "Notice", "Please select a query from the dropdown to edit its details.")
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"Edit Query: {q.get('name')}")
+        f = QFormLayout(dlg)
+
+        in_name = QLineEdit(q.get("name", ""))
+        f.addRow("Query Name:", in_name)
+
+        in_desc = QLineEdit(q.get("description", ""))
+        f.addRow("Description:", in_desc)
+
+        combo_streams = QComboBox()
+        streams = self.engine.get_schema_streams()
+        curr_sid = q.get("stream_id")
+        selected_idx = 0
+        for idx, s in enumerate(streams):
+            combo_streams.addItem(f"{s.get('icon', '⚡')} {s['name']}", s["id"])
+            if curr_sid and s["id"] == curr_sid:
+                selected_idx = idx
+        combo_streams.setCurrentIndex(selected_idx)
+        f.addRow("Schema Stream:", combo_streams)
+
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        f.addRow(btns)
+
+        if dlg.exec() == QDialog.Accepted:
+            name = in_name.text().strip()
+            if not name:
+                return
+            desc = in_desc.text().strip()
+            target_stream = combo_streams.currentData()
+            try:
+                self.engine.save_named_query(
+                    query_id=q["id"],
+                    name=name,
+                    description=desc,
+                    cypher=self.txt_cypher_input.toPlainText().strip(),
+                    params=q.get("params", {}),
+                    stream_id=target_stream,
+                )
+                self._populate_schema_queries(default_stream=target_stream)
+                for i in range(self.combo_cypher_templates.count()):
+                    qdata = self.combo_cypher_templates.itemData(i)
+                    if qdata and qdata.get("id") == q["id"]:
+                        self.combo_cypher_templates.setCurrentIndex(i)
+                        break
+                self.lbl_cypher_status.setText(f"✓ Updated query node '{name}'.")
+                self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
+            except Exception as e:
+                QMessageBox.warning(self, "Error", f"Failed to update query: {e}")
+
+    def _on_delete_query(self):
+        q = getattr(self, "_current_selected_query", None)
+        if not q:
+            return
+        resp = QMessageBox.question(
+            self,
+            "Delete Query",
+            f"Are you sure you want to delete query '{q.get('name')}' ({q.get('id')}) from SQLite?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if resp == QMessageBox.Yes:
+            self.engine.delete_named_query(q["id"])
+            self._current_selected_query = None
+            self.txt_cypher_input.clear()
+            self._populate_schema_queries()
+            self.lbl_cypher_status.setText(f"✓ Deleted query node '{q.get('name')}'.")
+            self.lbl_cypher_status.setStyleSheet("color: #EF4444; font-size: 11px;")
+
     def _refresh_macros_list(self):
         self.list_macros.clear()
         self.engine.refresh_macro_cache()
+        if hasattr(self, "combo_rule_stream"):
+            self.combo_rule_stream.blockSignals(True)
+            self.combo_rule_stream.clear()
+            for s in self.engine.get_schema_streams():
+                self.combo_rule_stream.addItem(f"{s.get('icon', '⚡')} {s['name']}", s["id"])
+            self.combo_rule_stream.blockSignals(False)
+
+        # Collect unique rules by ID or relation name
+        all_rules = self.engine.get_path_summaries()
+        seen_ids = set()
+        for r in all_rules:
+            seen_ids.add(r["id"])
+            pat_snippet = r["pattern"]
+            if len(pat_snippet) > 42:
+                pat_snippet = pat_snippet[:40] + "..."
+            item = QListWidgetItem(f"⚡ :{r['name']} ({r.get('summary', r['name'])})  -->  {pat_snippet}")
+            item.setData(Qt.UserRole, r)
+            self.list_macros.addItem(item)
+
+        # Also add any legacy DerivedRelations not in PathSummary
         for name, m in self.engine._macro_cache.items():
-            self.list_macros.addItem(f":{name}  -->  {m['expansion']}")
+            rid = m.get("id")
+            if rid and rid in seen_ids:
+                continue
+            seen_ids.add(rid or name)
+            exp_snippet = m.get("pattern") or m.get("expansion", "")
+            if len(exp_snippet) > 42:
+                exp_snippet = exp_snippet[:40] + "..."
+            item = QListWidgetItem(f"⚡ :{name}  -->  {exp_snippet}")
+            item.setData(Qt.UserRole, {
+                "id": rid or f"macro_{name}",
+                "name": name,
+                "summary": m.get("summary", name),
+                "pattern": m.get("pattern") or m.get("expansion", ""),
+                "description": m.get("description", ""),
+                "symmetric": m.get("symmetric", False),
+                "stream_id": m.get("stream_id", ""),
+            })
+            self.list_macros.addItem(item)
+
+    def _filter_macro_items(self, text: str):
+        query = text.strip().lower()
+        for i in range(self.list_macros.count()):
+            item = self.list_macros.item(i)
+            r = item.data(Qt.UserRole) or {}
+            match = (
+                not query
+                or query in item.text().lower()
+                or query in str(r.get("name", "")).lower()
+                or query in str(r.get("summary", "")).lower()
+                or query in str(r.get("pattern", "")).lower()
+                or query in str(r.get("description", "")).lower()
+            )
+            item.setHidden(not match)
+
+    def _on_macro_selected(self, current: Optional[QListWidgetItem], previous: Optional[QListWidgetItem]):
+        if not current:
+            return
+        r = current.data(Qt.UserRole) or {}
+        self._current_rule_id = r.get("id")
+        self.in_rule_name.setText(r.get("name", ""))
+        self.in_rule_summary.setText(r.get("summary", r.get("name", "")))
+        self.in_rule_pattern.setPlainText(r.get("pattern", ""))
+        self.in_rule_desc.setText(r.get("description", ""))
+        self.chk_rule_symmetric.setChecked(bool(r.get("symmetric", False)))
+        sid = r.get("stream_id")
+        if sid and hasattr(self, "combo_rule_stream"):
+            idx = self.combo_rule_stream.findData(sid)
+            if idx >= 0:
+                self.combo_rule_stream.setCurrentIndex(idx)
+
+    def _on_save_macro_rule(self):
+        name = self.in_rule_name.text().strip()
+        summary = self.in_rule_summary.text().strip() or name
+        pattern = self.in_rule_pattern.toPlainText().strip()
+        desc = self.in_rule_desc.text().strip()
+        stream_id = self.combo_rule_stream.currentData() if hasattr(self, "combo_rule_stream") else "stream_schema_people_and_family_v1"
+        sym = self.chk_rule_symmetric.isChecked()
+        rid = getattr(self, "_current_rule_id", None)
+
+        if not name or not pattern:
+            QMessageBox.warning(self, "Validation", "Relation name and pattern are required.")
+            return
+
+        try:
+            saved_id = self.engine.save_path_summary(
+                summary_id=rid,
+                name=name,
+                summary=summary,
+                pattern=pattern,
+                description=desc,
+                stream_id=stream_id,
+                symmetric=sym,
+            )
+            self._current_rule_id = saved_id
+            self._refresh_macros_list()
+            for i in range(self.list_macros.count()):
+                item = self.list_macros.item(i)
+                data = item.data(Qt.UserRole)
+                if data and (data.get("id") == saved_id or data.get("name") == name):
+                    self.list_macros.setCurrentItem(item)
+                    break
+
+            # Automatically load test query and compile/expand
+            test_q = f"MATCH (a)-[:{name}]->(b) RETURN a, b"
+            self.txt_cypher_input.setText(test_q)
+            self._on_expand_cypher()
+
+            self.lbl_cypher_status.setText(f"✓ Saved rule node '{name}' in stream {stream_id}. Loaded test query in editor.")
+            self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
+        except Exception as e:
+            QMessageBox.warning(self, "Save Error", f"Failed to save rule: {e}")
+
+    def _on_new_macro_rule(self):
+        self._current_rule_id = None
+        self.in_rule_name.clear()
+        self.in_rule_summary.clear()
+        self.in_rule_pattern.clear()
+        self.in_rule_desc.clear()
+        self.chk_rule_symmetric.setChecked(False)
+        self.in_rule_name.setFocus()
+        self.lbl_cypher_status.setText("Define a new bidirectional rule and click 'Save Rule'.")
+        self.lbl_cypher_status.setStyleSheet("color: #A78BFA; font-size: 11px;")
+
+    def _on_delete_macro_rule(self):
+        rid = getattr(self, "_current_rule_id", None)
+        name = self.in_rule_name.text().strip()
+        if not rid:
+            return
+        resp = QMessageBox.question(
+            self,
+            "Delete Rule",
+            f"Are you sure you want to delete rule '{name}' ({rid}) from SQLite?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if resp == QMessageBox.Yes:
+            self.engine.delete_path_summary(rid)
+            self._current_rule_id = None
+            self._on_new_macro_rule()
+            self._refresh_macros_list()
+            self.lbl_cypher_status.setText(f"✓ Deleted rule node '{name}'.")
+            self.lbl_cypher_status.setStyleSheet("color: #EF4444; font-size: 11px;")

@@ -107,6 +107,17 @@ class SchemaPropertyForm(QWidget):
                 self.layout.addRow(lbl, chk)
                 lbl.show()
                 chk.show()
+            elif fname in ("cypher", "pattern"):
+                edit = QTextEdit()
+                edit.setMaximumHeight(80)
+                edit.setStyleSheet("font-family: monospace; font-size: 11px; padding: 4px; background-color: #111827; color: #E5E7EB;")
+                if val is not None:
+                    edit.setText(str(val))
+                edit.textChanged.connect(self._on_field_changed)
+                self._widgets[fname] = ("text", edit)
+                self.layout.addRow(lbl, edit)
+                lbl.show()
+                edit.show()
             else:
                 edit = QLineEdit()
                 edit.setStyleSheet("font-size: 11px; padding: 4px;")
@@ -222,6 +233,8 @@ class SchemaPropertyForm(QWidget):
         for fname, (wtype, widget) in self._widgets.items():
             if wtype == "bool":
                 props[fname] = widget.isChecked()
+            elif wtype == "text":
+                props[fname] = widget.toPlainText().strip()
             else:
                 text = widget.text().strip()
                 if text:
