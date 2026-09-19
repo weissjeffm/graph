@@ -330,17 +330,45 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
     query = CypherQuery()
     q = cypher_query.strip()
     
-    clause_regex = r"\b(MATCH|UNWIND|WHERE|RETURN|ORDER\s+BY|LIMIT|SKIP|OFFSET)\b"
-    matches = list(re.finditer(clause_regex, q, re.IGNORECASE))
+    clause_kw = ['MATCH', 'UNWIND', 'WHERE', 'RETURN', 'ORDER BY', 'LIMIT', 'SKIP', 'OFFSET']
+    in_quote = None
+    depth = 0
+    i = 0
+    n = len(q)
+    matches = []
+    while i < n:
+        ch = q[i]
+        if in_quote:
+            if ch == '\\':
+                i += 2
+                continue
+            elif ch == in_quote:
+                in_quote = None
+        else:
+            if ch in ('"', "'"):
+                in_quote = ch
+            elif ch in ('{', '('):
+                depth += 1
+            elif ch in ('}', ')'):
+                if depth > 0:
+                    depth -= 1
+            elif depth == 0:
+                for kw in sorted(clause_kw, key=len, reverse=True):
+                    pattern = r"\b" + kw.replace(" ", r"\s+") + r"\b"
+                    m = re.match(pattern, q[i:], re.IGNORECASE)
+                    if m:
+                        matches.append((kw.upper(), i, i + m.end()))
+                        i += m.end() - 1
+                        break
+        i += 1
+
     if not matches:
         raise CypherParseError("No valid Cypher clauses found (must contain at least MATCH and RETURN)")
-    
+
     sections = []
-    for i, m in enumerate(matches):
-        kw = m.group(1).upper()
-        start = m.end()
-        end = matches[i+1].start() if i + 1 < len(matches) else len(q)
-        content = q[start:end].strip()
+    for idx, (kw, start, end) in enumerate(matches):
+        next_start = matches[idx+1][1] if idx + 1 < len(matches) else len(q)
+        content = q[end:next_start].strip()
         sections.append((kw, content))
     
     for kw, content in sections:
@@ -379,7 +407,10 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
             if len(as_parts) == 2:
                 query.unwinds.append((as_parts[0].strip(), as_parts[1].strip()))
         elif kw == "WHERE":
-            query.where_clause = content
+            if query.where_clause:
+                query.where_clause = f"({query.where_clause}) AND ({content})"
+            else:
+                query.where_clause = content
         elif kw == "RETURN":
             if content.upper().startswith("DISTINCT "):
                 query.distinct = True
@@ -666,15 +697,26 @@ class CypherCompiler:
                             join_clauses.append(f"JOIN nodes AS n_{next_node.var} ON n_{next_node.var}.id = (CASE WHEN e_{edge.var}.source_id = n_{curr_node.var}.id THEN e_{edge.var}.target_id ELSE e_{edge.var}.source_id END)")
                         joined_nodes.add(next_node.var)
 
-        # UNWIND processing (e.g. UNWIND c.messages AS msg)
-        unwind_map: Dict[str, str] = {}
+        # UNWIND processing (e.g. UNWIND c.messages AS msg or UNWIND keys(n) AS prop)
+        self.unwind_map: Dict[str, str] = {}
+        self.unwind_kinds: Dict[str, str] = {}
         for expr, alias in query.unwinds:
-            if "." in expr:
+            m_keys = re.match(r"^keys\s*\(\s*([a-zA-Z_]\w*)\s*\)$", expr, flags=re.IGNORECASE)
+            if m_keys:
+                src_var = m_keys.group(1)
+                if src_var in node_map:
+                    tbl_alias = f"json_{alias}"
+                    join_clauses.append(f"JOIN json_each(COALESCE(n_{src_var}.properties, '{{}}')) AS {tbl_alias}")
+                    self.unwind_map[alias] = tbl_alias
+                    self.unwind_kinds[alias] = "keys"
+            elif "." in expr:
                 src_var, prop = expr.split(".", 1)
                 if src_var in node_map:
                     tbl_alias = f"json_{alias}"
                     join_clauses.append(f"JOIN json_each(n_{src_var}.properties, '$.{prop}') AS {tbl_alias}")
-                    unwind_map[alias] = tbl_alias
+                    self.unwind_map[alias] = tbl_alias
+                    self.unwind_kinds[alias] = "property"
+        unwind_map = self.unwind_map
 
         # 3. Build WHERE conditions
         where_conds = []
@@ -784,7 +826,8 @@ class CypherCompiler:
                     return_meta.append({"type": "edge_entity", "var": var, "alias": alias})
             # Check if expr is an unwound item
             elif expr in unwind_map:
-                select_exprs.append(f"{unwind_map[expr]}.value AS \"{alias}\"")
+                col = "key" if self.unwind_kinds.get(expr) == "keys" else "value"
+                select_exprs.append(f"{unwind_map[expr]}.{col} AS \"{alias}\"")
                 return_meta.append({"type": "unwind_item", "alias": alias})
             else:
                 # Property or aggregate expression
@@ -849,6 +892,8 @@ class CypherCompiler:
             return f"n_{var}.type"
         elif prop == "name":
             return f"COALESCE(NULLIF(n_{var}.name, ''), json_extract(n_{var}.properties, '$.name'))"
+        elif prop == "properties":
+            return f"n_{var}.properties"
         else:
             return f"json_extract(n_{var}.properties, '$.{prop}')"
 
@@ -864,7 +909,7 @@ class CypherCompiler:
                 return "NULL"
         if prop == "id":
             return f"e_{var}.id"
-        elif prop == "relation":
+        elif prop in ("relation", "type"):
             return f"e_{var}.relation"
         elif prop == "source_id":
             return f"e_{var}.source_id"
@@ -885,23 +930,165 @@ class CypherCompiler:
             return f"'{escaped}'"
 
     def _translate_expr(self, expr: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
+        u_map = unwind_map if unwind_map is not None else getattr(self, "unwind_map", {})
+        u_kinds = getattr(self, "unwind_kinds", {})
+
+        # 0. Translate Cypher temporal expressions: date() + duration(...), datetime() + duration(...), date(), datetime()
+        def repl_dur_math(m):
+            base = m.group(1).strip()
+            op = m.group(2)
+            dur_body = m.group(3).strip()
+            mods = []
+            if dur_body.startswith("{") and dur_body.endswith("}"):
+                inner = dur_body[1:-1]
+                pairs = re.findall(r"([a-zA-Z_]\w*)\s*:\s*([+-]?\d+(?:\.\d+)?)", inner)
+                for unit, val in pairs:
+                    val_num = int(float(val))
+                    unit = unit.lower()
+                    if op == "-":
+                        val_num = -val_num
+                    prefix = "+" if val_num >= 0 else ""
+                    if unit in ("days", "day"):
+                        mods.append(f"'{prefix}{val_num} days'")
+                    elif unit in ("weeks", "week"):
+                        mods.append(f"'{prefix}{val_num * 7} days'")
+                    elif unit in ("months", "month"):
+                        mods.append(f"'{prefix}{val_num} months'")
+                    elif unit in ("years", "year"):
+                        mods.append(f"'{prefix}{val_num} years'")
+                    elif unit in ("hours", "hour"):
+                        mods.append(f"'{prefix}{val_num} hours'")
+                    elif unit in ("minutes", "minute"):
+                        mods.append(f"'{prefix}{val_num} minutes'")
+                    elif unit in ("seconds", "second"):
+                        mods.append(f"'{prefix}{val_num} seconds'")
+            else:
+                s_val = dur_body.strip("\"'")
+                m_iso = re.match(r"^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$", s_val, re.IGNORECASE)
+                if m_iso and any(m_iso.groups()):
+                    y, m, w, d, h, mn, s = m_iso.groups()
+                    prefix = "-" if op == "-" else "+"
+                    if y: mods.append(f"'{prefix}{y} years'")
+                    if m: mods.append(f"'{prefix}{m} months'")
+                    if w: mods.append(f"'{prefix}{int(w)*7} days'")
+                    if d: mods.append(f"'{prefix}{d} days'")
+                    if h: mods.append(f"'{prefix}{h} hours'")
+                    if mn: mods.append(f"'{prefix}{mn} minutes'")
+                    if s: mods.append(f"'{prefix}{s} seconds'")
+                else:
+                    m_simple = re.match(r"^([+-]?\d+)\s*([a-zA-Z]+)$", s_val)
+                    if m_simple:
+                        num = int(m_simple.group(1))
+                        unit = m_simple.group(2).lower().rstrip("s") + "s"
+                        if op == "-":
+                            num = -num
+                        prefix = "+" if num >= 0 else ""
+                        mods.append(f"'{prefix}{num} {unit}'")
+
+            mods_str = ", ".join(mods)
+            if re.match(r"^date\s*\(\s*\)$", base, re.IGNORECASE):
+                return f"date('now'{', ' + mods_str if mods_str else ''})"
+            elif re.match(r"^datetime\s*\(\s*\)$", base, re.IGNORECASE):
+                return f"datetime('now'{', ' + mods_str if mods_str else ''})"
+            elif re.match(r"^localdatetime\s*\(\s*\)$", base, re.IGNORECASE):
+                return f"datetime('now', 'localtime'{', ' + mods_str if mods_str else ''})"
+            else:
+                fn = "date" if "date" in base.lower() else "datetime"
+                return f"{fn}({base}{', ' + mods_str if mods_str else ''})"
+
+        pat = r"((?:date|datetime|localdatetime)\s*\([^)]*\)|[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)\s*([+-])\s*duration\s*\(([^)]+)\)"
+        expr = re.sub(pat, repl_dur_math, expr, flags=re.IGNORECASE)
+        expr = re.sub(r"\bdate\s*\(\s*\)", "date('now')", expr, flags=re.IGNORECASE)
+        expr = re.sub(r"\bdatetime\s*\(\s*\)", "datetime('now')", expr, flags=re.IGNORECASE)
+        expr = re.sub(r"\blocaldatetime\s*\(\s*\)", "datetime('now', 'localtime')", expr, flags=re.IGNORECASE)
+
+        # 1. Translate bracketed dictionary access: v.fields[key_var] or v[key_var]
+        def repl_bracket_fields(match):
+            v, p = match.group(1), match.group(2)
+            if v in node_map:
+                if p in u_map:
+                    tbl = u_map[p]
+                    col = "key" if u_kinds.get(p) == "keys" else "value"
+                    return f"json_extract(n_{v}.properties, '$.fields.' || {tbl}.{col})"
+                else:
+                    return f"json_extract(n_{v}.properties, '$.fields.' || '{p}')"
+            return match.group(0)
+
+        expr = re.sub(r"\b([a-zA-Z_]\w*)\.fields\[([a-zA-Z_]\w*)\]", repl_bracket_fields, expr)
+
+        def repl_bracket(match):
+            v, p = match.group(1), match.group(2)
+            if v in node_map:
+                if p in u_map:
+                    tbl = u_map[p]
+                    col = "key" if u_kinds.get(p) == "keys" else "value"
+                    return f"json_extract(n_{v}.properties, '$.' || {tbl}.{col})"
+                else:
+                    return f"json_extract(n_{v}.properties, '$.' || '{p}')"
+            return match.group(0)
+
+        expr = re.sub(r"\b([a-zA-Z_]\w*)\[([a-zA-Z_]\w*)\]", repl_bracket, expr)
+
+        # 2. Translate dot property access: v.p
         def repl(match):
             v = match.group(1)
             p = match.group(2)
-            if unwind_map and v in unwind_map:
-                return f"json_extract({unwind_map[v]}.value, '$.{p}')"
+            if u_map and v in u_map:
+                return f"json_extract({u_map[v]}.value, '$.{p}')"
             elif v in node_map:
                 return self._format_node_prop(v, p)
             elif v in edge_map:
                 return self._format_edge_prop(v, p, edge_map[v])
             return match.group(0)
-            
+
         # Replace count(var) -> count(n_var.id)
         expr = re.sub(r"\bcount\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"COUNT(n_{m.group(1)}.id)" if m.group(1) in node_map else m.group(0), expr, flags=re.IGNORECASE)
-        return re.sub(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", repl, expr)
+        # Replace type(r) -> e_r.relation
+        expr = re.sub(r"\btype\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"e_{m.group(1)}.relation" if m.group(1) in edge_map else m.group(0), expr, flags=re.IGNORECASE)
+        expr = re.sub(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", repl, expr)
+
+        # 3. Replace standalone unwound variable references (e.g. WHERE prop != 'stream_id')
+        for alias, tbl in u_map.items():
+            col = "key" if u_kinds.get(alias) == "keys" else "value"
+            expr = re.sub(r"(?<![a-zA-Z0-9_\.])\b" + re.escape(alias) + r"\b(?![a-zA-Z0-9_\[\.])", f"{tbl}.{col}", expr)
+
+        return expr
 
     def _translate_where(self, where_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
         s = where_str
+
+        # Replace Cypher list literal syntax in IN expressions: IN ['a', 'b'] -> IN ('a', 'b')
+        s = re.sub(r"\bIN\s*\[([^\]]+)\]", r"IN (\1)", s, flags=re.IGNORECASE)
+
+        # Replace EXISTS { MATCH (var:Label) WHERE sub_where }
+        def repl_exists(match):
+            raw_sub = match.group(1).strip()
+            m_match = re.search(r"MATCH\s*\(([a-zA-Z_]\w*)(?::([a-zA-Z_]\w*))?\)\s*WHERE\s*(.*)", raw_sub, re.IGNORECASE | re.DOTALL)
+            if not m_match:
+                return match.group(0)
+            sub_var, sub_label, sub_where = m_match.group(1), m_match.group(2), m_match.group(3).strip()
+            tbl_alias = f"_sub_{sub_var}"
+            
+            def repl_sub_node_prop(v, p):
+                if v == sub_var:
+                    if p == "type":
+                        return f"{tbl_alias}.type"
+                    elif p == "name":
+                        return f"COALESCE(NULLIF({tbl_alias}.name, ''), json_extract({tbl_alias}.properties, '$.name'))"
+                    elif p == "properties":
+                        return f"{tbl_alias}.properties"
+                    else:
+                        return f"json_extract({tbl_alias}.properties, '$.{p}')"
+                elif v in node_map:
+                    return self._format_node_prop(v, p)
+                return f"{v}.{p}"
+
+            trans_sub_where = re.sub(r"\bIN\s*\[([^\]]+)\]", r"IN (\1)", sub_where, flags=re.IGNORECASE)
+            trans_sub_where = re.sub(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", lambda m: repl_sub_node_prop(m.group(1), m.group(2)), trans_sub_where)
+            label_cond = f"{tbl_alias}.type = '{sub_label}' AND " if sub_label else ""
+            return f"EXISTS (SELECT 1 FROM nodes AS {tbl_alias} WHERE {label_cond}{trans_sub_where})"
+
+        s = re.sub(r"\bEXISTS\s*\{\s*(.*?)\s*\}", repl_exists, s, flags=re.IGNORECASE | re.DOTALL)
         
         # Replace CONTAINS: a.b CONTAINS 'foo' or a.b CONTAINS c.d
         def repl_contains(match):

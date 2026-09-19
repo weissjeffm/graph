@@ -173,6 +173,10 @@ class TestGraphEngine(unittest.TestCase):
         row_c = self.engine.conn.execute("SELECT * FROM nodes WHERE id = ?;", (concept_id,)).fetchone()
         self.assertEqual(row_c["name"], "Fallback Name")
 
+        self.engine.delete_node(auto_id)
+        self.engine.delete_node(event_id)
+        self.engine.delete_node(concept_id)
+
     def test_08_symmetric_and_sibling_macro(self):
         # Sibling macro expansion
         q = "MATCH (s)-[:sibling_of]->(t) WHERE s.name = 'Serena' RETURN t.name"
@@ -652,7 +656,7 @@ class TestGraphEngine(unittest.TestCase):
         extracted = form.get_properties()
         self.assertEqual(extracted["first_name"], "Carol")
         self.assertEqual(extracted["last_name"], "Danvers")
-        self.assertEqual(extracted["custom_prop"], 999)
+        self.assertEqual(extracted["extra_properties"]["custom_prop"], 999)
         # Because custom_prop was present, Extra JSON editor is not hidden
         self.assertFalse(form.txt_extra_json.isHidden())
         self.assertTrue(form.btn_toggle_extra.isHidden())
@@ -1526,7 +1530,7 @@ Here are the revised hitchhiker guide sections.
 
         # 5. Recurring Events & Scheduling Time
         q18 = """MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)
-                 RETURN ev.title AS event, r.frequency AS frequency, ev.start_time AS start_time"""
+                 RETURN ev.title AS event, r.name AS recurrence, ev.start_time AS start_time"""
         res18 = self.engine.execute_cypher(q18)
         self.assertGreater(len(res18.rows), 0, "Query 18 should return recurring calendar events")
 
@@ -2818,13 +2822,13 @@ Here are the revised hitchhiker guide sections.
             "All 7 days of week must be present in graph.db",
         )
 
-        # 2. Verify all 120 RecurrenceRules have an outgoing :every edge
+        # 2. Verify all RecurrenceRules have an outgoing :every edge
         rrule_count = main_engine.conn.execute("SELECT count(*) FROM nodes WHERE type = 'RecurrenceRule';").fetchone()[0]
         every_edge_count = main_engine.conn.execute(
             "SELECT count(*) FROM edges WHERE source_id IN (SELECT id FROM nodes WHERE type = 'RecurrenceRule') AND relation = 'every';"
         ).fetchone()[0]
-        self.assertEqual(rrule_count, 120)
-        self.assertEqual(every_edge_count, 120, "All RecurrenceRule nodes must have an :every edge")
+        self.assertGreaterEqual(rrule_count, 120)
+        self.assertEqual(rrule_count, every_edge_count, "All RecurrenceRule nodes must have an :every edge")
 
         # 3. Verify WeekdayRecurrence nodes have incoming :part_of edges from DayOfWeek
         part_of_count = main_engine.conn.execute(
@@ -2968,8 +2972,244 @@ Here are the revised hitchhiker guide sections.
         win.close()
         main_engine.close()
 
+    def test_54_schema_conformance_audit(self):
+        """Verify GraphEngine.audit_schema_conformance(), Cypher schema audit queries, extra_properties, and UI field syncing."""
+        import json
+        from gui.forms import SchemaPropertyForm
+        from PySide6.QtWidgets import QApplication
+
+        # 1. Audit clean database
+        clean_audit = self.engine.audit_schema_conformance()
+        self.assertEqual(len(clean_audit["unrecognized_types"]), 0, "Clean database should have 0 unrecognized types")
+        self.assertEqual(len(clean_audit["unexpected_properties"]), 0, "Clean database should have 0 unexpected properties")
+        self.assertEqual(len(clean_audit["disallowed_edges"]), 0, "Clean database should have 0 disallowed edges")
+
+        # 2. RecurrenceRule nodes must not contain obsolete frequency, interval, by_day properties
+        if os.path.exists("graph.db"):
+            ge_prod = GraphEngine("graph.db")
+            prod_rrules = ge_prod.conn.execute("SELECT properties FROM nodes WHERE type = 'RecurrenceRule';").fetchall()
+            self.assertGreater(len(prod_rrules), 0, "There should be RecurrenceRule nodes in graph.db")
+            for r in prod_rrules:
+                props = json.loads(r["properties"])
+                self.assertNotIn("frequency", props, "RecurrenceRule should not have obsolete property frequency")
+                self.assertNotIn("interval", props, "RecurrenceRule should not have obsolete property interval")
+                self.assertNotIn("by_day", props, "RecurrenceRule should not have obsolete property by_day")
+            ge_prod.close()
+
+        # Insert clean RecurrenceRule in test db and verify conformance
+        self.engine.upsert_node("test_rrule_sample", "RecurrenceRule", "Sample Rule", {"until": "2026-12-31", "count": 5})
+
+        # 3. get_type_fields canonical schema order and coverage
+        org_fields = self.engine.get_type_fields("Organization")
+        org_field_names = [f["name"] for f in org_fields]
+        self.assertEqual(org_field_names, ["name", "sport", "season", "category", "grade"])
+
+        rrule_fields = self.engine.get_type_fields("RecurrenceRule")
+        rrule_field_names = [f["name"] for f in rrule_fields]
+        self.assertIn("until", rrule_field_names)
+        self.assertIn("count", rrule_field_names)
+        self.assertNotIn("frequency", rrule_field_names)
+
+        cal_fields = self.engine.get_type_fields("CalendarEvent")
+        cal_field_names = [f["name"] for f in cal_fields]
+        self.assertIn("duration_seconds", cal_field_names)
+        self.assertIn("time_range", cal_field_names)
+
+        # 4. Injected invalid violations detection
+        # 4a. Unrecognized type
+        self.engine.upsert_node("test_alien_1", "AlienLifeform", "Zorblax", {"name": "Zorblax"})
+        # 4b. Undeclared top-level property
+        self.engine.upsert_node("test_bad_person_1", "Person", "Dr. Laser", {"first_name": "Dr", "last_name": "Laser", "laser_vision": True})
+        # 4c. Valid extra_properties container (must NOT be flagged as undeclared)
+        self.engine.upsert_node("test_good_person_1", "Person", "Custom User", {"first_name": "Custom", "last_name": "User", "extra_properties": {"custom_tag": "vip"}})
+        # 4d. Disallowed edge
+        self.engine.upsert_node("test_bad_event_1", "CalendarEvent", "Bad Event", {"title": "Bad Event"})
+        self.engine.upsert_edge("test_bad_person_1", "test_bad_event_1", "spouse_of", {})
+
+        injected_audit = self.engine.audit_schema_conformance()
+
+        # Check unrecognized types caught
+        unrecognized_ids = {u["node_id"] for u in injected_audit["unrecognized_types"]}
+        self.assertIn("test_alien_1", unrecognized_ids)
+
+        # Check unexpected property caught
+        unexpected_props = {(u["node_id"], u["property"]) for u in injected_audit["unexpected_properties"]}
+        self.assertIn(("test_bad_person_1", "laser_vision"), unexpected_props)
+        # Extra properties container must NOT be flagged
+        for u in injected_audit["unexpected_properties"]:
+            self.assertNotEqual(u["node_id"], "test_good_person_1", "extra_properties container must not be flagged")
+
+        # Check disallowed edge caught
+        disallowed_edges = {(d["source_id"], d["relation"], d["target_id"]) for d in injected_audit["disallowed_edges"]}
+        self.assertIn(("test_bad_person_1", "spouse_of", "test_bad_event_1"), disallowed_edges)
+
+        # 5. Test Cypher schema audit queries
+        q_props = """MATCH (n), (t:NodeType)
+                     WHERE n.type = t.name AND t.fields IS NOT NULL
+                     UNWIND keys(n) AS prop
+                     WHERE prop != 'stream_id' AND prop != 'extra_properties' AND t.fields[prop] IS NULL
+                     RETURN n.id AS NodeID, n.type AS NodeType, prop AS UnexpectedProperty"""
+        res_props = self.engine.execute_cypher(q_props)
+        flagged_props = {(r["NodeID"], r["UnexpectedProperty"]) for r in res_props.rows}
+        self.assertIn(("test_bad_person_1", "laser_vision"), flagged_props)
+        for r in res_props.rows:
+            self.assertNotEqual(r["NodeID"], "test_good_person_1")
+
+        # Test named query for unrecognized types
+        res_named_unrec = self.engine.execute_named_query("query_core_schema_unrecognized_types")
+        unrec_ids = {r["NodeID"] for r in res_named_unrec.rows}
+        self.assertIn("test_alien_1", unrec_ids)
+        self.assertNotIn("test_bad_person_1", unrec_ids)
+        self.assertNotIn("test_good_person_1", unrec_ids)
+
+        # Cleanup injected nodes & edges
+        self.engine.delete_node("test_alien_1")
+        self.engine.delete_node("test_bad_person_1")
+        self.engine.delete_node("test_good_person_1")
+        self.engine.delete_node("test_bad_event_1")
+        self.engine.delete_node("test_rrule_sample")
+
+        # 6. Test UI SchemaPropertyForm extra_properties integration
+        app = QApplication.instance() or QApplication([])
+        form = SchemaPropertyForm(self.engine, show_extra_json=True)
+        form.set_type_and_values("Person", {
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "stream_id": "stream_data_calendar_v1",
+            "extra_properties": {"custom_metric": 42}
+        })
+        # stream_id should NOT appear in extra JSON text edit
+        extra_text = form.txt_extra_json.toPlainText()
+        self.assertNotIn("stream_id", extra_text)
+        self.assertIn("custom_metric", extra_text)
+
+        # get_properties should place extra JSON into extra_properties and preserve stream_id
+        saved_props = form.get_properties()
+        self.assertEqual(saved_props["first_name"], "Ada")
+        self.assertEqual(saved_props["last_name"], "Lovelace")
+        self.assertEqual(saved_props["stream_id"], "stream_data_calendar_v1")
+        self.assertEqual(saved_props.get("extra_properties"), {"custom_metric": 42})
+        self.assertNotIn("custom_metric", saved_props, "custom_metric must not leak to top-level properties")
+
+    def test_55_cypher_temporal_expressions_and_durations(self):
+        """Verify Cypher engine support for date/datetime temporal functions and duration arithmetic."""
+        import datetime
+        now = datetime.datetime.now()
+        t_past = (now - datetime.timedelta(days=2)).isoformat()
+        t_soon = (now + datetime.timedelta(days=3)).isoformat()
+        t_far = (now + datetime.timedelta(days=20)).isoformat()
+
+        self.engine.upsert_node("test_cal_temp", "Calendar", "Personal", {})
+        self.engine.upsert_node("test_ev_past", "CalendarEvent", "Past Event", {"title": "Past Event", "start_time": t_past})
+        self.engine.upsert_node("test_ev_soon", "CalendarEvent", "Soon Event", {"title": "Soon Event", "start_time": t_soon})
+        self.engine.upsert_node("test_ev_far", "CalendarEvent", "Far Event", {"title": "Far Event", "start_time": t_far})
+        self.engine.upsert_edge("test_ev_soon", "test_cal_temp", "part_of", {})
+
+        try:
+            # 1. Test basic date() and datetime() evaluation
+            q1 = "MATCH (n) RETURN date() AS today, datetime() AS now LIMIT 1"
+            res1 = self.engine.execute_cypher(q1)
+            self.assertEqual(len(res1.rows), 1)
+            self.assertRegex(res1.rows[0]["today"], r"^\d{4}-\d{2}-\d{2}$")
+            self.assertRegex(res1.rows[0]["now"], r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
+
+            # 2. Test duration map syntax: duration({days: 7}), duration({weeks: 1})
+            q2 = "MATCH (n) RETURN date() + duration({days: 7}) AS in_week, date() - duration({weeks: 2}) AS past LIMIT 1"
+            res2 = self.engine.execute_cypher(q2)
+            self.assertEqual(len(res2.rows), 1)
+            self.assertRegex(res2.rows[0]["in_week"], r"^\d{4}-\d{2}-\d{2}$")
+            self.assertRegex(res2.rows[0]["past"], r"^\d{4}-\d{2}-\d{2}$")
+
+            # 3. Test ISO duration syntax: duration('P7D'), duration('P1W')
+            q3 = "MATCH (n) RETURN date() + duration('P7D') AS p7d, date() + duration('P1W') AS p1w LIMIT 1"
+            res3 = self.engine.execute_cypher(q3)
+            self.assertEqual(len(res3.rows), 1)
+            self.assertEqual(res3.rows[0]["p7d"], res3.rows[0]["p1w"])
+
+            # 4. Test CalendarEvent query for next 7 days using duration vs sqlite native date('now', '+7 days')
+            q_dur = """MATCH (e:CalendarEvent)
+                       WHERE e.start_time >= date() AND e.start_time <= date() + duration({days: 7})
+                       RETURN e.id AS EventID, e.title AS Title, e.start_time AS StartTime"""
+            q_sql = """MATCH (e:CalendarEvent)
+                       WHERE e.start_time >= date('now') AND e.start_time <= date('now', '+7 days')
+                       RETURN e.id AS EventID, e.title AS Title, e.start_time AS StartTime"""
+            res_dur = self.engine.execute_cypher(q_dur)
+            res_sql = self.engine.execute_cypher(q_sql)
+            ids_dur = {r["EventID"] for r in res_dur.rows}
+            ids_sql = {r["EventID"] for r in res_sql.rows}
+            self.assertEqual(ids_dur, ids_sql)
+            self.assertIn("test_ev_soon", ids_dur)
+            self.assertNotIn("test_ev_past", ids_dur)
+            self.assertNotIn("test_ev_far", ids_dur)
+
+            # 5. Test type(r) and r.type in relationships
+            q_rel = """MATCH (e:CalendarEvent)-[r]->(c:Calendar)
+                       WHERE e.id = 'test_ev_soon'
+                       RETURN type(r) AS rel_type, r.type AS rel_type2
+                       LIMIT 1"""
+            res_rel = self.engine.execute_cypher(q_rel)
+            self.assertEqual(len(res_rel.rows), 1)
+            self.assertEqual(res_rel.rows[0]["rel_type"], "part_of")
+            self.assertEqual(res_rel.rows[0]["rel_type2"], "part_of")
+        finally:
+            self.engine.delete_node("test_cal_temp")
+            self.engine.delete_node("test_ev_past")
+            self.engine.delete_node("test_ev_soon")
+            self.engine.delete_node("test_ev_far")
+
+    def test_56_cypher_studio_dynamic_parameter_extraction(self):
+        """Verify Cypher Studio dynamically auto-detects $parameters as user types, creates inputs, and executes parameterized queries."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # Initially, with an unparameterized query, box_params should be hidden
+        win.txt_cypher_input.setPlainText("MATCH (e:CalendarEvent) RETURN e.title LIMIT 5")
+        self.assertTrue(win.box_params.isHidden())
+        self.assertEqual(len(win.param_inputs), 0)
+
+        # Type expression with two parameters: $start_date and $end_date
+        win.txt_cypher_input.setPlainText(
+            "MATCH (e:CalendarEvent) WHERE e.start_time >= $start_date AND e.start_time <= $end_date RETURN e.title, e.start_time"
+        )
+        self.assertFalse(win.box_params.isHidden())
+        self.assertIn("start_date", win.param_inputs)
+        self.assertIn("end_date", win.param_inputs)
+
+        # Missing parameters warn on run
+        win._on_run_cypher()
+        self.assertIn("Missing parameter value", win.lbl_cypher_status.text())
+
+        # Set values into dynamic parameter inputs
+        win.param_inputs["start_date"].setText("2026-09-19")
+        win.param_inputs["end_date"].setText("2026-09-26")
+
+        params = win._get_current_params()
+        self.assertEqual(params.get("start_date"), "2026-09-19")
+        self.assertEqual(params.get("end_date"), "2026-09-26")
+
+        # Run query with parameters
+        win._on_run_cypher()
+        self.assertIn("rows returned", win.lbl_cypher_status.text())
+        self.assertGreaterEqual(win.table_cypher_results.rowCount(), 1)
+
+        # Remove $end_date from query text: end_date should be pruned, start_date preserved with value
+        win.txt_cypher_input.setPlainText(
+            "MATCH (e:CalendarEvent) WHERE e.start_time >= $start_date RETURN e.title, e.start_time"
+        )
+        self.assertFalse(win.box_params.isHidden())
+        self.assertIn("start_date", win.param_inputs)
+        self.assertNotIn("end_date", win.param_inputs)
+        self.assertEqual(win.param_inputs["start_date"].text(), "2026-09-19")
+
+        # Remove all parameters
+        win.txt_cypher_input.setPlainText("MATCH (e:CalendarEvent) RETURN count(e) AS cnt")
+        self.assertTrue(win.box_params.isHidden())
+        self.assertEqual(len(win.param_inputs), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
-
-

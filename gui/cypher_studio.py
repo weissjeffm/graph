@@ -2,6 +2,8 @@
 Cypher Studio Mixin with Query Editor, Macro Expansion, and Canvas Highlighting.
 """
 
+import json
+import re
 from typing import Any, Dict, List, Optional, Set
 
 from PySide6.QtCore import Qt
@@ -111,10 +113,35 @@ class CypherStudioMixin:
         self.lbl_query_desc.setStyleSheet("color: #9CA3AF; font-size: 11px; font-style: italic; padding: 2px 0;")
         f_top.addWidget(self.lbl_query_desc)
 
-        # Dynamic Parameters Form Panel
+        layout.addLayout(f_top)
+
+        # 2. Query Editor
+        row_query_header = QHBoxLayout()
+        row_query_header.setSpacing(4)
+        lbl_editor_title = QLabel("Cypher Query:")
+        lbl_editor_title.setStyleSheet("font-weight: bold; font-size: 11px;")
+        row_query_header.addWidget(lbl_editor_title)
+        row_query_header.addStretch(1)
+
+        self.btn_insert_param = QPushButton("➕ $Param")
+        self.btn_insert_param.setObjectName("secondaryBtn")
+        self.btn_insert_param.setToolTip("Insert a $param at cursor and create its input field")
+        self.btn_insert_param.clicked.connect(self._on_insert_param_clicked)
+        row_query_header.addWidget(self.btn_insert_param)
+        layout.addLayout(row_query_header)
+
+        self.txt_cypher_input = QTextEdit()
+        self.txt_cypher_input.setMaximumHeight(85)
+        self.txt_cypher_input.setStyleSheet(
+            "font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;"
+        )
+        self.txt_cypher_input.textChanged.connect(self._on_query_text_changed)
+        layout.addWidget(self.txt_cypher_input)
+
+        # Dynamic Parameters Form Panel (placed directly under query editor)
         self.box_params = QGroupBox("Query Parameters")
         self.box_params.setStyleSheet(
-            "QGroupBox { font-size: 11px; font-weight: bold; color: #60A5FA; border: 1px solid #374151; border-radius: 4px; margin-top: 6px; padding-top: 10px; }"
+            "QGroupBox { font-size: 11px; font-weight: bold; color: #60A5FA; border: 1px solid #374151; border-radius: 4px; margin-top: 4px; padding-top: 10px; }"
             "QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 3px; }"
         )
         self.layout_params = QFormLayout(self.box_params)
@@ -122,18 +149,7 @@ class CypherStudioMixin:
         self.layout_params.setSpacing(4)
         self.param_inputs: Dict[str, QLineEdit] = {}
         self.box_params.setVisible(False)
-        f_top.addWidget(self.box_params)
-
-        layout.addLayout(f_top)
-
-        # 2. Query Editor
-        layout.addWidget(QLabel("Cypher Query:"))
-        self.txt_cypher_input = QTextEdit()
-        self.txt_cypher_input.setMaximumHeight(85)
-        self.txt_cypher_input.setStyleSheet(
-            "font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;"
-        )
-        layout.addWidget(self.txt_cypher_input)
+        layout.addWidget(self.box_params)
 
         # 3. Action Buttons (Two compact rows)
         btn_bar = QVBoxLayout()
@@ -379,6 +395,90 @@ class CypherStudioMixin:
     def _on_query_stream_changed(self, index):
         self._filter_queries_by_stream()
 
+    def _extract_params_from_text(self, text: str) -> List[str]:
+        pattern = r"(?:\$([a-zA-Z_][a-zA-Z0-9_]*)|(?:\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}))"
+        matches = re.findall(pattern, text)
+        params = []
+        seen = set()
+        for m in matches:
+            p_name = m[0] or m[1]
+            if p_name and p_name not in seen:
+                seen.add(p_name)
+                params.append(p_name)
+        return params
+
+    def _on_insert_param_clicked(self):
+        from PySide6.QtWidgets import QInputDialog
+        param_name, ok = QInputDialog.getText(self, "Insert Parameter", "Enter parameter name (e.g. start_date):")
+        if ok and param_name.strip():
+            clean_name = re.sub(r"[^a-zA-Z0-9_]", "", param_name.strip().lstrip("$"))
+            if clean_name:
+                cursor = self.txt_cypher_input.textCursor()
+                cursor.insertText(f"${clean_name}")
+                self.txt_cypher_input.setTextCursor(cursor)
+                self.txt_cypher_input.setFocus()
+                if clean_name in self.param_inputs:
+                    self.param_inputs[clean_name].setFocus()
+
+    def _on_query_text_changed(self):
+        if getattr(self, "_is_updating_query_text", False):
+            return
+
+        text = self.txt_cypher_input.toPlainText()
+        detected_params = self._extract_params_from_text(text)
+
+        template_params = {}
+        if getattr(self, "_current_selected_query", None):
+            template_params = self._current_selected_query.get("params") or {}
+
+        all_param_names = list(detected_params)
+        for tp in template_params:
+            if tp not in all_param_names:
+                all_param_names.append(tp)
+
+        if not all_param_names:
+            self.box_params.setVisible(False)
+            while self.layout_params.rowCount() > 0:
+                self.layout_params.removeRow(0)
+            self.param_inputs.clear()
+            return
+
+        self.box_params.setVisible(True)
+
+        # Remove params that are no longer in all_param_names
+        for p_name in list(self.param_inputs.keys()):
+            if p_name not in all_param_names:
+                for row_idx in range(self.layout_params.rowCount()):
+                    item = self.layout_params.itemAt(row_idx, QFormLayout.FieldRole)
+                    if item and item.widget() == self.param_inputs[p_name]:
+                        self.layout_params.removeRow(row_idx)
+                        break
+                del self.param_inputs[p_name]
+
+        # Add newly detected params
+        for p_name in all_param_names:
+            if p_name not in self.param_inputs:
+                p_spec = template_params.get(p_name, {})
+                if isinstance(p_spec, dict):
+                    default_val = str(p_spec.get("default", ""))
+                    desc_hint = p_spec.get("description", "")
+                    ptype = p_spec.get("type", "string")
+                else:
+                    default_val = str(p_spec) if p_spec else ""
+                    desc_hint = ""
+                    ptype = "string"
+
+                line_edit = QLineEdit(default_val)
+                line_edit.setStyleSheet("font-size: 11px; padding: 2px 4px; background-color: #1F2937; color: #F3F4F6;")
+                line_edit.setPlaceholderText(f"{desc_hint} ({ptype})" if desc_hint else f"({ptype})")
+                line_edit.setToolTip(f"${p_name}\nType: {ptype}\nDefault: {default_val}".strip())
+                line_edit.textChanged.connect(self._on_param_changed)
+                self.param_inputs[p_name] = line_edit
+
+                lbl = QLabel(f"${p_name}:")
+                lbl.setStyleSheet("color: #93C5FD; font-family: monospace; font-size: 11px; font-weight: bold;")
+                self.layout_params.addRow(lbl, line_edit)
+
     def _on_template_selected(self, index):
         query_def = self.combo_cypher_templates.itemData(index)
         self._current_selected_query = query_def
@@ -410,13 +510,14 @@ class CypherStudioMixin:
                     ptype = "string"
 
                 line_edit = QLineEdit(default_val)
+                line_edit.setStyleSheet("font-size: 11px; padding: 2px 4px; background-color: #1F2937; color: #F3F4F6;")
                 line_edit.setPlaceholderText(f"{desc_hint} ({ptype})" if desc_hint else f"({ptype})")
                 line_edit.setToolTip(f"{desc_hint}\nType: {ptype}\nDefault: {default_val}".strip())
                 line_edit.textChanged.connect(self._on_param_changed)
                 self.param_inputs[p_name] = line_edit
 
                 lbl = QLabel(f"${p_name}:")
-                lbl.setStyleSheet("color: #D1D5DB; font-family: monospace; font-size: 11px;")
+                lbl.setStyleSheet("color: #93C5FD; font-family: monospace; font-size: 11px; font-weight: bold;")
                 self.layout_params.addRow(lbl, line_edit)
         else:
             self.box_params.setVisible(False)
@@ -424,15 +525,16 @@ class CypherStudioMixin:
         self._update_cypher_from_params()
 
     def _on_param_changed(self):
-        self._update_cypher_from_params()
+        if getattr(self, "_current_selected_query", None):
+            self._update_cypher_from_params()
 
     def _get_current_params(self) -> Dict[str, Any]:
         params = {}
-        if not hasattr(self, "_current_selected_query") or not self._current_selected_query:
-            return params
-        param_defs = self._current_selected_query.get("params", {})
+        param_defs = self._current_selected_query.get("params", {}) if getattr(self, "_current_selected_query", None) else {}
         for p_name, line_edit in self.param_inputs.items():
             raw_text = line_edit.text().strip()
+            if not raw_text:
+                continue
             p_spec = param_defs.get(p_name, {})
             ptype = p_spec.get("type", "string") if isinstance(p_spec, dict) else "string"
 
@@ -454,6 +556,27 @@ class CypherStudioMixin:
                 else:
                     params[p_name] = raw_text
             else:
+                # Auto-parse JSON array or dict if user entered [ ... ] or { ... }
+                if (raw_text.startswith("[") and raw_text.endswith("]")) or (raw_text.startswith("{") and raw_text.endswith("}")):
+                    try:
+                        params[p_name] = json.loads(raw_text)
+                        continue
+                    except Exception:
+                        pass
+                # Auto-cast numbers/booleans if no strict schema type was specified
+                if not isinstance(p_spec, dict) or not p_spec.get("type"):
+                    if re.match(r"^-?\d+$", raw_text):
+                        params[p_name] = int(raw_text)
+                        continue
+                    elif re.match(r"^-?\d+\.\d+$", raw_text):
+                        params[p_name] = float(raw_text)
+                        continue
+                    elif raw_text.lower() in ("true", "false"):
+                        params[p_name] = (raw_text.lower() == "true")
+                        continue
+                # Strip wrapping quotes if user typed 'foo' or "foo"
+                if (raw_text.startswith("'") and raw_text.endswith("'")) or (raw_text.startswith('"') and raw_text.endswith('"')):
+                    raw_text = raw_text[1:-1]
                 params[p_name] = raw_text
         return params
 
@@ -462,11 +585,15 @@ class CypherStudioMixin:
             return
         raw_cypher = self._current_selected_query.get("cypher", "")
         params = self._get_current_params()
-        if params:
-            substituted = substitute_cypher_params(raw_cypher, params)
-            self.txt_cypher_input.setText(substituted)
-        else:
-            self.txt_cypher_input.setText(raw_cypher)
+        self._is_updating_query_text = True
+        try:
+            if params:
+                substituted = substitute_cypher_params(raw_cypher, params)
+                self.txt_cypher_input.setText(substituted)
+            else:
+                self.txt_cypher_input.setText(raw_cypher)
+        finally:
+            self._is_updating_query_text = False
 
     def _on_run_cypher(self):
         query = self.txt_cypher_input.toPlainText().strip()
@@ -475,6 +602,13 @@ class CypherStudioMixin:
 
         try:
             params = self._get_current_params()
+            detected_params = self._extract_params_from_text(query)
+            missing = [p for p in detected_params if p not in params]
+            if missing:
+                self.lbl_cypher_status.setText(f"✕ Missing parameter value(s): {', '.join('$' + p for p in missing)}")
+                self.lbl_cypher_status.setStyleSheet("color: #EF4444; font-weight: bold; font-size: 11px;")
+                return
+
             res = self.engine.execute_cypher(query, params=params)
             self._last_cypher_result = res
 
@@ -509,7 +643,7 @@ class CypherStudioMixin:
             self.tabs_cypher_out.setCurrentIndex(0)  # switch to Results table
 
             # Highlight on canvas
-            if self.chk_cypher_highlight.isChecked() and (res.matched_node_ids or res.matched_edge_ids):
+            if self.chk_cypher_highlight.isChecked():
                 self._apply_cypher_highlight(res.matched_node_ids, res.matched_edge_ids)
             else:
                 self._reset_canvas_opacity()
@@ -689,14 +823,17 @@ class CypherStudioMixin:
                 return
             desc = in_desc.text().strip()
             target_stream = combo_streams.currentData()
-            cypher_text = self.txt_cypher_input.toPlainText().strip()
+            params = {}
+            for p_name, input_widget in self.param_inputs.items():
+                val = input_widget.text().strip()
+                params[p_name] = {"default": val, "type": "string"}
             try:
                 qid = self.engine.save_named_query(
                     query_id=None,
                     name=name,
                     description=desc,
                     cypher=cypher_text,
-                    params={},
+                    params=params,
                     stream_id=target_stream,
                 )
                 self._populate_schema_queries(default_stream=target_stream)
