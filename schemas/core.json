@@ -100,6 +100,22 @@
       }
     },
     {
+      "id": "type_path_summary",
+      "type": "Type",
+      "name": "PathSummary",
+      "properties": {
+        "description": "Metatype representing a schema-packaged Cypher path pattern contraction rule for semantic output rollup.",
+        "format_string": "$summary",
+        "fields": {
+          "pattern": "string (required)",
+          "summary": "string (required)",
+          "description": "string (optional)",
+          "stream_id": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
       "id": "rel_defines_type",
       "type": "RelationType",
       "name": "defines_type",
@@ -123,6 +139,15 @@
       "name": "defines_query",
       "properties": {
         "description": "Links a SchemaStream to the NamedQueries packaged within its ontology module.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_defines_summary",
+      "type": "RelationType",
+      "name": "defines_summary",
+      "properties": {
+        "description": "Links a SchemaStream to the PathSummaries packaged within its ontology module.",
         "is_core": true
       }
     },

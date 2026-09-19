@@ -95,6 +95,11 @@ class GraphEngine:
                 q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
                 qid = q.get("id") or f"query_{stream_id}_{q_slug}"
                 new_node_ids.add(qid)
+            for ps in data.get("path_summaries", []):
+                ps_summary = ps.get("summary")
+                ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
+                psid = ps.get("id") or f"summary_{stream_id}_{ps_slug}"
+                new_node_ids.add(psid)
 
             old_nodes = self.conn.execute(
                 """
@@ -102,7 +107,7 @@ class GraphEngine:
                 WHERE json_extract(properties, '$.stream_id') = ?
                    OR id IN (
                        SELECT target_id FROM edges 
-                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query')
+                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary')
                    );
                 """,
                 (stream_id, stream_id),
@@ -112,7 +117,7 @@ class GraphEngine:
                     self.conn.execute("DELETE FROM nodes WHERE id = ?;", (r["id"],))
 
             self.conn.execute(
-                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'depends_on');",
+                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary', 'depends_on');",
                 (stream_id,),
             )
             self.conn.execute(
@@ -128,9 +133,10 @@ class GraphEngine:
                 "description": data.get("description", ""),
                 "icon": data.get("icon", "📦"),
                 "queries": data.get("queries", []),
+                "path_summaries": data.get("path_summaries", []),
             }
             is_schema = stream_id.startswith("stream_schema_") or any(
-                n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery")
+                n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery", "PathSummary")
                 for n in data.get("nodes", [])
             )
             stream_type = "SchemaStream" if is_schema else "DataStream"
@@ -169,6 +175,25 @@ class GraphEngine:
             )
             nodes_count += 1
 
+        # Phase 1c: Schema Path Summaries
+        for ps in data.get("path_summaries", []):
+            ps_summary = ps.get("summary")
+            ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
+            psid = ps.get("id") or f"summary_{stream_id or 'custom'}_{ps_slug}"
+            ps_props = {
+                "summary": ps_summary,
+                "pattern": ps.get("pattern", ""),
+                "description": ps.get("description", ""),
+                "stream_id": stream_id,
+            }
+            self.upsert_node(
+                node_id=psid,
+                node_type="PathSummary",
+                name=ps_summary,
+                properties=ps_props,
+            )
+            nodes_count += 1
+
         # Phase 2: Edges
         if stream_id:
             for n in data.get("nodes", []):
@@ -198,6 +223,18 @@ class GraphEngine:
                     source_id=stream_id,
                     target_id=qid,
                     relation="defines_query",
+                    properties={"stream_id": stream_id},
+                )
+                edges_count += 1
+
+            for ps in data.get("path_summaries", []):
+                ps_summary = ps.get("summary")
+                ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
+                psid = ps.get("id") or f"summary_{stream_id}_{ps_slug}"
+                self.upsert_edge(
+                    source_id=stream_id,
+                    target_id=psid,
+                    relation="defines_summary",
                     properties={"stream_id": stream_id},
                 )
                 edges_count += 1
@@ -258,6 +295,11 @@ class GraphEngine:
                 q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
                 qid = q.get("id") or f"query_{stream_id}_{q_slug}"
                 new_node_ids.add(qid)
+            for ps in data.get("path_summaries", []):
+                ps_summary = ps.get("summary")
+                ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
+                psid = ps.get("id") or f"summary_{stream_id}_{ps_slug}"
+                new_node_ids.add(psid)
 
             old_nodes = self.conn.execute(
                 """
@@ -265,7 +307,7 @@ class GraphEngine:
                 WHERE json_extract(properties, '$.stream_id') = ?
                    OR id IN (
                        SELECT target_id FROM edges 
-                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query')
+                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary')
                    );
                 """,
                 (stream_id, stream_id),
@@ -275,7 +317,7 @@ class GraphEngine:
                     self.conn.execute("DELETE FROM nodes WHERE id = ?;", (r["id"],))
 
             self.conn.execute(
-                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'depends_on');",
+                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary', 'depends_on');",
                 (stream_id,),
             )
             self.conn.execute(
@@ -292,9 +334,11 @@ class GraphEngine:
                     "stream_id": stream_id,
                     "description": data.get("description", ""),
                     "icon": data.get("icon", "📦"),
+                    "queries": data.get("queries", []),
+                    "path_summaries": data.get("path_summaries", []),
                 }
                 is_schema = stream_id.startswith("stream_schema_") or any(
-                    n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery")
+                    n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery", "PathSummary")
                     for n in data.get("nodes", [])
                 )
                 stream_type = "SchemaStream" if is_schema else "DataStream"
@@ -332,6 +376,24 @@ class GraphEngine:
                 )
                 nodes_count += 1
 
+            for ps in data.get("path_summaries", []):
+                ps_summary = ps.get("summary")
+                ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
+                psid = ps.get("id") or f"summary_{stream_id or 'custom'}_{ps_slug}"
+                ps_props = {
+                    "summary": ps_summary,
+                    "pattern": ps.get("pattern", ""),
+                    "description": ps.get("description", ""),
+                    "stream_id": stream_id,
+                }
+                self.upsert_node(
+                    node_id=psid,
+                    node_type="PathSummary",
+                    name=ps_summary,
+                    properties=ps_props,
+                )
+                nodes_count += 1
+
         # Phase 2: Upsert all edges across all files
         for data in payloads:
             stream_id = data.get("stream_id")
@@ -363,6 +425,18 @@ class GraphEngine:
                         source_id=stream_id,
                         target_id=qid,
                         relation="defines_query",
+                        properties={"stream_id": stream_id},
+                    )
+                    edges_count += 1
+
+                for ps in data.get("path_summaries", []):
+                    ps_summary = ps.get("summary")
+                    ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
+                    psid = ps.get("id") or f"summary_{stream_id}_{ps_slug}"
+                    self.upsert_edge(
+                        source_id=stream_id,
+                        target_id=psid,
+                        relation="defines_summary",
                         properties={"stream_id": stream_id},
                     )
                     edges_count += 1
@@ -1094,16 +1168,51 @@ class GraphEngine:
             params=params,
             macro_expander=self.expand_cypher_macros,
             inverses_map=self.get_inverses_map(),
+            path_summaries=self.get_path_summaries(),
         )
+
+    def get_path_summaries(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Returns registered PathSummary rules, optionally filtered by schema stream."""
+        if stream_id:
+            sql = """
+            SELECT n.id, n.name, n.properties, e.source_id as stream_id
+            FROM nodes n
+            JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_summary'
+            WHERE n.type = 'PathSummary' AND e.source_id = ?
+            ORDER BY n.id;
+            """
+            rows = self.conn.execute(sql, (stream_id,)).fetchall()
+        else:
+            sql = """
+            SELECT n.id, n.name, n.properties, e.source_id as stream_id
+            FROM nodes n
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_summary'
+            WHERE n.type = 'PathSummary'
+            ORDER BY n.id;
+            """
+            rows = self.conn.execute(sql).fetchall()
+
+        summaries = []
+        for r in rows:
+            props = json.loads(r["properties"] or "{}")
+            summaries.append({
+                "id": r["id"],
+                "name": r["name"],
+                "summary": props.get("summary") or r["name"],
+                "pattern": props.get("pattern", ""),
+                "description": props.get("description", ""),
+                "stream_id": r["stream_id"] or props.get("stream_id", ""),
+            })
+        return summaries
 
     def get_schema_vocabulary(self) -> Dict[str, List[str]]:
         """Returns the dynamic vocabulary of all schema types, relations, value types, and property keys."""
         # 1. Value Types
         value_types = [r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type = 'ValueType';").fetchall()]
 
-        # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType and NamedQuery instances)
+        # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType, NamedQuery, and PathSummary instances)
         meta_types = [
-            r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type NOT IN ('ValueType', 'NamedQuery');").fetchall()
+            r[0] for r in self.conn.execute("SELECT DISTINCT type FROM nodes WHERE type NOT IN ('ValueType', 'NamedQuery', 'PathSummary');").fetchall()
         ]
         seed_types = [
             r[0] for r in self.conn.execute("SELECT name FROM nodes WHERE type IN ('NodeType', 'Type');").fetchall()

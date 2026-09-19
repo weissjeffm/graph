@@ -2454,6 +2454,135 @@ Here are the revised hitchhiker guide sections.
         self.assertEqual(shortcut_relatives["Child B"]["hops"], 3)
         self.assertIn("sibling_of", shortcut_relatives["Child B"]["steps"])
 
+    def test_43_cypher_path_summaries_and_kinship_calculator(self):
+        """Validates PathSummary schema ingestion, Cypher pattern matching against paths, and universal kinship calculation."""
+        from graph_engine import GraphEngine
+        from cypher_engine import calculate_kinship_summary, compute_kinship_coordinates
+
+        engine = GraphEngine("graph.db")
+
+        # 1. Verify PathSummary nodes and schema ingestion
+        summaries = engine.get_path_summaries()
+        self.assertGreaterEqual(len(summaries), 30)
+        summary_names = {s["name"] for s in summaries}
+        self.assertIn("brother", summary_names)
+        self.assertIn("sister", summary_names)
+        self.assertIn("mother_in_law", summary_names)
+        self.assertIn("father_in_law", summary_names)
+        self.assertIn("niece", summary_names)
+        self.assertIn("nephew", summary_names)
+        self.assertIn("first_cousin", summary_names)
+
+        # Verify defines_summary edges in SQLite
+        summary_edges = engine.conn.execute(
+            "SELECT count(*) as c FROM edges WHERE relation = 'defines_summary';"
+        ).fetchone()["c"]
+        self.assertGreaterEqual(summary_edges, 30)
+
+        # 2. Test live reachable kin query with r.summary
+        q_kin = engine.conn.execute("SELECT properties FROM nodes WHERE id = 'query_family_reachable_kin';").fetchone()
+        self.assertIsNotNone(q_kin)
+        kin_cypher = json.loads(q_kin["properties"])["cypher"]
+        self.assertIn("r.summary", kin_cypher)
+
+        res_kin = engine.execute_cypher(kin_cypher, {"first_name": "Serena"})
+        kin_map = {r["relative"]: r for r in res_kin.rows}
+
+        # Check path summaries returned for Serena's relatives
+        self.assertEqual(kin_map["Gustavo Weiss"]["relationship"], "brother")
+        self.assertEqual(kin_map["Nina Duma"]["relationship"], "first_cousin")
+        self.assertEqual(kin_map["Cristiano Duma"]["relationship"], "aunt_or_uncle")
+        self.assertEqual(kin_map["Brian Sokolow"]["relationship"], "1st_cousin_once_removed")
+        self.assertEqual(kin_map["Linda Korn"]["relationship"], "great_aunt")
+        self.assertEqual(kin_map["Irwin Deutsch"]["relationship"], "great_grandfather")
+
+        # 3. Test mathematical kinship coordinate calculator directly
+        # u=2, d=2 -> 1st cousin
+        self.assertEqual(calculate_kinship_summary(2, 2, "male"), "1st_cousin")
+        # u=3, d=3 -> 2nd cousin
+        self.assertEqual(calculate_kinship_summary(3, 3, "female"), "2nd_cousin")
+        # u=2, d=3 -> 1st cousin once removed (descendant)
+        self.assertEqual(calculate_kinship_summary(2, 3, "male"), "1st_cousin_once_removed")
+        # u=3, d=2 -> 1st cousin once removed (ascendant)
+        self.assertEqual(calculate_kinship_summary(3, 2, "female"), "1st_cousin_once_removed")
+        # u=3, d=4 -> 2nd cousin once removed
+        self.assertEqual(compute_kinship_coordinates(3, 4, "unknown"), "2nd_cousin_once_removed")
+        # u=1, d=2 -> niece / nephew
+        self.assertEqual(calculate_kinship_summary(1, 2, "male"), "nephew")
+        self.assertEqual(calculate_kinship_summary(1, 2, "female"), "niece")
+        # u=2, d=1 -> aunt / uncle
+        self.assertEqual(calculate_kinship_summary(2, 1, "male"), "uncle")
+        self.assertEqual(calculate_kinship_summary(2, 1, "female"), "aunt")
+        # u=3, d=1 -> great-uncle / great-aunt
+        self.assertEqual(calculate_kinship_summary(3, 1, "male"), "great_uncle")
+        self.assertEqual(calculate_kinship_summary(3, 1, "female"), "great_aunt")
+        # u=3, d=0 -> great-grandparent
+        self.assertEqual(calculate_kinship_summary(3, 0, "male"), "great_grandfather")
+        self.assertEqual(calculate_kinship_summary(3, 0, "female"), "great_grandmother")
+        # u=0, d=3 -> great-grandchild
+        self.assertEqual(calculate_kinship_summary(0, 3, "male"), "great_grandson")
+        self.assertEqual(calculate_kinship_summary(0, 3, "female"), "great_granddaughter")
+
+        # 4. Test in-memory graph for in-laws, half-siblings, niece/nephew, and great-uncle via Cypher
+        mem = GraphEngine(":memory:")
+        mem.load_directory("schemas")
+
+        # Setup Family:
+        # Alice (F) + Bob (M) married
+        # Bob's mother Carol (F), Bob's father Dan (M)
+        # Alice + Bob have child Charlie (M)
+        # Bob + Eve have child Frank (M) (half-brother to Charlie)
+        # Charlie has sister Daisy (F) (child of Alice & Bob)
+        # Daisy has child Gary (M) (Charlie's nephew)
+        # Dan has brother Howard (M) (Charlie's great-uncle)
+        mem.upsert_node("p_alice", "Person", "Alice", {"first_name": "Alice", "gender": "female"})
+        mem.upsert_node("p_bob", "Person", "Bob", {"first_name": "Bob", "gender": "male"})
+        mem.upsert_node("p_carol", "Person", "Carol", {"first_name": "Carol", "gender": "female"})
+        mem.upsert_node("p_dan", "Person", "Dan", {"first_name": "Dan", "gender": "male"})
+        mem.upsert_node("p_eve", "Person", "Eve", {"first_name": "Eve", "gender": "female"})
+        mem.upsert_node("p_charlie", "Person", "Charlie", {"first_name": "Charlie", "gender": "male"})
+        mem.upsert_node("p_frank", "Person", "Frank", {"first_name": "Frank", "gender": "male"})
+        mem.upsert_node("p_daisy", "Person", "Daisy", {"first_name": "Daisy", "gender": "female"})
+        mem.upsert_node("p_gary", "Person", "Gary", {"first_name": "Gary", "gender": "male"})
+        mem.upsert_node("p_howard", "Person", "Howard", {"first_name": "Howard", "gender": "male"})
+
+        # Relationships
+        mem.upsert_edge("p_bob", "p_alice", "spouse_of")
+        mem.upsert_edge("p_bob", "p_carol", "child_of")
+        mem.upsert_edge("p_bob", "p_dan", "child_of")
+        mem.upsert_edge("p_howard", "p_dan", "sibling_of")
+
+        mem.upsert_edge("p_charlie", "p_alice", "child_of")
+        mem.upsert_edge("p_charlie", "p_bob", "child_of")
+
+        mem.upsert_edge("p_daisy", "p_alice", "child_of")
+        mem.upsert_edge("p_daisy", "p_bob", "child_of")
+
+        mem.upsert_edge("p_frank", "p_eve", "child_of")
+        mem.upsert_edge("p_frank", "p_bob", "child_of")
+
+        mem.upsert_edge("p_gary", "p_daisy", "child_of")
+
+        # Query Alice's kin -> Bob's mother Carol should be mother_in_law
+        q_alice = "MATCH path = (me:Person {first_name: 'Alice'})-[r:child_of|parent_of|spouse_of|sibling_of*1..4]-(rel:Person) RETURN rel.name AS relative, r.summary AS relationship"
+        res_alice = mem.execute_cypher(q_alice)
+        alice_kin = {r["relative"]: r["relationship"] for r in res_alice.rows}
+        self.assertEqual(alice_kin.get("Carol"), "mother_in_law")
+        self.assertEqual(alice_kin.get("Dan"), "father_in_law")
+
+        # Query Charlie's kin:
+        # Frank shares Bob as parent, but has different mother (Eve != Alice) -> half_brother
+        # Daisy is full sister
+        # Gary is Charlie's nephew (Daisy's son)
+        # Howard is Charlie's great-uncle (Dan's brother)
+        q_charlie = "MATCH path = (me:Person {first_name: 'Charlie'})-[r:child_of|parent_of|spouse_of|sibling_of*1..5]-(rel:Person) RETURN rel.name AS relative, r.summary AS relationship"
+        res_charlie = mem.execute_cypher(q_charlie)
+        charlie_kin = {r["relative"]: r["relationship"] for r in res_charlie.rows}
+        self.assertEqual(charlie_kin.get("Frank"), "half_brother")
+        self.assertEqual(charlie_kin.get("Daisy"), "sister")
+        self.assertEqual(charlie_kin.get("Gary"), "nephew")
+        self.assertEqual(charlie_kin.get("Howard"), "great_uncle")
+
 
 if __name__ == "__main__":
     unittest.main()

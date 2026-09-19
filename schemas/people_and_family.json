@@ -262,7 +262,7 @@
           "description": "Starting person's first name"
         }
       },
-      "cypher": "MATCH p = (me:Person)-[r:child_of|parent_of|spouse_of|sibling_of*1..6]-(rel:Person)\nWHERE me.first_name = $first_name AND rel.id <> me.id\nRETURN DISTINCT rel.name AS relative, r.depth AS hops, r.steps AS steps, r.path AS path"
+      "cypher": "MATCH p = (me:Person)-[r:child_of|parent_of|spouse_of|sibling_of*1..6]-(rel:Person)\nWHERE me.first_name = $first_name AND rel.id <> me.id\nRETURN DISTINCT rel.name AS relative, r.summary AS relationship, r.depth AS hops, r.steps AS steps, r.path AS path"
     },
     {
       "id": "query_family_cousins",
@@ -276,6 +276,188 @@
         }
       },
       "cypher": "MATCH (me:Person)-[:child_of]->(parent:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person)<-[:child_of]-(cousin:Person)\nWHERE me.first_name = $first_name AND parent.id <> au.id AND cousin.id <> me.id\nRETURN DISTINCT me.name AS person, cousin.name AS cousin, au.name AS aunt_or_uncle, gp.name AS grandparent"
+    }
+  ],
+  "path_summaries": [
+    {
+      "id": "summary_mother",
+      "summary": "mother",
+      "pattern": "(a:Person)-[:child_of]->(p:Person {gender: 'female'})",
+      "description": "Female biological or legal parent."
+    },
+    {
+      "id": "summary_father",
+      "summary": "father",
+      "pattern": "(a:Person)-[:child_of]->(p:Person {gender: 'male'})",
+      "description": "Male biological or legal parent."
+    },
+    {
+      "id": "summary_parent",
+      "summary": "parent",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)",
+      "description": "Biological or legal parent."
+    },
+    {
+      "id": "summary_brother",
+      "summary": "brother",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)<-[:child_of]-(b:Person {gender: 'male'})",
+      "description": "Male sibling sharing a common parent."
+    },
+    {
+      "id": "summary_sister",
+      "summary": "sister",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)<-[:child_of]-(b:Person {gender: 'female'})",
+      "description": "Female sibling sharing a common parent."
+    },
+    {
+      "id": "summary_sibling",
+      "summary": "sibling",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)<-[:child_of]-(b:Person)",
+      "description": "Sibling sharing a common parent."
+    },
+    {
+      "id": "summary_direct_brother",
+      "summary": "brother",
+      "pattern": "(a:Person)-[:sibling_of]-(b:Person {gender: 'male'})",
+      "description": "Male sibling via direct sibling shortcut."
+    },
+    {
+      "id": "summary_direct_sister",
+      "summary": "sister",
+      "pattern": "(a:Person)-[:sibling_of]-(b:Person {gender: 'female'})",
+      "description": "Female sibling via direct sibling shortcut."
+    },
+    {
+      "id": "summary_direct_sibling",
+      "summary": "sibling",
+      "pattern": "(a:Person)-[:sibling_of]-(b:Person)",
+      "description": "Sibling via direct sibling shortcut."
+    },
+    {
+      "id": "summary_wife",
+      "summary": "wife",
+      "pattern": "(a:Person)-[:spouse_of]-(s:Person {gender: 'female'})",
+      "description": "Female marital spouse."
+    },
+    {
+      "id": "summary_husband",
+      "summary": "husband",
+      "pattern": "(a:Person)-[:spouse_of]-(s:Person {gender: 'male'})",
+      "description": "Male marital spouse."
+    },
+    {
+      "id": "summary_spouse",
+      "summary": "spouse",
+      "pattern": "(a:Person)-[:spouse_of]-(s:Person)",
+      "description": "Marital spouse."
+    },
+    {
+      "id": "summary_grandmother",
+      "summary": "grandmother",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:child_of]->(gp:Person {gender: 'female'})",
+      "description": "Female parent of a parent."
+    },
+    {
+      "id": "summary_grandfather",
+      "summary": "grandfather",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:child_of]->(gp:Person {gender: 'male'})",
+      "description": "Male parent of a parent."
+    },
+    {
+      "id": "summary_grandparent",
+      "summary": "grandparent",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:child_of]->(gp:Person)",
+      "description": "Parent of a parent."
+    },
+    {
+      "id": "summary_uncle",
+      "summary": "uncle",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person {gender: 'male'})",
+      "description": "Brother of a parent."
+    },
+    {
+      "id": "summary_aunt",
+      "summary": "aunt",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person {gender: 'female'})",
+      "description": "Sister of a parent."
+    },
+    {
+      "id": "summary_aunt_or_uncle",
+      "summary": "aunt_or_uncle",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person)",
+      "description": "Sibling of a parent."
+    },
+    {
+      "id": "summary_uncle_shortcut",
+      "summary": "uncle",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:sibling_of]-(au:Person {gender: 'male'})",
+      "description": "Brother of a parent via sibling shortcut."
+    },
+    {
+      "id": "summary_aunt_shortcut",
+      "summary": "aunt",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:sibling_of]-(au:Person {gender: 'female'})",
+      "description": "Sister of a parent via sibling shortcut."
+    },
+    {
+      "id": "summary_first_cousin",
+      "summary": "first_cousin",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person)<-[:child_of]-(c:Person)",
+      "description": "Child of an aunt or uncle sharing grandparents."
+    },
+    {
+      "id": "summary_first_cousin_shortcut",
+      "summary": "first_cousin",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:sibling_of]-(au:Person)<-[:child_of]-(c:Person)",
+      "description": "Child of an aunt or uncle whose parents are declared siblings."
+    },
+    {
+      "id": "summary_mother_in_law",
+      "summary": "mother_in_law",
+      "pattern": "(a:Person)-[:spouse_of]-(:Person)-[:child_of]->(m:Person {gender: 'female'})",
+      "description": "Mother of a spouse."
+    },
+    {
+      "id": "summary_father_in_law",
+      "summary": "father_in_law",
+      "pattern": "(a:Person)-[:spouse_of]-(:Person)-[:child_of]->(f:Person {gender: 'male'})",
+      "description": "Father of a spouse."
+    },
+    {
+      "id": "summary_stepmother",
+      "summary": "stepmother",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:spouse_of]-(s:Person {gender: 'female'})",
+      "description": "Wife of a parent."
+    },
+    {
+      "id": "summary_stepfather",
+      "summary": "stepfather",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)-[:spouse_of]-(s:Person {gender: 'male'})",
+      "description": "Husband of a parent."
+    },
+    {
+      "id": "summary_niece",
+      "summary": "niece",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)<-[:child_of]-(s:Person)<-[:child_of]-(n:Person {gender: 'female'})",
+      "description": "Daughter of a brother or sister."
+    },
+    {
+      "id": "summary_nephew",
+      "summary": "nephew",
+      "pattern": "(a:Person)-[:child_of]->(p:Person)<-[:child_of]-(s:Person)<-[:child_of]-(n:Person {gender: 'male'})",
+      "description": "Son of a brother or sister."
+    },
+    {
+      "id": "summary_great_uncle",
+      "summary": "great_uncle",
+      "pattern": "(a:Person)-[:child_of]->()-[:child_of]->()-[:child_of]->()<-[:child_of]-(u:Person {gender: 'male'})",
+      "description": "Brother of a grandparent."
+    },
+    {
+      "id": "summary_great_aunt",
+      "summary": "great_aunt",
+      "pattern": "(a:Person)-[:child_of]->()-[:child_of]->()-[:child_of]->()<-[:child_of]-(a:Person {gender: 'female'})",
+      "description": "Sister of a grandparent."
     }
   ]
 }

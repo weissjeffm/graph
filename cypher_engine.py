@@ -623,7 +623,7 @@ class CypherCompiler:
                     e_var = path_var_map.get(v)
                 elif v in edge_map:
                     e_var = v
-                if e_var and e_var in edge_map and prop in ("path", "steps", "nodes", "relationships"):
+                if e_var and e_var in edge_map and prop in ("path", "steps", "nodes", "relationships", "summary", "relationship", "role"):
                     edge = edge_map[e_var]
                     if edge.is_var_length:
                         select_exprs.append(f"vp_{e_var}.depth AS \"{alias}.__depth\"")
@@ -843,9 +843,255 @@ def substitute_cypher_params(cypher_query: str, params: Optional[Dict[str, Any]]
     pattern = r"(?:\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}|\$([a-zA-Z_][a-zA-Z0-9_]*))"
     return re.sub(pattern, _repl, cypher_query)
 
-def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional[dict] = None, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None) -> CypherResult:
+def match_path_pattern(nodes: List[dict], edges: List[dict], node_pats: List[NodePattern], edge_pats: List[EdgePattern]) -> bool:
+    if len(edges) != len(edge_pats) or len(nodes) != len(node_pats):
+        return False
+    for i, ep in enumerate(edge_pats):
+        e = edges[i]
+        curr_n = nodes[i]
+        next_n = nodes[i + 1]
+
+        if ep.relation:
+            allowed = [r.strip() for r in ep.relation.split("|") if r.strip()]
+            if e.get("relation") not in allowed:
+                return False
+
+        if ep.direction == "->":
+            if not (e.get("source_id") == curr_n["id"] and e.get("target_id") == next_n["id"]):
+                return False
+        elif ep.direction == "<-":
+            if not (e.get("source_id") == next_n["id"] and e.get("target_id") == curr_n["id"]):
+                return False
+        elif ep.direction == "-":
+            if not ((e.get("source_id") == curr_n["id"] and e.get("target_id") == next_n["id"]) or
+                    (e.get("source_id") == next_n["id"] and e.get("target_id") == curr_n["id"])):
+                return False
+
+    bindings = {}
+    for i, np in enumerate(node_pats):
+        n = nodes[i]
+        if np.label and n.get("type") != np.label:
+            return False
+        if np.props:
+            n_props = n.get("properties") or {}
+            for pk, pv in np.props.items():
+                if n_props.get(pk) != pv:
+                    return False
+        if np.var:
+            if np.var in bindings and bindings[np.var] != n["id"]:
+                return False
+            bindings[np.var] = n["id"]
+
+    if len(nodes) > 1 and nodes[0]["id"] == nodes[-1]["id"]:
+        return False
+
+    return True
+
+
+def compute_kinship_coordinates(u: int, d: int, gender: Optional[str] = "unknown") -> str:
+    """Computes genealogical kinship relationship title from tree coordinates (u hops up to MRCA, d hops down to relative)."""
+    ordinal = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th", 6: "6th"}
+    times = {1: "once", 2: "twice", 3: "thrice", 4: "4_times"}
+
+    # Direct descendants
+    if u == 0:
+        if d == 1:
+            return "daughter" if gender == "female" else ("son" if gender == "male" else "child")
+        elif d == 2:
+            return "granddaughter" if gender == "female" else ("grandson" if gender == "male" else "grandchild")
+        elif d > 2:
+            prefix = "great_" * (d - 2)
+            suffix = "granddaughter" if gender == "female" else ("grandson" if gender == "male" else "grandchild")
+            return f"{prefix}{suffix}"
+
+    # Direct ancestors
+    if d == 0:
+        if u == 1:
+            return "mother" if gender == "female" else ("father" if gender == "male" else "parent")
+        elif u == 2:
+            return "grandmother" if gender == "female" else ("grandfather" if gender == "male" else "grandparent")
+        elif u > 2:
+            prefix = "great_" * (u - 2)
+            suffix = "grandmother" if gender == "female" else ("grandfather" if gender == "male" else "grandparent")
+            return f"{prefix}{suffix}"
+
+    # Collateral / Siblings (u=1, d=1)
+    if u == 1 and d == 1:
+        return "sister" if gender == "female" else ("brother" if gender == "male" else "sibling")
+
+    # Aunt / Uncle (u >= 2, d == 1)
+    if d == 1:
+        base = "aunt" if gender == "female" else ("uncle" if gender == "male" else "aunt_or_uncle")
+        if u == 2:
+            return base
+        elif u == 3:
+            return f"great_{base}"
+        else:
+            return f"great^{u-2}_{base}"
+
+    # Niece / Nephew (u == 1, d >= 2)
+    if u == 1:
+        base = "niece" if gender == "female" else ("nephew" if gender == "male" else "niece_or_nephew")
+        if d == 2:
+            return base
+        elif d == 3:
+            return f"great_{base}"
+        else:
+            return f"great^{d-2}_{base}"
+
+    # Cousins (u >= 2, d >= 2)
+    if u >= 2 and d >= 2:
+        n = min(u, d) - 1
+        r = abs(u - d)
+        ord_str = ordinal.get(n, f"{n}th")
+        if r == 0:
+            return f"{ord_str}_cousin"
+        else:
+            rem_str = times.get(r, f"{r}_times")
+            return f"{ord_str}_cousin_{rem_str}_removed"
+
+    return "kin"
+
+
+def calculate_kinship_summary(
+    nodes_or_u: Any,
+    edges_or_d: Any = None,
+    conn_or_gender: Any = None,
+    conn: Optional[sqlite3.Connection] = None,
+) -> Optional[str]:
+    # Allow calling as calculate_kinship_summary(u, d, gender)
+    if isinstance(nodes_or_u, int) and isinstance(edges_or_d, int):
+        gender = conn_or_gender if isinstance(conn_or_gender, str) else "unknown"
+        return compute_kinship_coordinates(nodes_or_u, edges_or_d, gender)
+
+    nodes = nodes_or_u
+    edges = edges_or_d or []
+    if conn is None and isinstance(conn_or_gender, sqlite3.Connection):
+        conn = conn_or_gender
+
+    if len(nodes) < 2:
+        return "self"
+
+    target_node = nodes[-1]
+    t_gender = (target_node.get("properties") or {}).get("gender")
+
+    # 1. Direct spouse
+    if len(edges) == 1 and edges[0]["relation"] == "spouse_of":
+        return "wife" if t_gender == "female" else ("husband" if t_gender == "male" else "spouse")
+
+    # 2. In-laws or step connections
+    has_spouse = any(e["relation"] == "spouse_of" for e in edges)
+    if has_spouse:
+        # Parent-in-law: me -[:spouse_of]- partner -[:child_of]-> parent
+        if edges[0]["relation"] == "spouse_of" and len(edges) == 2 and edges[1]["relation"] in ("child_of", "parent_of"):
+            is_up = (edges[1]["relation"] == "child_of" and edges[1]["source_id"] == nodes[1]["id"]) or \
+                    (edges[1]["relation"] == "parent_of" and edges[1]["target_id"] == nodes[1]["id"])
+            if is_up:
+                return "mother_in_law" if t_gender == "female" else ("father_in_law" if t_gender == "male" else "parent_in_law")
+
+        # Child-in-law: me <-[:child_of]- child -[:spouse_of]- partner
+        if edges[-1]["relation"] == "spouse_of" and len(edges) == 2 and edges[0]["relation"] in ("child_of", "parent_of"):
+            is_down = (edges[0]["relation"] == "child_of" and edges[0]["target_id"] == nodes[0]["id"]) or \
+                      (edges[0]["relation"] == "parent_of" and edges[0]["source_id"] == nodes[0]["id"])
+            if is_down:
+                return "daughter_in_law" if t_gender == "female" else ("son_in_law" if t_gender == "male" else "child_in_law")
+
+        # Stepparent: me -[:child_of]-> parent -[:spouse_of]- step_partner
+        if edges[0]["relation"] in ("child_of", "parent_of") and len(edges) == 2 and edges[1]["relation"] == "spouse_of":
+            is_up = (edges[0]["relation"] == "child_of" and edges[0]["source_id"] == nodes[0]["id"]) or \
+                    (edges[0]["relation"] == "parent_of" and edges[0]["target_id"] == nodes[0]["id"])
+            if is_up:
+                return "stepmother" if t_gender == "female" else ("stepfather" if t_gender == "male" else "stepparent")
+
+        # Stepchild: me -[:spouse_of]- partner <-[:child_of]- stepchild
+        if edges[0]["relation"] == "spouse_of" and len(edges) == 2 and edges[1]["relation"] in ("child_of", "parent_of"):
+            is_down = (edges[1]["relation"] == "child_of" and edges[1]["target_id"] == nodes[1]["id"]) or \
+                      (edges[1]["relation"] == "parent_of" and edges[1]["source_id"] == nodes[1]["id"])
+            if is_down:
+                return "stepdaughter" if t_gender == "female" else ("stepson" if t_gender == "male" else "stepchild")
+
+        # Sibling-in-law (me -> parent <- sibling -[:spouse_of]- partner)
+        if len(edges) == 3 and edges[-1]["relation"] == "spouse_of":
+            sub_title = calculate_kinship_summary(nodes[:-1], edges[:-1], conn=conn)
+            if sub_title in ("sibling", "brother", "sister"):
+                return "sister_in_law" if t_gender == "female" else ("brother_in_law" if t_gender == "male" else "sibling_in_law")
+
+        # Sibling-in-law (me -[:spouse_of]- partner -> parent <- sibling)
+        if len(edges) == 3 and edges[0]["relation"] == "spouse_of":
+            sub_title = calculate_kinship_summary(nodes[1:], edges[1:], conn=conn)
+            if sub_title in ("sibling", "brother", "sister"):
+                return "sister_in_law" if t_gender == "female" else ("brother_in_law" if t_gender == "male" else "sibling_in_law")
+
+        # Relative's spouse at the end of the path
+        if edges[-1]["relation"] == "spouse_of":
+            sub_title = calculate_kinship_summary(nodes[:-1], edges[:-1], conn=conn)
+            if sub_title:
+                if "uncle" in sub_title or "aunt" in sub_title:
+                    return "aunt" if t_gender == "female" else ("uncle" if t_gender == "male" else "aunt_or_uncle")
+                if "cousin" in sub_title:
+                    return f"{sub_title}_spouse"
+
+    # 3. Up/Down Biological Traversal
+    u = 0
+    d = 0
+    going_down = False
+    is_pure_bio = True
+
+    for i, e in enumerate(edges):
+        rel = e["relation"]
+        curr_n = nodes[i]
+        next_n = nodes[i + 1]
+
+        if rel == "sibling_of":
+            u += 1
+            d += 1
+            going_down = True
+            continue
+
+        is_up = (rel == "child_of" and e["source_id"] == curr_n["id"]) or (rel == "parent_of" and e["source_id"] == next_n["id"])
+        is_down = (rel == "child_of" and e["source_id"] == next_n["id"]) or (rel == "parent_of" and e["source_id"] == curr_n["id"])
+
+        if is_up:
+            if going_down:
+                is_pure_bio = False
+                break
+            u += 1
+        elif is_down:
+            going_down = True
+            d += 1
+        else:
+            is_pure_bio = False
+            break
+
+    if is_pure_bio:
+        if u == 1 and d == 1:
+            is_half = False
+            if conn:
+                try:
+                    p1_parents = set(r[0] for r in conn.execute("SELECT target_id FROM edges WHERE source_id = ? AND relation = 'child_of';", (nodes[0]["id"],)).fetchall())
+                    p2_parents = set(r[0] for r in conn.execute("SELECT target_id FROM edges WHERE source_id = ? AND relation = 'child_of';", (nodes[-1]["id"],)).fetchall())
+                    if len(p1_parents) >= 2 and len(p2_parents) >= 2 and len(p1_parents & p2_parents) == 1:
+                        is_half = True
+                except Exception:
+                    pass
+            if is_half:
+                return "half_sister" if t_gender == "female" else ("half_brother" if t_gender == "male" else "half_sibling")
+
+        return compute_kinship_coordinates(u, d, t_gender)
+
+    return None
+
+
+def execute_cypher(
+    conn: sqlite3.Connection,
+    cypher_query: str,
+    params: Optional[dict] = None,
+    macro_expander=None,
+    inverses_map: Optional[Dict[str, str]] = None,
+    path_summaries: Optional[List[Dict[str, Any]]] = None,
+) -> CypherResult:
     start_time = time.perf_counter()
-    
+
     # 0. Substitute parameters if provided
     parameterized = substitute_cypher_params(cypher_query, params)
 
@@ -853,28 +1099,46 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
     expanded = parameterized
     if macro_expander:
         expanded = macro_expander(parameterized)
-        
+
     # 2. Parse & Compile
     ast = parse_cypher(expanded)
     compiler = CypherCompiler(inverses_map=inverses_map)
     sql, meta = compiler.compile(ast)
-    
+
     # 3. Execute
     conn.row_factory = sqlite3.Row
     cursor = conn.execute(sql)
     raw_rows = cursor.fetchall()
     duration_ms = (time.perf_counter() - start_time) * 1000.0
-    
+
     # 4. Format results
     return_meta = meta["return_meta"]
     columns = [rm["alias"] for rm in return_meta]
-    
+
     formatted_rows = []
     matched_node_ids = set()
     matched_edge_ids = set()
     seen_distinct_rows = set()
 
-    # Pre-fetch node names and edge relations for any path formatting requests
+    # Pre-parse path summary rules
+    parsed_rules = []
+    if path_summaries:
+        for ps in path_summaries:
+            pat = ps.get("pattern", "")
+            summary = ps.get("summary", "")
+            if pat and summary:
+                try:
+                    elems = parse_path_pattern(pat)
+                    np = [elem for elem in elems if isinstance(elem, NodePattern)]
+                    ep = [elem for elem in elems if isinstance(elem, EdgePattern)]
+                    if np and ep:
+                        prop_count = sum(len(n.props) for n in np)
+                        parsed_rules.append((len(ep), prop_count, summary, np, ep, ps.get("description", "")))
+                except Exception:
+                    pass
+        parsed_rules.sort(key=lambda x: (x[0], x[1]), reverse=True)
+
+    # Pre-fetch node info and edge info for any path formatting requests
     needed_node_ids = set()
     needed_edge_ids = set()
     for rm in return_meta:
@@ -887,31 +1151,47 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                 needed_edge_ids.update(int(x) for x in p_edges.split(",") if x.isdigit())
 
     node_name_cache = {}
+    node_info_cache = {}
     edge_info_cache = {}
     if needed_node_ids:
         n_list = list(needed_node_ids)
         q_marks = ",".join("?" for _ in n_list)
-        for row in conn.execute(f"SELECT id, name FROM nodes WHERE id IN ({q_marks})", n_list):
+        for row in conn.execute(f"SELECT id, type, name, properties FROM nodes WHERE id IN ({q_marks})", n_list):
             node_name_cache[row["id"]] = row["name"] or row["id"]
+            node_info_cache[row["id"]] = {
+                "id": row["id"],
+                "type": row["type"],
+                "name": row["name"] or row["id"],
+                "properties": json.loads(row["properties"] or "{}"),
+            }
     if needed_edge_ids:
         e_list = list(needed_edge_ids)
         q_marks = ",".join("?" for _ in e_list)
-        for row in conn.execute(f"SELECT id, source_id, target_id, relation FROM edges WHERE id IN ({q_marks})", e_list):
-            edge_info_cache[row["id"]] = dict(row)
+        for row in conn.execute(f"SELECT id, source_id, target_id, relation, properties FROM edges WHERE id IN ({q_marks})", e_list):
+            edge_info_cache[row["id"]] = {
+                "id": row["id"],
+                "source_id": row["source_id"],
+                "target_id": row["target_id"],
+                "relation": row["relation"],
+                "properties": json.loads(row["properties"] or "{}"),
+            }
 
     def _format_path_details(n_ids, e_ids):
         if not n_ids:
-            return "", "", [], []
+            return "", "", [], [], ""
         parts = [node_name_cache.get(n_ids[0], n_ids[0])]
         steps = []
         node_names = [node_name_cache.get(nid, nid) for nid in n_ids]
         rels = []
+        path_nodes = [node_info_cache.get(nid, {"id": nid, "type": "Concept", "name": nid, "properties": {}}) for nid in n_ids]
+        path_edges = [edge_info_cache.get(eid, {"id": eid, "source_id": "", "target_id": "", "relation": "", "properties": {}}) for eid in e_ids]
+
         for i, eid in enumerate(e_ids):
             if eid not in edge_info_cache or i + 1 >= len(n_ids):
                 continue
             e = edge_info_cache[eid]
             prev_nid = n_ids[i]
-            next_nid = n_ids[i+1]
+            next_nid = n_ids[i + 1]
             next_name = node_name_cache.get(next_nid, next_nid)
             rel = e["relation"]
             rels.append(rel)
@@ -936,8 +1216,32 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
             steps.append(step_semantic)
         path_str = " ".join(parts)
         steps_str = " -> ".join(steps)
-        return path_str, steps_str, node_names, rels
-    
+
+        # Compute summary
+        summary_str = None
+        # Tier 1: Pattern rules
+        for _, _, label, np, ep, _ in parsed_rules:
+            if match_path_pattern(path_nodes, path_edges, np, ep):
+                summary_str = label
+                break
+        # Refine sibling to half-sibling if only one parent is shared
+        if summary_str in ("sibling", "brother", "sister") and conn:
+            try:
+                p1_parents = set(r[0] for r in conn.execute("SELECT target_id FROM edges WHERE source_id = ? AND relation = 'child_of';", (path_nodes[0]["id"],)).fetchall())
+                p2_parents = set(r[0] for r in conn.execute("SELECT target_id FROM edges WHERE source_id = ? AND relation = 'child_of';", (path_nodes[-1]["id"],)).fetchall())
+                if len(p1_parents) >= 2 and len(p2_parents) >= 2 and len(p1_parents & p2_parents) == 1:
+                    t_gender = (path_nodes[-1].get("properties") or {}).get("gender")
+                    summary_str = "half_sister" if t_gender == "female" else ("half_brother" if t_gender == "male" else "half_sibling")
+            except Exception:
+                pass
+        # Tier 2: Universal Kinship Calculator
+        if not summary_str:
+            summary_str = calculate_kinship_summary(path_nodes, path_edges, conn=conn)
+        if not summary_str:
+            summary_str = f"{len(e_ids)} hops" if len(e_ids) > 1 else (rels[0] if rels else "connected")
+
+        return path_str, steps_str, node_names, rels, summary_str
+
     for r in raw_rows:
         row_dict = {}
         for rm in return_meta:
@@ -962,11 +1266,13 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                 raw_edges = r[f"{alias}.__path_edges"] or ""
                 n_ids = [x for x in raw_nodes.split(",") if x]
                 e_ids = [int(x) for x in raw_edges.split(",") if x.isdigit()]
-                path_str, steps_str, n_names, rels = _format_path_details(n_ids, e_ids)
+                path_str, steps_str, n_names, rels, summary_str = _format_path_details(n_ids, e_ids)
                 row_dict[alias] = {
                     "depth": r[f"{alias}.__depth"],
                     "path": path_str,
                     "steps": steps_str,
+                    "summary": summary_str,
+                    "relationship": summary_str,
                     "nodes": n_names,
                     "relationships": rels,
                     "path_node_ids": n_ids,
@@ -977,11 +1283,13 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                 raw_edges = r[f"{alias}.__path_edges"] or ""
                 n_ids = [x for x in raw_nodes.split(",") if x]
                 e_ids = [int(x) for x in raw_edges.split(",") if x.isdigit()]
-                path_str, steps_str, n_names, rels = _format_path_details(n_ids, e_ids)
+                path_str, steps_str, n_names, rels, summary_str = _format_path_details(n_ids, e_ids)
                 row_dict[alias] = {
                     "length": r[f"{alias}.__depth"],
                     "path": path_str,
                     "steps": steps_str,
+                    "summary": summary_str,
+                    "relationship": summary_str,
                     "nodes": n_names,
                     "relationships": rels
                 }
@@ -990,7 +1298,7 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                 raw_edges = r[f"{alias}.__path_edges"] or ""
                 n_ids = [x for x in raw_nodes.split(",") if x]
                 e_ids = [int(x) for x in raw_edges.split(",") if x.isdigit()]
-                path_str, steps_str, n_names, rels = _format_path_details(n_ids, e_ids)
+                path_str, steps_str, n_names, rels, summary_str = _format_path_details(n_ids, e_ids)
                 prop = rm["prop"]
                 if prop == "path":
                     row_dict[alias] = path_str
@@ -1000,6 +1308,8 @@ def execute_cypher(conn: sqlite3.Connection, cypher_query: str, params: Optional
                     row_dict[alias] = n_names
                 elif prop == "relationships":
                     row_dict[alias] = rels
+                elif prop in ("summary", "relationship", "role"):
+                    row_dict[alias] = summary_str
                 else:
                     row_dict[alias] = path_str
             elif rm["type"] == "unwind_item":

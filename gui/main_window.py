@@ -651,9 +651,9 @@ class GraphExplorerApp(
                 ).fetchall()
             else:
                 if show_prim:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'NamedQuery');"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'NamedQuery', 'PathSummary');"
                 else:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'Type', 'SchemaStream', 'NamedQuery') OR (type = 'ValueType' AND (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0));"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'Type', 'SchemaStream', 'NamedQuery', 'PathSummary') OR (type = 'ValueType' AND (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0));"
                 node_rows = self.engine.conn.execute(sql_nodes).fetchall()
         elif mode == "data":
             show_msgs = getattr(self, "chk_show_messages", None) is not None and self.chk_show_messages.isChecked()
@@ -664,7 +664,7 @@ class GraphExplorerApp(
                     sql_nodes = f"""
                         SELECT id, type, name, properties FROM nodes
                         WHERE type IN ({placeholders})
-                          AND type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery')
+                          AND type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery', 'PathSummary')
                           AND (? OR type != 'Message');
                     """
                     node_rows = self.engine.conn.execute(sql_nodes, core_types + [1 if show_msgs else 0]).fetchall()
@@ -673,9 +673,9 @@ class GraphExplorerApp(
             else:
                 # "🌐 All Streams (Overview)"
                 if show_msgs:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery');"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery', 'PathSummary');"
                 else:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'Message', 'NamedQuery');"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'Message', 'NamedQuery', 'PathSummary');"
                 node_rows = self.engine.conn.execute(sql_nodes).fetchall()
         else:  # "all"
             if stream_id:
@@ -749,7 +749,7 @@ class GraphExplorerApp(
                     JOIN nodes n ON (n.id = CASE WHEN e.source_id IN (SELECT id FROM core) THEN e.target_id ELSE e.source_id END)
                     WHERE (e.source_id IN (SELECT id FROM core) OR e.target_id IN (SELECT id FROM core))
                       AND n.id NOT IN (SELECT id FROM core)
-                      AND n.type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery')
+                      AND n.type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery', 'PathSummary')
                       AND (? OR n.type != 'Message');
                 """
                 b_rows = self.engine.conn.execute(sql_b, core_types + [1 if show_msgs else 0]).fetchall()
