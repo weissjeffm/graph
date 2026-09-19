@@ -690,8 +690,22 @@ class GraphEngine:
                             fdef_l = fdef_str.lower()
                             req = "required" in fdef_l
                             m = re.match(r"^([a-zA-Z0-9_<>]+)", fdef_str)
-                            token = m.group(1).lower() if m else fdef_l
-                            if token in ("geopoint", "geo_point") or "geopoint" in fdef_l or "geo_point" in fdef_l:
+                            token_raw = m.group(1) if m else fdef_str
+                            token = token_raw.lower()
+
+                            token_snake = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", token_raw)
+                            token_snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token_snake).lower().strip("_")
+
+                            matched_node = self.conn.execute(
+                                """SELECT name FROM nodes 
+                                   WHERE id = ? OR id = ('val_' || ?) OR id = ('node_' || ?) 
+                                      OR (type IN ('ValueType', 'NodeType', 'Type') AND lower(name) = lower(?)) LIMIT 1;""",
+                                (token_raw, token_snake, token_snake, token_raw),
+                            ).fetchone()
+
+                            if matched_node:
+                                ftype = matched_node[0]
+                            elif token in ("geopoint", "geo_point") or "geopoint" in fdef_l or "geo_point" in fdef_l:
                                 ftype = "GeoPoint"
                             elif token in ("money", "currency") or "money" in fdef_l:
                                 ftype = "Money"
@@ -699,25 +713,15 @@ class GraphEngine:
                                 token in ("timerange", "time_range") or "timerange" in fdef_l or "time_range" in fdef_l
                             ):
                                 ftype = "TimeRange"
-                            elif token in ("int", "integer"):
+                            elif token in ("int", "integer") or ("int" in fdef_l and "point" not in fdef_l):
                                 ftype = "Integer"
-                            elif token in ("float", "number", "decimal", "double"):
+                            elif token in ("float", "number", "decimal", "double") or "float" in fdef_l or "decimal" in fdef_l:
                                 ftype = "Float"
-                            elif token in ("bool", "boolean"):
+                            elif token in ("bool", "boolean") or "bool" in fdef_l:
                                 ftype = "Boolean"
-                            elif token in ("date", "datetime", "timestamp"):
+                            elif token in ("date", "datetime", "timestamp") or "date" in fdef_l or "datetime" in fdef_l:
                                 ftype = "DateTime"
-                            elif token in ("json", "dict", "map"):
-                                ftype = "JSON"
-                            elif "int" in fdef_l and "point" not in fdef_l:
-                                ftype = "Integer"
-                            elif "float" in fdef_l or "decimal" in fdef_l:
-                                ftype = "Float"
-                            elif "bool" in fdef_l:
-                                ftype = "Boolean"
-                            elif "date" in fdef_l or "time" in fdef_l:
-                                ftype = "DateTime"
-                            elif "json" in fdef_l or "dict" in fdef_l:
+                            elif token in ("json", "dict", "map") or "json" in fdef_l or "dict" in fdef_l:
                                 ftype = "JSON"
                             else:
                                 ftype = "String"
@@ -967,37 +971,38 @@ class GraphEngine:
                     f_clean = f_raw.lower()
                     req = "required" in f_clean
                     m = re.match(r"^([a-zA-Z0-9_<>]+)", f_raw)
-                    token = m.group(1).lower() if m else f_clean
+                    token_raw = m.group(1) if m else f_raw
+                    token = token_raw.lower()
+
+                    token_snake = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", token_raw)
+                    token_snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token_snake).lower().strip("_")
+
+                    matched_node = self.conn.execute(
+                        """SELECT id FROM nodes 
+                           WHERE id = ? OR id = ('val_' || ?) OR id = ('node_' || ?) 
+                              OR (type IN ('ValueType', 'NodeType', 'Type') AND lower(name) = lower(?)) LIMIT 1;""",
+                        (token_raw, token_snake, token_snake, token_raw),
+                    ).fetchone()
 
                     target_val = "val_string"
-                    if token in ("geopoint", "geo_point") or "geopoint" in f_clean or "geo_point" in f_clean:
+                    if matched_node:
+                        target_val = matched_node[0]
+                    elif token in ("geopoint", "geo_point") or "geopoint" in f_clean or "geo_point" in f_clean:
                         target_val = "val_geo_point"
                     elif token in ("timerange", "time_range") or "timerange" in f_clean or "time_range" in f_clean:
                         target_val = "val_time_range"
                     elif token in ("money", "currency") or "money" in f_clean:
                         target_val = "val_money"
-                    elif token in ("int", "integer"):
+                    elif token in ("int", "integer") or ("int" in f_clean and "point" not in f_clean):
                         target_val = "val_integer"
-                    elif token in ("float", "number", "decimal", "double"):
+                    elif token in ("float", "number", "decimal", "double") or "float" in f_clean or "decimal" in f_clean:
                         target_val = "val_float"
-                    elif token in ("bool", "boolean"):
+                    elif token in ("bool", "boolean") or "bool" in f_clean:
                         target_val = "val_boolean"
-                    elif token in ("date", "datetime", "timestamp"):
+                    elif token in ("date", "datetime", "timestamp") or "date" in f_clean or "datetime" in f_clean:
                         target_val = "val_datetime"
-                    elif token in ("json", "dict", "map"):
+                    elif token in ("json", "dict", "map") or "json" in f_clean or "dict" in f_clean:
                         target_val = "val_json"
-                    elif "int" in f_clean and "point" not in f_clean:
-                        target_val = "val_integer"
-                    elif "float" in f_clean or "decimal" in f_clean:
-                        target_val = "val_float"
-                    elif "bool" in f_clean:
-                        target_val = "val_boolean"
-                    elif "date" in f_clean or "time" in f_clean:
-                        target_val = "val_datetime"
-                    elif "json" in f_clean or "dict" in f_clean:
-                        target_val = "val_json"
-                    elif "string" in f_clean or "text" in f_clean:
-                        target_val = "val_string"
                     else:
                         custom_cand = f"val_{token}"
                         if self.conn.execute("SELECT 1 FROM nodes WHERE id = ?;", (custom_cand,)).fetchone():

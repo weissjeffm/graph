@@ -7,7 +7,7 @@ import re
 from typing import Any, Dict, Optional
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QFormLayout, QLabel, QLineEdit, QPushButton, QTextEdit, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QLineEdit, QPushButton, QTextEdit, QWidget
 
 from graph_engine import GraphEngine
 
@@ -118,6 +118,32 @@ class SchemaPropertyForm(QWidget):
                 self.layout.addRow(lbl, edit)
                 lbl.show()
                 edit.show()
+            elif (
+                ftype not in ("String", "Integer", "Float", "Boolean", "DateTime", "JSON", "GeoPoint", "Money", "TimeRange")
+                and self.engine.conn.execute("SELECT 1 FROM nodes WHERE type = ? LIMIT 1;", (ftype,)).fetchone()
+            ):
+                enum_rows = self.engine.conn.execute(
+                    "SELECT name FROM nodes WHERE type = ? ORDER BY id;", (ftype,)
+                ).fetchall()
+                combo = QComboBox()
+                combo.setStyleSheet("font-size: 11px; padding: 3px; background-color: #1F2937; color: #E5E7EB;")
+                if not req:
+                    combo.addItem("(None)", None)
+                for er in enum_rows:
+                    opt_name = er["name"]
+                    combo.addItem(opt_name, opt_name)
+                cur_str = str(val) if val is not None else ""
+                idx = combo.findText(cur_str)
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
+                elif cur_str:
+                    combo.addItem(cur_str, cur_str)
+                    combo.setCurrentIndex(combo.count() - 1)
+                combo.currentIndexChanged.connect(self._on_field_changed)
+                self._widgets[fname] = ("enum", combo)
+                self.layout.addRow(lbl, combo)
+                lbl.show()
+                combo.show()
             else:
                 edit = QLineEdit()
                 edit.setStyleSheet("font-size: 11px; padding: 4px;")
@@ -235,6 +261,10 @@ class SchemaPropertyForm(QWidget):
                 props[fname] = widget.isChecked()
             elif wtype == "text":
                 props[fname] = widget.toPlainText().strip()
+            elif wtype == "enum":
+                val = widget.currentData()
+                if val is not None and str(val).strip() != "":
+                    props[fname] = val
             else:
                 text = widget.text().strip()
                 if text:

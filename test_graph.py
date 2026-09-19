@@ -2854,9 +2854,22 @@ Here are the revised hitchhiker guide sections.
         for row in res_wk.rows:
             self.assertEqual(row["i.amount"], 1)
 
+        # 7. Verify TimeInterval declared fields have unit: TimeUnit (not String)
+        ti_fields = main_engine.get_type_fields("TimeInterval")
+        ti_field_map = {f["name"]: f for f in ti_fields}
+        self.assertIn("unit", ti_field_map)
+        self.assertEqual(ti_field_map["unit"]["type"], "TimeUnit", "TimeInterval.unit must be of type TimeUnit, not String")
+        self.assertFalse(ti_field_map["unit"]["primitive"], "TimeUnit is a non-primitive enum ValueType")
+
+        # 8. Verify time unit enum nodes link to val_time_unit with :part_of
+        enum_part_of = main_engine.conn.execute(
+            "SELECT count(*) FROM edges WHERE target_id = 'val_time_unit' AND relation = 'part_of';"
+        ).fetchone()[0]
+        self.assertEqual(enum_part_of, 7, "All 7 TimeUnit nodes must link to val_time_unit with :part_of")
+
         main_engine.close()
 
-        # 7. Verify schema files have correct ValueType definitions
+        # 9. Verify schema files have correct ValueType definitions
         base = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(base, "schemas", "core.json"), "r", encoding="utf-8") as f:
             core_schema = json.load(f)

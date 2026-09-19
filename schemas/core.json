@@ -560,11 +560,11 @@
       "properties": {
         "primitive": false,
         "aliases": ["Interval", "Duration"],
-        "description": "A temporal interval composed of a scalar amount and an edge to its TimeUnit.",
+        "description": "A temporal interval composed of a scalar amount and its TimeUnit.",
         "format_string": "$amount $unit",
         "fields": {
           "amount": "integer (required)",
-          "unit": "string (optional)"
+          "unit": "TimeUnit (required)"
         },
         "is_core": true
       }
@@ -787,6 +787,16 @@
       "properties": {
         "amount": 1,
         "unit": "year",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_7_days",
+      "type": "TimeInterval",
+      "name": "7 days",
+      "properties": {
+        "amount": 7,
+        "unit": "day",
         "stream_id": "stream_schema_core_v1"
       }
     },
@@ -1058,9 +1068,151 @@
       }
     },
     {
+      "source_id": "interval_7_days",
+      "target_id": "unit_day",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
       "source_id": "interval_10_days",
       "target_id": "unit_day",
       "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "val_time_interval",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "amount",
+        "required": true,
+        "description": "integer (required)",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "val_time_interval",
+      "target_id": "val_time_unit",
+      "relation": "has_field",
+      "properties": {
+        "name": "unit",
+        "required": true,
+        "description": "TimeUnit (required)",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "unit_second",
+      "target_id": "val_time_unit",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "unit_minute",
+      "target_id": "val_time_unit",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "unit_hour",
+      "target_id": "val_time_unit",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "unit_day",
+      "target_id": "val_time_unit",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "unit_week",
+      "target_id": "val_time_unit",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "unit_month",
+      "target_id": "val_time_unit",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "unit_year",
+      "target_id": "val_time_unit",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "day_monday",
+      "target_id": "val_day_of_week",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "val_day_of_week",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "val_day_of_week",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "val_day_of_week",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "day_friday",
+      "target_id": "val_day_of_week",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "day_saturday",
+      "target_id": "val_day_of_week",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "day_sunday",
+      "target_id": "val_day_of_week",
+      "relation": "part_of",
       "properties": {
         "stream_id": "stream_schema_core_v1"
       }
