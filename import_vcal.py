@@ -32,10 +32,19 @@ KNOWN_PERSON_MAP = {
     "danielle duma weiss": "person_danielle_duma",
     "serena weiss": "person_serena",
     "gustavo weiss": "person_leo",
+    "gus weiss": "person_leo",
+    "gus": "person_leo",
     "andressa bettega": "person_andressa_bettega",
     "sueder venancio": "person_sueder_venancio",
     "coach dave": "person_coach_dave",
     "maya lin": "person_maya",
+}
+
+CANONICAL_PERSON_NAMES = {
+    "person_me": ("Jeff Weiss", "Jeff", "Weiss"),
+    "person_danielle_duma": ("Danielle Duma", "Danielle", "Duma"),
+    "person_serena": ("Serena Weiss", "Serena", "Weiss"),
+    "person_leo": ("Gustavo Weiss", "Gustavo", "Weiss"),
 }
 
 DAY_CODE_MAP = {
@@ -258,9 +267,10 @@ def build_calendar_graph(
             add_node(
                 {"id": cur_cal_id, "type": "Calendar", "name": cur_cal_name, "properties": {"name": cur_cal_name, "is_primary": False}}
             )
-        calendar_id = cur_cal_id
 
     for idx, ev in enumerate(events, start=1):
+        cur_cal_name = ev.get("_cal_name") or cal_name
+        calendar_id = f"calendar_{slugify(cur_cal_name)}"
         raw_uid = ev["uid"] or f"cal_event_{idx}"
         uid_hash = hashlib.sha256(raw_uid.encode("utf-8")).hexdigest()[:12]
         event_id = f"cal_event_{uid_hash}"
@@ -303,16 +313,11 @@ def build_calendar_graph(
             interval_val = int(rr.get("interval") or 1)
             by_day_raw = rr.get("by_day")
 
-            rrule_props: Dict[str, Any] = {
-                "frequency": freq_raw,
-                "interval": interval_val,
-            }
+            rrule_props: Dict[str, Any] = {}
             if count_val is not None:
                 rrule_props["count"] = count_val
             if until_val is not None:
                 rrule_props["until"] = until_val
-            if by_day_raw:
-                rrule_props["by_day"] = by_day_raw
 
             cadence_target = None
             cadence_desc = ""
@@ -425,15 +430,19 @@ def build_calendar_graph(
                     person_id = f"person_{slugify(name)}"
 
             if person_id:
-                parts = name.split(None, 1)
-                first = parts[0] if parts else name
-                last = parts[1] if len(parts) > 1 else ""
+                if person_id in CANONICAL_PERSON_NAMES:
+                    full_name, first, last = CANONICAL_PERSON_NAMES[person_id]
+                else:
+                    full_name = name
+                    parts = name.split(None, 1)
+                    first = parts[0] if parts else name
+                    last = parts[1] if len(parts) > 1 else ""
                 add_node(
                     {
                         "id": person_id,
                         "type": "Person",
-                        "name": name,
-                        "properties": {"name": name, "first_name": first, "last_name": last},
+                        "name": full_name,
+                        "properties": {"name": full_name, "first_name": first, "last_name": last},
                     }
                 )
                 add_edge(event_id, person_id, edge_rel)
