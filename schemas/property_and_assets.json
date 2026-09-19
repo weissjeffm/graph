@@ -53,6 +53,10 @@
           "parcel_id": "string (optional)",
           "lot_size_sqft": "float (optional)",
           "zoning": "string (optional)",
+          "acquisition_date": "datetime (optional)",
+          "acquisition_price": "float (optional)",
+          "currency": "string (optional)",
+          "current_value": "float (optional)",
           "description": "string (optional)"
         },
         "is_core": false,
@@ -149,6 +153,24 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Zone is part_of Structure",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_zone",
+      "target_id": "node_real_estate_property",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Zone (yard, grounds, parcel) is part_of RealEstateProperty",
+        "stream_id": "stream_schema_property_and_assets_v1"
+      }
+    },
+    {
+      "source_id": "node_structure",
+      "target_id": "node_real_estate_property",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Structure is part_of RealEstateProperty",
         "stream_id": "stream_schema_property_and_assets_v1"
       }
     },

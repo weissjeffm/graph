@@ -62,7 +62,13 @@ class DialogsMixin:
 
     def _refresh_node_types_in_ui(self, select_type: Optional[str] = None):
         """Refreshes the Type dropdown in the Add Node tab from the engine schema vocabulary."""
-        vocab = self.engine.get_schema_vocabulary()["node_types"]
+        meta_types = {
+            "NodeType", "Type", "RelationType", "DerivedRelation", "ValueType",
+            "SchemaStream", "DataStream", "NamedQuery", "PathSummary",
+        }
+        all_types = self.engine.get_schema_vocabulary()["node_types"]
+        entity_types = [t for t in all_types if t not in meta_types]
+        vocab = entity_types + [t for t in all_types if t in meta_types]
         current = select_type or self.in_node_type.currentText()
         self.in_node_type.blockSignals(True)
         self.in_node_type.clear()
@@ -270,7 +276,14 @@ class DialogsMixin:
         form = QFormLayout(dialog)
 
         in_type = QComboBox()
-        in_type.addItems(self.engine.get_schema_vocabulary()["node_types"])
+        in_type.setEditable(True)
+        meta_types = {
+            "NodeType", "Type", "RelationType", "DerivedRelation", "ValueType",
+            "SchemaStream", "DataStream", "NamedQuery", "PathSummary",
+        }
+        all_types = self.engine.get_schema_vocabulary()["node_types"]
+        entity_types = [t for t in all_types if t not in meta_types]
+        in_type.addItems(entity_types + [t for t in all_types if t in meta_types])
         form.addRow("Type:", in_type)
 
         lbl_rule = QLabel("")

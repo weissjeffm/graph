@@ -41,6 +41,8 @@
           "end_time": "datetime (optional)",
           "date": "date (optional)",
           "time": "time (optional)",
+          "time_range": "TimeRange (optional)",
+          "ticket_price": "Money (optional)",
           "recurring_schedule": "string (optional)"
         },
         "is_core": true
@@ -138,6 +140,46 @@
       "relation": "participant",
       "properties": {
         "description": "Schema template: Person attends/participates in Event"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_event",
+      "relation": "occurs_at",
+      "properties": {
+        "description": "Schema template: Organization hosts/holds Event"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_organization",
+      "relation": "manages",
+      "properties": {
+        "description": "Schema template: Person coaches/manages Organization"
+      }
+    },
+    {
+      "source_id": "node_event",
+      "target_id": "node_concept",
+      "relation": "occurs_at",
+      "properties": {
+        "description": "Schema template: Event occurs_at Concept (temporal period, tag)"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_event",
+      "relation": "participant",
+      "properties": {
+        "description": "Schema template: Person participates in Event"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_event",
+      "relation": "member_of",
+      "properties": {
+        "description": "Schema template: Person belongs to Event roster"
       }
     },
     {

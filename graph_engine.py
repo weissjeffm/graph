@@ -655,70 +655,90 @@ class GraphEngine:
 
     def get_type_fields(self, type_name_or_id: str) -> List[Dict[str, Any]]:
         """
-        Returns declared fields for a NodeType or ValueType from schema :has_field edges,
-        with fallback to inspecting properties.fields on the schema node itself.
-        """
-        sql = """
-        SELECT e.properties as edge_props, v.name as target_type, v.properties as target_props
-        FROM edges e
-        JOIN nodes n ON e.source_id = n.id
-        JOIN nodes v ON e.target_id = v.id
-        WHERE (n.name = ? OR n.id = ? OR n.id = ('node_' || lower(?)) OR n.id = ('val_' || lower(?)) OR n.id = ('val_' || replace(lower(?), ' ', '_'))) AND e.relation = 'has_field';
+        Returns declared fields for a NodeType or ValueType.
+        Prioritizes the canonical declared 'fields' dictionary on the schema node itself
+        (preserving schema declaration order), enriched with :has_field edge metadata,
+        and falls back to :has_field edges if properties.fields is not defined.
         """
         try:
+            node_row = self.conn.execute(
+                """SELECT id, name, properties FROM nodes 
+                   WHERE (name = ? OR id = ? OR id = ('node_' || lower(?)) OR id = ('val_' || lower(?)) OR id = ('val_' || replace(lower(?), ' ', '_'))) 
+                     AND type IN ('NodeType', 'Type', 'ValueType') LIMIT 1;""",
+                (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id),
+            ).fetchone()
+
+            edge_fields_map = {}
+            sql_edges = """
+            SELECT e.properties as edge_props, v.name as target_type, v.properties as target_props
+            FROM edges e
+            JOIN nodes n ON e.source_id = n.id
+            JOIN nodes v ON e.target_id = v.id
+            WHERE (n.name = ? OR n.id = ? OR n.id = ('node_' || lower(?)) OR n.id = ('val_' || lower(?)) OR n.id = ('val_' || replace(lower(?), ' ', '_'))) AND e.relation = 'has_field';
+            """
             rows = self.conn.execute(
-                sql, (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id)
+                sql_edges, (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id)
             ).fetchall()
-            fields = []
             for r in rows:
                 eprops = json.loads(r["edge_props"] or "{}")
                 vprops = json.loads(r["target_props"] or "{}")
-                fields.append(
-                    {
-                        "name": eprops.get("name", "unnamed"),
+                fname = eprops.get("name")
+                if fname:
+                    edge_fields_map[fname] = {
+                        "name": fname,
                         "type": r["target_type"],
                         "required": eprops.get("required", False),
                         "primitive": vprops.get("primitive", False),
                         "description": eprops.get("description") or vprops.get("description", ""),
                     }
-                )
-            if not fields:
-                # Fallback: check schema node's properties for a declared 'fields' dictionary
-                node_row = self.conn.execute(
-                    "SELECT properties FROM nodes WHERE (name = ? OR id = ? OR id = ('node_' || lower(?)) OR id = ('val_' || lower(?)) OR id = ('val_' || replace(lower(?), ' ', '_'))) AND type IN ('NodeType', 'Type', 'ValueType') LIMIT 1;",
-                    (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id),
-                ).fetchone()
-                if node_row and node_row["properties"]:
-                    p = json.loads(node_row["properties"])
-                    if "fields" in p and isinstance(p["fields"], dict):
-                        for fname, fdef in p["fields"].items():
+
+            if node_row and node_row["properties"]:
+                p = json.loads(node_row["properties"])
+                fields_def = p.get("fields")
+                if isinstance(fields_def, str):
+                    try:
+                        fields_def = json.loads(fields_def)
+                    except Exception:
+                        fields_def = {}
+                if isinstance(fields_def, dict) and fields_def:
+                    fields = []
+                    for fname, fdef in fields_def.items():
+                        if fname in edge_fields_map:
+                            fields.append(edge_fields_map[fname])
+                        else:
                             fdef_str = str(fdef).strip()
                             fdef_l = fdef_str.lower()
                             req = "required" in fdef_l
                             m = re.match(r"^([a-zA-Z0-9_<>]+)", fdef_str)
                             token_raw = m.group(1) if m else fdef_str
                             token = token_raw.lower()
-
                             token_snake = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", token_raw)
                             token_snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token_snake).lower().strip("_")
 
                             matched_node = self.conn.execute(
-                                """SELECT name FROM nodes 
+                                """SELECT name, properties FROM nodes 
                                    WHERE id = ? OR id = ('val_' || ?) OR id = ('node_' || ?) 
                                       OR (type IN ('ValueType', 'NodeType', 'Type') AND lower(name) = lower(?)) LIMIT 1;""",
                                 (token_raw, token_snake, token_snake, token_raw),
                             ).fetchone()
 
+                            ftype = "String"
+                            is_prim = True
                             if matched_node:
                                 ftype = matched_node[0]
+                                mn_props = json.loads(matched_node[1] or "{}")
+                                is_prim = bool(mn_props.get("primitive", False))
                             elif token in ("geopoint", "geo_point") or "geopoint" in fdef_l or "geo_point" in fdef_l:
                                 ftype = "GeoPoint"
+                                is_prim = False
                             elif token in ("money", "currency") or "money" in fdef_l:
                                 ftype = "Money"
+                                is_prim = False
                             elif (
                                 token in ("timerange", "time_range") or "timerange" in fdef_l or "time_range" in fdef_l
                             ):
                                 ftype = "TimeRange"
+                                is_prim = False
                             elif token in ("int", "integer") or ("int" in fdef_l and "point" not in fdef_l):
                                 ftype = "Integer"
                             elif token in ("float", "number", "decimal", "double") or "float" in fdef_l or "decimal" in fdef_l:
@@ -729,18 +749,19 @@ class GraphEngine:
                                 ftype = "DateTime"
                             elif token in ("json", "dict", "map") or "json" in fdef_l or "dict" in fdef_l:
                                 ftype = "JSON"
-                            else:
-                                ftype = "String"
+
                             fields.append(
                                 {
                                     "name": fname,
                                     "type": ftype,
                                     "required": req,
-                                    "primitive": ftype in ("String", "Integer", "Float", "Boolean", "DateTime", "JSON"),
-                                    "description": str(fdef),
+                                    "primitive": is_prim,
+                                    "description": fdef_str,
                                 }
                             )
-            return fields
+                    return fields
+
+            return list(edge_fields_map.values())
         except Exception:
             return []
 
@@ -958,7 +979,10 @@ class GraphEngine:
         ON CONFLICT(id) DO UPDATE SET
             type = excluded.type,
             name = excluded.name,
-            properties = json_patch(COALESCE(nodes.properties, '{}'), excluded.properties),
+            properties = CASE
+                WHEN excluded.type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'NamedQuery', 'PathSummary') THEN excluded.properties
+                ELSE json_patch(COALESCE(nodes.properties, '{}'), excluded.properties)
+            END,
             updated_at = unixepoch();
         """
         self.conn.execute(sql, (node_id, node_type, name, props_json))
@@ -972,6 +996,17 @@ class GraphEngine:
                 except Exception:
                     fields_def = {}
             if isinstance(fields_def, dict):
+                declared_field_names = set(fields_def.keys())
+                # Delete any obsolete has_field edges no longer declared in schema
+                existing_hf = self.conn.execute(
+                    "SELECT id, properties FROM edges WHERE source_id = ? AND relation = 'has_field';",
+                    (node_id,),
+                ).fetchall()
+                for hf in existing_hf:
+                    hf_props = json.loads(hf["properties"] or "{}")
+                    if hf_props.get("name") not in declared_field_names:
+                        self.conn.execute("DELETE FROM edges WHERE id = ?;", (hf["id"],))
+
                 for fname, ftype_val in fields_def.items():
                     f_raw = str(ftype_val).strip()
                     f_clean = f_raw.lower()
@@ -1579,6 +1614,101 @@ class GraphEngine:
         if params:
             merged_params.update(params)
         return self.execute_cypher(q["cypher"], params=merged_params)
+
+    def audit_schema_conformance(self) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        Audits all nodes and edges in the database against loaded ontology schemas.
+        Returns:
+            {
+                "unrecognized_types": [{"node_id": ..., "type": ..., "reason": ...}, ...],
+                "unexpected_properties": [{"node_id": ..., "type": ..., "property": ..., "properties": ...}, ...],
+                "disallowed_edges": [{"edge_id": ..., "source_id": ..., "source_type": ..., "relation": ..., "target_id": ..., "target_type": ...}, ...],
+            }
+        """
+        # 1. Unrecognized Types
+        sql_unrec = """
+        SELECT n.id, n.type
+        FROM nodes n
+        WHERE n.type NOT IN (SELECT name FROM nodes WHERE type IN ('NodeType', 'ValueType', 'Type'))
+          AND n.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary');
+        """
+        unrec_rows = self.conn.execute(sql_unrec).fetchall()
+        unrecognized_types = [
+            {"node_id": r["id"], "type": r["type"], "reason": f"Type '{r['type']}' is not declared in any schema"}
+            for r in unrec_rows
+        ]
+
+        # 2. Undeclared Properties (excluding stream_id and extra_properties)
+        sql_props = """
+        SELECT n.id, n.type, p.key, n.properties
+        FROM nodes n
+        JOIN json_each(n.properties) p
+        JOIN nodes t ON t.type IN ('NodeType', 'ValueType') AND t.name = n.type
+        WHERE p.key NOT IN ('stream_id', 'extra_properties')
+          AND json_extract(t.properties, '$.fields.' || p.key) IS NULL;
+        """
+        prop_rows = self.conn.execute(sql_props).fetchall()
+        unexpected_properties = [
+            {
+                "node_id": r["id"],
+                "type": r["type"],
+                "property": r["key"],
+                "properties": json.loads(r["properties"] or "{}"),
+                "reason": f"Property '{r['key']}' is not declared on {r['type']}",
+            }
+            for r in prop_rows
+        ]
+
+        # 3. Disallowed Edges between data nodes
+        sql_edges = """
+        SELECT e.id, e.source_id, src.type AS source_type, e.relation, e.target_id, tgt.type AS target_type
+        FROM edges e
+        JOIN nodes src ON e.source_id = src.id
+        JOIN nodes tgt ON e.target_id = tgt.id
+        WHERE src.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary')
+          AND tgt.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary')
+          AND NOT EXISTS (
+              SELECT 1 FROM edges se
+              JOIN nodes s_src ON se.source_id = s_src.id
+              JOIN nodes s_tgt ON se.target_id = s_tgt.id
+              WHERE s_src.name = src.type AND s_tgt.name = tgt.type AND se.relation = e.relation
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM edges se
+              JOIN nodes s_src ON se.source_id = s_src.id
+              JOIN nodes s_tgt ON se.target_id = s_tgt.id
+              JOIN nodes r ON r.type IN ('RelationType', 'DerivedRelation') AND r.name = e.relation
+              WHERE s_src.name = tgt.type AND s_tgt.name = src.type AND se.relation = e.relation
+                AND json_extract(r.properties, '$.symmetric') = 1
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM edges se
+              JOIN nodes s_src ON se.source_id = s_src.id
+              JOIN nodes s_tgt ON se.target_id = s_tgt.id
+              JOIN nodes r ON r.type IN ('RelationType', 'DerivedRelation') AND r.name = se.relation
+              WHERE s_src.name = tgt.type AND s_tgt.name = src.type
+                AND json_extract(r.properties, '$.inverse') = e.relation
+          );
+        """
+        edge_rows = self.conn.execute(sql_edges).fetchall()
+        disallowed_edges = [
+            {
+                "edge_id": r["id"],
+                "source_id": r["source_id"],
+                "source_type": r["source_type"],
+                "relation": r["relation"],
+                "target_id": r["target_id"],
+                "target_type": r["target_type"],
+                "reason": f"Relation ':{r['relation']}' between [{r['source_type']}] and [{r['target_type']}] is not allowed",
+            }
+            for r in edge_rows
+        ]
+
+        return {
+            "unrecognized_types": unrecognized_types,
+            "unexpected_properties": unexpected_properties,
+            "disallowed_edges": disallowed_edges,
+        }
 
     def get_stream_dependencies(self, stream_id: str) -> List[str]:
         """Returns direct prerequisite stream IDs that the given stream depends on."""

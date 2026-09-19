@@ -493,6 +493,12 @@
         "aliases": ["Topic", "Category", "Tag", "Subject"],
         "description": "An abstract classification, topic, or subject category.",
         "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "date": "date (optional)",
+          "severity": "string (optional)",
+          "description": "string (optional)"
+        },
         "is_core": true
       }
     },
@@ -504,6 +510,15 @@
         "aliases": ["File", "PDF", "Form", "Note", "Article", "Receipt"],
         "description": "A source artifact, file, or informational record.",
         "format_string": "$title",
+        "fields": {
+          "title": "string (required)",
+          "name": "string (optional)",
+          "summary": "string (optional)",
+          "precipitation": "string (optional)",
+          "content": "string (optional)",
+          "file_path": "string (optional)",
+          "mime_type": "string (optional)"
+        },
         "is_core": true
       }
     },
@@ -812,6 +827,22 @@
     }
   ],
   "edges": [
+    {
+      "source_id": "node_document",
+      "target_id": "node_concept",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Document references Concept"
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "node_document",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Place references Document (report, forecast, plan)"
+      }
+    },
     {
       "source_id": "val_time_range",
       "target_id": "val_datetime",
@@ -1232,6 +1263,20 @@
       "description": "Explore all metamodel Types and their system descriptions.",
       "params": {},
       "cypher": "MATCH (t:Type)\nRETURN t.name AS TypeName, t.description AS Description"
+    },
+    {
+      "id": "query_core_schema_unexpected_properties",
+      "name": "Audit Schema Undeclared Properties",
+      "description": "Find graph nodes with properties not declared in their schema definition.",
+      "params": {},
+      "cypher": "MATCH (n), (t:NodeType)\nWHERE n.type = t.name AND t.fields IS NOT NULL\nUNWIND keys(n) AS prop\nWHERE prop != 'stream_id' AND prop != 'extra_properties' AND t.fields[prop] IS NULL\nRETURN n.id AS NodeID, n.type AS NodeType, prop AS UnexpectedProperty, n.properties AS Properties"
+    },
+    {
+      "id": "query_core_schema_unrecognized_types",
+      "name": "Audit Schema Unrecognized Types",
+      "description": "Find graph nodes whose type is not declared in any loaded ontology schema.",
+      "params": {},
+      "cypher": "MATCH (n)\nWHERE NOT EXISTS {\n  MATCH (t) WHERE t.type IN ['NodeType', 'ValueType', 'Type'] AND t.name = n.type\n} AND NOT n.type IN ['NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary']\nRETURN n.id AS NodeID, n.type AS NodeType"
     }
   ]
 }

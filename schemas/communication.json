@@ -34,8 +34,10 @@
         "fields": {
           "title": "string (optional)",
           "name": "string (optional)",
+          "channel": "string (optional)",
           "chat_type": "string (optional)",
           "date": "date (optional)",
+          "messages": "JSON (optional)",
           "summary": "string (optional)"
         },
         "is_core": true
@@ -52,7 +54,8 @@
         "fields": {
           "text": "string (required)",
           "timestamp": "datetime (required)",
-          "message_type": "string (optional)"
+          "message_type": "string (optional)",
+          "raw_vcard": "string (optional)"
         },
         "is_core": true
       }
@@ -84,15 +87,22 @@
         "is_core": true
       }
     },
-
     {
       "id": "rel_sent",
       "type": "RelationType",
       "name": "sent",
       "properties": {
-        "aliases": ["authored", "posted", "wrote"],
-        "description": "Indicates that an author/person produced and dispatched a message.",
+        "description": "Indicates a person or agent dispatched a message.",
         "inverse": "sent_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_has_media",
+      "type": "RelationType",
+      "name": "has_media",
+      "properties": {
+        "description": "Attaches media or documents to a communication message.",
         "is_core": true
       }
     },
@@ -101,52 +111,18 @@
       "type": "RelationType",
       "name": "replies_to",
       "properties": {
-        "aliases": ["reply_to", "parent_message", "in_response_to"],
-        "description": "Indicates that a message is a reply or quote of another message in a thread.",
-        "inverse": "replied_to_by",
+        "description": "Threading relation connecting a message in response to a parent message.",
         "is_core": true
       }
     }
   ],
   "edges": [
     {
-      "source_id": "node_chat_session",
-      "target_id": "node_service",
-      "relation": "hosted_by",
-      "properties": {
-        "description": "Schema template: ChatSession is hosted_by Service"
-      }
-    },
-    {
-      "source_id": "node_message",
-      "target_id": "node_chat_session",
-      "relation": "part_of",
-      "properties": {
-        "description": "Schema template: Message is part_of ChatSession"
-      }
-    },
-    {
       "source_id": "node_person",
       "target_id": "node_chat_session",
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Person is part_of ChatSession"
-      }
-    },
-    {
-      "source_id": "node_phone_number",
-      "target_id": "node_chat_session",
-      "relation": "part_of",
-      "properties": {
-        "description": "Schema template: PhoneNumber is part_of ChatSession"
-      }
-    },
-    {
-      "source_id": "node_media_attachment",
-      "target_id": "node_message",
-      "relation": "part_of",
-      "properties": {
-        "description": "Schema template: MediaAttachment is part_of Message"
       }
     },
     {
@@ -158,11 +134,27 @@
       }
     },
     {
-      "source_id": "node_phone_number",
+      "source_id": "node_chat_session",
       "target_id": "node_message",
-      "relation": "sent",
+      "relation": "composed_of",
       "properties": {
-        "description": "Schema template: PhoneNumber sent Message"
+        "description": "Schema template: ChatSession is composed_of Messages"
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_service",
+      "relation": "hosted_by",
+      "properties": {
+        "description": "Schema template: ChatSession hosted_by Service"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_media_attachment",
+      "relation": "has_media",
+      "properties": {
+        "description": "Schema template: Message has_media MediaAttachment"
       }
     },
     {
@@ -179,6 +171,62 @@
       "relation": "references",
       "properties": {
         "description": "Schema template: Document mentions Person"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_person",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Message references Person"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_organization",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Message references Organization"
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_person",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: ChatSession references Person"
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_event",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: ChatSession references Event"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_chat_session",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Message is part_of ChatSession"
+      }
+    },
+    {
+      "source_id": "node_media_attachment",
+      "target_id": "node_message",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: MediaAttachment is part_of Message"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_person",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Person references Person (mentor, doctor, contact)"
       }
     },
     {

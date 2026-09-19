@@ -10,7 +10,9 @@
         "first_name": "Coach",
         "last_name": "Dave",
         "phone": "555-0199",
-        "role": "Head Coach"
+        "extra_properties": {
+          "role": "Head Coach"
+        }
       }
     },
     {
@@ -21,7 +23,9 @@
         "first_name": "Maya",
         "last_name": "Lin",
         "gender": "female",
-        "role": "Teammate"
+        "extra_properties": {
+          "role": "Teammate"
+        }
       }
     },
     {

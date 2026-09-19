@@ -189,7 +189,29 @@
         "fields": {
           "name": "string (required)",
           "address": "string (optional)",
-          "type": "string (optional)"
+          "type": "string (optional)",
+          "country": "string (optional)",
+          "coordinates": "GeoPoint (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "id": "node_school",
+      "type": "NodeType",
+      "name": "School",
+      "properties": {
+        "aliases": [
+          "Academy",
+          "College",
+          "University",
+          "HighSchool"
+        ],
+        "description": "An educational institution, academy, or school.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)"
         },
         "is_core": true,
         "stream_id": "stream_schema_contacts_v1"
@@ -229,6 +251,33 @@
     }
   ],
   "edges": [
+    {
+      "source_id": "node_person",
+      "target_id": "node_school",
+      "relation": "member_of",
+      "properties": {
+        "description": "Schema template: Person attends/belongs to School",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_school",
+      "target_id": "node_place",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: School composed_of Place campus",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_school",
+      "target_id": "node_place",
+      "relation": "located_at",
+      "properties": {
+        "description": "Schema template: School located_at Place",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
     {
       "source_id": "node_postal_address",
       "target_id": "node_street",

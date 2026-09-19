@@ -49,6 +49,7 @@
           "time_range": "TimeRange (optional)",
           "start_time": "datetime (optional)",
           "end_time": "datetime (optional)",
+          "duration_seconds": "integer (optional)",
           "description": "string (optional)",
           "status": "string (optional)",
           "is_all_day": "boolean (optional)",
@@ -91,7 +92,9 @@
         ],
         "description": "Recurring weekly pattern on specific days of the week (e.g. Tuesday, Thursday). Composed of DayOfWeek members via part_of.",
         "format_string": "Every $name",
-        "fields": {},
+        "fields": {
+          "name": "string (optional)"
+        },
         "is_core": true,
         "stream_id": "stream_schema_calendar_v1"
       }
@@ -373,6 +376,15 @@
       "relation": "organized_by",
       "properties": {
         "description": "Schema template: CalendarEvent organized_by Person",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_calendar_event",
+      "target_id": "node_email_address",
+      "relation": "organized_by",
+      "properties": {
+        "description": "Schema template: CalendarEvent organized_by EmailAddress",
         "stream_id": "stream_schema_calendar_v1"
       }
     },
@@ -763,7 +775,7 @@
       "name": "Recurring Events & Rules",
       "description": "Find calendar events governed by recurrence rules and their frequencies.",
       "params": {},
-      "cypher": "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)\nRETURN ev.title AS event, r.frequency AS frequency, ev.start_time AS start_time"
+      "cypher": "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)\nRETURN ev.title AS event, r.name AS recurrence, ev.start_time AS start_time"
     },
     {
       "id": "query_calendar_event_attendees",

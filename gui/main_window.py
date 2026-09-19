@@ -16,7 +16,10 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QGraphicsScene,
+    QHeaderView,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -28,6 +31,8 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QSplitter,
     QStyleFactory,
+    QTableWidget,
+    QTableWidgetItem,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -353,6 +358,13 @@ class GraphExplorerApp(
         )
         self.combo_boundary.currentIndexChanged.connect(lambda: self.load_graph_data(mode=self._current_mode()))
         row2.addWidget(self.combo_boundary)
+
+        row2.addSpacing(6)
+        btn_audit = QPushButton("🛡️ Audit Schema")
+        btn_audit.setObjectName("secondaryBtn")
+        btn_audit.setToolTip("Audit graph for schema conformance (unrecognized types, undeclared properties, disallowed edges)")
+        btn_audit.clicked.connect(self._run_schema_conformance_audit)
+        row2.addWidget(btn_audit)
 
         row2.addStretch()
         toolbar_container.addLayout(row2)
@@ -1134,6 +1146,88 @@ class GraphExplorerApp(
             pad = max(800.0, items_rect.width() * 0.20)
             self.scene.setSceneRect(items_rect.adjusted(-pad, -pad, pad, pad))
             self.view.fit_in_view_clamped(items_rect.adjusted(-60, -60, 60, 60), min_zoom=0.06, max_zoom=1.2)
+
+    def _run_schema_conformance_audit(self):
+        """Audits database nodes and edges against declared schema specifications."""
+        audit = self.engine.audit_schema_conformance()
+        unrecognized = audit.get("unrecognized_types", [])
+        unexpected = audit.get("unexpected_properties", [])
+        disallowed = audit.get("disallowed_edges", [])
+        total_violations = len(unrecognized) + len(unexpected) + len(disallowed)
+
+        if total_violations == 0:
+            QMessageBox.information(
+                self,
+                "Schema Conformance Audit",
+                "✅ All nodes and edges conform to registered schemas!\n\n"
+                "• Unrecognized node types: 0\n"
+                "• Unexpected top-level properties: 0\n"
+                "• Disallowed edges: 0",
+            )
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Schema Conformance Audit ({total_violations} issues)")
+        dialog.resize(750, 480)
+        dlg_layout = QVBoxLayout(dialog)
+
+        summary_lbl = QLabel(
+            f"<b>Found {total_violations} schema conformance issues:</b><br>"
+            f"• <b>{len(unrecognized)}</b> unrecognized node types<br>"
+            f"• <b>{len(unexpected)}</b> unexpected top-level properties<br>"
+            f"• <b>{len(disallowed)}</b> disallowed edge relationships"
+        )
+        summary_lbl.setStyleSheet("font-size: 12px; color: #F87171; margin-bottom: 6px;")
+        dlg_layout.addWidget(summary_lbl)
+
+        table = QTableWidget()
+        table.setColumnCount(4)
+        table.setHorizontalHeaderLabels(["Category", "Entity / ID", "Type / Rel", "Violation Detail"])
+        table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        table.setRowCount(total_violations)
+        table.setAlternatingRowColors(True)
+
+        row = 0
+        for item in unrecognized:
+            table.setItem(row, 0, QTableWidgetItem("Unknown Type"))
+            table.setItem(row, 1, QTableWidgetItem(str(item.get("node_id", ""))))
+            table.setItem(row, 2, QTableWidgetItem(str(item.get("type", ""))))
+            table.setItem(row, 3, QTableWidgetItem(str(item.get("reason", ""))))
+            row += 1
+
+        for item in unexpected:
+            table.setItem(row, 0, QTableWidgetItem("Extra Prop"))
+            table.setItem(row, 1, QTableWidgetItem(str(item.get("node_id", ""))))
+            table.setItem(row, 2, QTableWidgetItem(str(item.get("type", ""))))
+            detail = f"Property '{item.get('property')}' not declared in {item.get('type')} fields"
+            table.setItem(row, 3, QTableWidgetItem(detail))
+            row += 1
+
+        for item in disallowed:
+            table.setItem(row, 0, QTableWidgetItem("Invalid Edge"))
+            table.setItem(row, 1, QTableWidgetItem(f"{item.get('source_id')} -> {item.get('target_id')}"))
+            table.setItem(row, 2, QTableWidgetItem(str(item.get("relation", ""))))
+            table.setItem(row, 3, QTableWidgetItem(str(item.get("reason", ""))))
+            row += 1
+
+        def _on_cell_double_clicked(r, c):
+            ent_item = table.item(r, 1)
+            if ent_item:
+                target_nid = ent_item.text().split(" -> ")[0].strip()
+                dialog.accept()
+                self._focus_node_by_id(target_nid)
+
+        table.cellDoubleClicked.connect(_on_cell_double_clicked)
+        dlg_layout.addWidget(table)
+
+        btn_box = QDialogButtonBox(QDialogButtonBox.Close)
+        btn_box.rejected.connect(dialog.reject)
+        dlg_layout.addWidget(btn_box)
+
+        dialog.exec()
 
 
 def main():

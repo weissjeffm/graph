@@ -17,7 +17,8 @@
         "description": "ITU international telephone dial code standard (e.g. +1, +55).",
         "format_string": "$code",
         "fields": {
-          "code": "string (required)"
+          "code": "string (required)",
+          "plan": "string (optional)"
         },
         "is_core": true
       }
@@ -45,7 +46,8 @@
         "description": "Subscriber telephone identity line number.",
         "format_string": "$line_number",
         "fields": {
-          "line_number": "string (required)"
+          "line_number": "string (required)",
+          "e164": "string (optional)"
         },
         "is_core": true
       }
@@ -94,6 +96,14 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: AreaCode is part_of CountryCode"
+      }
+    },
+    {
+      "source_id": "node_phone_number",
+      "target_id": "node_country_code",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: PhoneNumber is part_of CountryCode"
       }
     },
     {

@@ -33,6 +33,7 @@ class SchemaPropertyForm(QWidget):
         self._fields = []
         self._widgets = {}
         self._extra_props = {}
+        self._stream_id = None
         self.txt_extra_json = None
         self._updating = False
 
@@ -179,7 +180,13 @@ class SchemaPropertyForm(QWidget):
                 edit.show()
 
         # Undeclared extra properties
-        extra = {k: v for k, v in properties.items() if k not in declared_names}
+        self._stream_id = properties.get("stream_id")
+        extra = {}
+        if isinstance(properties.get("extra_properties"), dict):
+            extra.update(properties["extra_properties"])
+        for k, v in properties.items():
+            if k not in declared_names and k not in ("stream_id", "extra_properties"):
+                extra[k] = v
         if "birth_date" in declared_names and "birthday" in extra:
             del extra["birthday"]
         elif "birthday" in declared_names and "birth_date" in extra:
@@ -343,10 +350,14 @@ class SchemaPropertyForm(QWidget):
         if self.show_extra_json and self.txt_extra_json:
             try:
                 extra = json.loads(self.txt_extra_json.toPlainText().strip() or "{}")
-                if isinstance(extra, dict):
-                    props.update(extra)
+                if isinstance(extra, dict) and extra:
+                    props["extra_properties"] = extra
             except Exception:
                 pass
         elif self._extra_props:
-            props.update(self._extra_props)
+            props["extra_properties"] = self._extra_props
+
+        if getattr(self, "_stream_id", None):
+            props["stream_id"] = self._stream_id
+
         return props
