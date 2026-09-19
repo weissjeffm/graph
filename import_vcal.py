@@ -296,15 +296,17 @@ def build_calendar_graph(
             )
             add_edge(event_id, rrule_id, "repeats_with")
 
-        # 2. Reminders / Alarms
-        for r_idx, rem in enumerate(ev.get("reminders", []), start=1):
-            rem_id = f"rem_{uid_hash}_{r_idx}"
+        # 2. Reminders / Alarms (canonical enum singletons)
+        for rem in ev.get("reminders", []):
+            mins_before = rem.get("minutes_before", 15)
+            action = rem.get("method") or "display"
+            rem_id = f"reminder_{mins_before}m"
             add_node(
                 {
                     "id": rem_id,
                     "type": "EventReminder",
-                    "name": f"{rem['minutes_before']}m before",
-                    "properties": {"minutes_before": rem["minutes_before"], "method": rem["method"]},
+                    "name": f"{mins_before} minutes before",
+                    "properties": {"minutes_before": mins_before, "method": action},
                 }
             )
             add_edge(event_id, rem_id, "has_reminder")

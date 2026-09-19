@@ -93,13 +93,74 @@
           "Notification",
           "Alarm"
         ],
-        "description": "Scheduled alert or notification prior to an event.",
-        "format_string": "$minutes_before min before ($method)",
+        "description": "Scheduled alert or notification prior to an event. Modeled as canonical enum singletons.",
+        "is_enum": true,
+        "format_string": "$minutes_before minutes before",
         "fields": {
           "minutes_before": "integer (required)",
           "method": "string (optional)"
         },
         "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "reminder_5m",
+      "type": "EventReminder",
+      "name": "5 minutes before",
+      "properties": {
+        "minutes_before": 5,
+        "method": "display",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "reminder_10m",
+      "type": "EventReminder",
+      "name": "10 minutes before",
+      "properties": {
+        "minutes_before": 10,
+        "method": "display",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "reminder_15m",
+      "type": "EventReminder",
+      "name": "15 minutes before",
+      "properties": {
+        "minutes_before": 15,
+        "method": "display",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "reminder_30m",
+      "type": "EventReminder",
+      "name": "30 minutes before",
+      "properties": {
+        "minutes_before": 30,
+        "method": "display",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "reminder_60m",
+      "type": "EventReminder",
+      "name": "60 minutes before",
+      "properties": {
+        "minutes_before": 60,
+        "method": "display",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "reminder_1440m",
+      "type": "EventReminder",
+      "name": "1440 minutes before",
+      "properties": {
+        "minutes_before": 1440,
+        "method": "display",
         "stream_id": "stream_schema_calendar_v1"
       }
     },

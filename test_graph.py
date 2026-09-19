@@ -2751,6 +2751,53 @@ Here are the revised hitchhiker guide sections.
         self.assertTrue(s_rect.contains(max(xs), max(ys)), "SceneRect must contain maximum node coordinate")
         self.assertEqual(win.view.MAX_ZOOM, 12.00)
 
+    def test_46_calendar_event_reminder_enum_deduplication(self):
+        """Verifies that EventReminder nodes are modeled as canonical enum singletons with shared incoming edges."""
+        # 1. Verify graph.db has deduplicated EventReminder singletons
+        main_engine = GraphEngine("graph.db")
+        rem_rows = main_engine.conn.execute(
+            "SELECT id, name FROM nodes WHERE type = 'EventReminder';"
+        ).fetchall()
+        self.assertLess(len(rem_rows), 50, "EventReminder count in graph.db should be < 50 canonical singletons")
+        rem_names = [r["name"] for r in rem_rows]
+        self.assertIn("15 minutes before", rem_names)
+        self.assertEqual(rem_names.count("15 minutes before"), 1, "There must be only ONE '15 minutes before' node in graph.db")
+
+        # 2. Verify multiple events link to the canonical reminder node in graph.db
+        rem_15_edges = main_engine.conn.execute(
+            "SELECT count(*) FROM edges WHERE target_id = 'reminder_15m' AND relation = 'has_reminder';"
+        ).fetchone()[0]
+        self.assertGreater(rem_15_edges, 10, "Multiple calendar events should link to reminder_15m in graph.db")
+        main_engine.close()
+
+        # 3. Verify calendar_sample.json contains canonical singletons and only one '15 minutes before' node
+        base = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(base, "datasets", "imports", "calendar_sample.json"), "r", encoding="utf-8") as f:
+            sample_data = json.load(f)
+
+        sample_rems = [n for n in sample_data.get("nodes", []) if n.get("type") == "EventReminder"]
+        self.assertLess(len(sample_rems), 50, "calendar_sample.json should have < 50 reminder enum singletons")
+        fifteen_min_nodes = [
+            n for n in sample_rems if n.get("name") == "15 minutes before" or n.get("id") == "reminder_15m"
+        ]
+        self.assertEqual(len(fifteen_min_nodes), 1, "calendar_sample.json must have exactly one 15 minutes before node")
+
+        # 4. Verify test database loading calendar_sample.json creates shared singleton edges
+        c_events = self.engine.conn.execute("SELECT count(*) FROM nodes WHERE type = 'CalendarEvent';").fetchone()[0]
+        if c_events == 0:
+            self.engine.load_json(os.path.join(base, "datasets", "imports", "calendar_sample.json"))
+
+        test_rem_15_edges = self.engine.conn.execute(
+            "SELECT count(*) FROM edges WHERE target_id = 'reminder_15m' AND relation = 'has_reminder';"
+        ).fetchone()[0]
+        self.assertGreater(test_rem_15_edges, 10, "Calendar sample should link multiple events to reminder_15m")
+
+        # 5. Verify Cypher query traverses from singleton reminder to multiple events
+        res = self.engine.execute_cypher(
+            "MATCH (ev:CalendarEvent)-[:has_reminder]->(r:EventReminder {name: '15 minutes before'}) RETURN ev.title, r.name LIMIT 5;"
+        )
+        self.assertGreater(len(res.rows), 0, "Cypher query traversing from singleton reminder should return events")
+
 
 if __name__ == "__main__":
     unittest.main()
