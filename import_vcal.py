@@ -38,6 +38,24 @@ KNOWN_PERSON_MAP = {
     "maya lin": "person_maya",
 }
 
+DAY_CODE_MAP = {
+    "MO": ("Monday", "day_monday", 1),
+    "TU": ("Tuesday", "day_tuesday", 2),
+    "WE": ("Wednesday", "day_wednesday", 3),
+    "TH": ("Thursday", "day_thursday", 4),
+    "FR": ("Friday", "day_friday", 5),
+    "SA": ("Saturday", "day_saturday", 6),
+    "SU": ("Sunday", "day_sunday", 7),
+}
+
+FREQ_UNIT_MAP = {
+    "DAILY": ("day", "unit_day"),
+    "WEEKLY": ("week", "unit_week"),
+    "MONTHLY": ("month", "unit_month"),
+    "YEARLY": ("year", "unit_year"),
+    "HOURLY": ("hour", "unit_hour"),
+}
+
 
 def slugify(text: str) -> str:
     """Creates a clean ASCII snake_case identifier from arbitrary unicode strings."""
@@ -279,22 +297,99 @@ def build_calendar_graph(
         if ev.get("rrule"):
             rr = ev["rrule"]
             rrule_id = f"rrule_{uid_hash}"
-            rr_name = f"Repeats {rr['frequency']}" + (f" (every {rr['interval']})" if rr.get("interval", 1) > 1 else "")
+            count_val = rr.get("count")
+            until_val = rr.get("until")
+            freq_raw = str(rr.get("frequency") or "WEEKLY").upper()
+            interval_val = int(rr.get("interval") or 1)
+            by_day_raw = rr.get("by_day")
+
+            rrule_props: Dict[str, Any] = {
+                "frequency": freq_raw,
+                "interval": interval_val,
+            }
+            if count_val is not None:
+                rrule_props["count"] = count_val
+            if until_val is not None:
+                rrule_props["ends"] = until_val
+                rrule_props["until"] = until_val
+            if by_day_raw:
+                rrule_props["by_day"] = by_day_raw
+
+            cadence_target = None
+            cadence_desc = ""
+
+            if by_day_raw:
+                day_codes = [c.strip().upper() for c in str(by_day_raw).split(",") if c.strip().upper() in DAY_CODE_MAP]
+                day_codes.sort(key=lambda c: DAY_CODE_MAP[c][2])
+                if day_codes:
+                    day_names = [DAY_CODE_MAP[c][0] for c in day_codes]
+                    slug_days = "_".join(c.lower() for c in day_codes)
+                    pattern_id = f"weekday_recurrence_{slug_days}"
+                    pattern_name = ", ".join(day_names)
+                    add_node(
+                        {
+                            "id": pattern_id,
+                            "type": "WeekdayRecurrence",
+                            "name": pattern_name,
+                            "properties": {"name": pattern_name},
+                        }
+                    )
+                    for c in day_codes:
+                        d_name, d_id, d_num = DAY_CODE_MAP[c]
+                        add_node(
+                            {
+                                "id": d_id,
+                                "type": "DayOfWeek",
+                                "name": d_name,
+                                "properties": {"name": d_name, "iso_code": c, "day_number": d_num},
+                            }
+                        )
+                        add_edge(d_id, pattern_id, "part_of")
+                    cadence_target = pattern_id
+                    cadence_desc = pattern_name
+
+            if not cadence_target:
+                unit_name, unit_id = FREQ_UNIT_MAP.get(freq_raw, ("day", "unit_day"))
+                add_node(
+                    {
+                        "id": unit_id,
+                        "type": "TimeUnit",
+                        "name": unit_name,
+                        "properties": {"name": unit_name},
+                    }
+                )
+                int_id = f"interval_{interval_val}_{unit_name}" if interval_val == 1 else f"interval_{interval_val}_{unit_name}s"
+                int_name = f"{interval_val} {unit_name}" if interval_val == 1 else f"{interval_val} {unit_name}s"
+                add_node(
+                    {
+                        "id": int_id,
+                        "type": "TimeInterval",
+                        "name": int_name,
+                        "properties": {"amount": interval_val, "unit": unit_name},
+                    }
+                )
+                add_edge(int_id, unit_id, "has_unit")
+                cadence_target = int_id
+                cadence_desc = int_name
+
+            suffix = ""
+            if count_val is not None:
+                suffix = f" (x{count_val})"
+            elif until_val is not None:
+                suffix = f" (until {str(until_val)[:10]})"
+            rrule_name = f"Repeats every {cadence_desc}{suffix}"
+
             add_node(
                 {
                     "id": rrule_id,
                     "type": "RecurrenceRule",
-                    "name": rr_name,
-                    "properties": {
-                        "frequency": rr["frequency"],
-                        "interval": rr.get("interval", 1),
-                        "count": rr.get("count"),
-                        "until": rr.get("until"),
-                        "by_day": rr.get("by_day"),
-                    },
+                    "name": rrule_name,
+                    "properties": rrule_props,
                 }
             )
             add_edge(event_id, rrule_id, "repeats_with")
+            if cadence_target:
+                add_edge(rrule_id, cadence_target, "every")
 
         # 2. Reminders / Alarms (canonical enum singletons)
         for rem in ev.get("reminders", []):

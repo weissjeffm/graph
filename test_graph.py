@@ -2798,6 +2798,78 @@ Here are the revised hitchhiker guide sections.
         )
         self.assertGreater(len(res.rows), 0, "Cypher query traversing from singleton reminder should return events")
 
+    def test_47_recurrence_intervals_time_units_and_weekday_patterns(self):
+        """Verifies canonical TimeUnit, DayOfWeek, TimeInterval, WeekdayRecurrence, and :every recurrence rules."""
+        # 1. Verify graph.db contains canonical TimeUnit and DayOfWeek enums
+        main_engine = GraphEngine("graph.db")
+        unit_rows = main_engine.conn.execute("SELECT id, name FROM nodes WHERE type = 'TimeUnit';").fetchall()
+        unit_names = {u["name"] for u in unit_rows}
+        self.assertEqual(
+            unit_names,
+            {"second", "minute", "hour", "day", "week", "month", "year"},
+            "All canonical time units must be present in graph.db",
+        )
+
+        day_rows = main_engine.conn.execute("SELECT id, name FROM nodes WHERE type = 'DayOfWeek';").fetchall()
+        day_names = {d["name"] for d in day_rows}
+        self.assertEqual(
+            day_names,
+            {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"},
+            "All 7 days of week must be present in graph.db",
+        )
+
+        # 2. Verify all 120 RecurrenceRules have an outgoing :every edge
+        rrule_count = main_engine.conn.execute("SELECT count(*) FROM nodes WHERE type = 'RecurrenceRule';").fetchone()[0]
+        every_edge_count = main_engine.conn.execute(
+            "SELECT count(*) FROM edges WHERE source_id IN (SELECT id FROM nodes WHERE type = 'RecurrenceRule') AND relation = 'every';"
+        ).fetchone()[0]
+        self.assertEqual(rrule_count, 120)
+        self.assertEqual(every_edge_count, 120, "All RecurrenceRule nodes must have an :every edge")
+
+        # 3. Verify WeekdayRecurrence nodes have incoming :part_of edges from DayOfWeek
+        part_of_count = main_engine.conn.execute(
+            "SELECT count(*) FROM edges WHERE source_id IN (SELECT id FROM nodes WHERE type = 'DayOfWeek') AND relation = 'part_of';"
+        ).fetchone()[0]
+        self.assertGreaterEqual(part_of_count, 7, "DayOfWeek nodes must link to WeekdayRecurrence with :part_of")
+
+        # 4. Verify TimeInterval nodes have outgoing :has_unit edges to TimeUnit
+        has_unit_count = main_engine.conn.execute(
+            "SELECT count(*) FROM edges WHERE target_id IN (SELECT id FROM nodes WHERE type = 'TimeUnit') AND relation = 'has_unit';"
+        ).fetchone()[0]
+        self.assertGreaterEqual(has_unit_count, 7, "TimeInterval nodes must link to TimeUnit with :has_unit")
+
+        # 5. Cypher query: events repeating on Tuesdays via WeekdayRecurrence
+        res_tue = main_engine.execute_cypher(
+            "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)-[:every]->(w:WeekdayRecurrence)<-[:part_of]-(d:DayOfWeek {name: 'Tuesday'}) RETURN ev.title, r.ends, r.count LIMIT 10;"
+        )
+        self.assertGreater(len(res_tue.rows), 0, "Should match calendar events recurring on Tuesdays")
+        for row in res_tue.rows:
+            self.assertIn("ev.title", row)
+
+        # 6. Cypher query: events repeating every week via TimeInterval
+        res_wk = main_engine.execute_cypher(
+            "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)-[:every]->(i:TimeInterval)-[:has_unit]->(u:TimeUnit {name: 'week'}) RETURN ev.title, i.amount LIMIT 10;"
+        )
+        self.assertGreater(len(res_wk.rows), 0, "Should match calendar events recurring every week")
+        for row in res_wk.rows:
+            self.assertEqual(row["i.amount"], 1)
+
+        main_engine.close()
+
+        # 7. Verify schema files have correct ValueType definitions
+        base = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(base, "schemas", "core.json"), "r", encoding="utf-8") as f:
+            core_schema = json.load(f)
+        core_val_ids = {n["id"] for n in core_schema.get("nodes", []) if n.get("type") == "ValueType"}
+        self.assertIn("val_time_unit", core_val_ids)
+        self.assertIn("val_day_of_week", core_val_ids)
+        self.assertIn("val_time_interval", core_val_ids)
+
+        with open(os.path.join(base, "schemas", "calendar.json"), "r", encoding="utf-8") as f:
+            cal_schema = json.load(f)
+        cal_val_ids = {n["id"] for n in cal_schema.get("nodes", []) if n.get("type") == "ValueType"}
+        self.assertIn("val_weekday_recurrence", cal_val_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

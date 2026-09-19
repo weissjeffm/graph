@@ -619,6 +619,11 @@ class GraphEngine:
                     if "lat" in val and ("lng" in val or "lon" in val):
                         lng_val = val.get("lng", val.get("lon"))
                         return f"({val['lat']}, {lng_val})"
+                    if "amount" in val and "unit" in val:
+                        amt = val["amount"]
+                        u = val["unit"]
+                        plural = f"{u}s" if amt != 1 and not u.endswith("s") else u
+                        return f"{amt} {plural}"
                     if "amount" in val:
                         curr = val.get("currency", "USD")
                         return f"{val['amount']} {curr}"

@@ -1617,14 +1617,15 @@
     {
       "id": "rrule_2f27155510a8",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2026-07-04)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2026-07-04T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-07-04T03:59:59+00:00"
       }
     },
     {
@@ -1867,7 +1868,7 @@
     {
       "id": "rrule_1fc4ae895c62",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (x2)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
@@ -2003,14 +2004,15 @@
     {
       "id": "rrule_aed69b0fdbd5",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2026-06-20)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2026-06-20T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-20T03:59:59+00:00"
       }
     },
     {
@@ -2461,14 +2463,15 @@
     {
       "id": "rrule_373ff891d6e5",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2026-06-13)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2026-06-13T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-13T03:59:59+00:00"
       }
     },
     {
@@ -2928,14 +2931,15 @@
     {
       "id": "rrule_a5c8cdc5ffb4",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-06-25)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-06-25T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-25T03:59:59+00:00"
       }
     },
     {
@@ -3591,14 +3595,15 @@
     {
       "id": "rrule_392bcc2ec2da",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-06-20)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-06-20T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-20T03:59:59+00:00"
       }
     },
     {
@@ -4972,14 +4977,15 @@
     {
       "id": "rrule_fa13a4f20149",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Thursday (until 2026-05-01)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-01T22:15:00+00:00",
         "by_day": "TH",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-01T22:15:00+00:00"
       }
     },
     {
@@ -5156,14 +5162,15 @@
     {
       "id": "rrule_aedf57533436",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Tuesday, Wednesday, Thursday (until 2026-05-29)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-29T03:59:59+00:00",
         "by_day": "TU,WE,TH",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-29T03:59:59+00:00"
       }
     },
     {
@@ -5367,7 +5374,7 @@
     {
       "id": "rrule_ba72b81996f7",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -5835,14 +5842,15 @@
     {
       "id": "rrule_7f021862039a",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Tuesday, Thursday (until 2026-07-23)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-07-23T12:00:00+00:00",
         "by_day": "TU,TH",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-07-23T12:00:00+00:00"
       }
     },
     {
@@ -6511,14 +6519,15 @@
     {
       "id": "rrule_a5e1c212f5d8",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY (every 7)",
+      "name": "Repeats every 7 days (until 2026-06-18)",
       "properties": {
         "frequency": "DAILY",
         "interval": 7,
         "count": null,
         "until": "2026-06-18T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-18T03:59:59+00:00"
       }
     },
     {
@@ -6543,14 +6552,15 @@
     {
       "id": "rrule_77158603a0d5",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-05-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-07T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-07T03:59:59+00:00"
       }
     },
     {
@@ -6575,7 +6585,7 @@
     {
       "id": "rrule_f121d028d536",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -6607,27 +6617,29 @@
     {
       "id": "rrule_7734f860b025",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-06-03)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-06-03T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-03T03:59:59+00:00"
       }
     },
     {
       "id": "rrule_fdeea2fd9add",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-05-28)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-28T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-28T03:59:59+00:00"
       }
     },
     {
@@ -6709,7 +6721,7 @@
     {
       "id": "rrule_72527b6bd6ba",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -6873,7 +6885,7 @@
     {
       "id": "rrule_ff2fedc493be",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -6962,14 +6974,15 @@
     {
       "id": "rrule_f8b5bf8a751c",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Thursday (until 2026-04-23)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-04-23T03:59:59+00:00",
         "by_day": "TH",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-04-23T03:59:59+00:00"
       }
     },
     {
@@ -7331,7 +7344,7 @@
     {
       "id": "rrule_ddd1e1a3873d",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -8369,7 +8382,7 @@
     {
       "id": "rrule_d3cb2e4b5702",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -8925,14 +8938,15 @@
     {
       "id": "rrule_881e4d52a5d0",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-02-11)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-02-11T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-02-11T04:59:59+00:00"
       }
     },
     {
@@ -9071,14 +9085,15 @@
     {
       "id": "rrule_e6d2e0b29099",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-01-28)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-01-28T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-01-28T04:59:59+00:00"
       }
     },
     {
@@ -9312,14 +9327,15 @@
     {
       "id": "rrule_d72dd3ce1562",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-03-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-03-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-03-07T04:59:59+00:00"
       }
     },
     {
@@ -9401,14 +9417,15 @@
     {
       "id": "rrule_4fcd734e8a2b",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-03-12)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-03-12T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-03-12T03:59:59+00:00"
       }
     },
     {
@@ -9452,14 +9469,15 @@
     {
       "id": "rrule_159b3877b112",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-03-17)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-03-17T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-03-17T03:59:59+00:00"
       }
     },
     {
@@ -9560,14 +9578,15 @@
     {
       "id": "rrule_60c7e680c431",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-03-03)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-03-03T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-03-03T04:59:59+00:00"
       }
     },
     {
@@ -9592,14 +9611,15 @@
     {
       "id": "rrule_cb18643cb8c6",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-02-16)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-02-16T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-02-16T04:59:59+00:00"
       }
     },
     {
@@ -9785,14 +9805,15 @@
     {
       "id": "rrule_b2a6d0682c8e",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2026-06-05)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-06-05T12:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-05T12:15:00+00:00"
       }
     },
     {
@@ -9855,14 +9876,15 @@
     {
       "id": "rrule_a68f19d919a1",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2026-05-22)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-22T12:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-22T12:15:00+00:00"
       }
     },
     {
@@ -10083,14 +10105,15 @@
     {
       "id": "rrule_f1ca87f529f6",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-05-17)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-17T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-17T03:59:59+00:00"
       }
     },
     {
@@ -10511,14 +10534,15 @@
     {
       "id": "rrule_a3789f2dfa5e",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-12-13)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-12-13T15:00:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-12-13T15:00:00+00:00"
       }
     },
     {
@@ -10751,14 +10775,15 @@
     {
       "id": "rrule_986b3370066a",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-05-04)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-04T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-04T03:59:59+00:00"
       }
     },
     {
@@ -11474,14 +11499,15 @@
     {
       "id": "rrule_b92a89fa03ed",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY (every 7)",
+      "name": "Repeats every 7 days (until 2026-06-21)",
       "properties": {
         "frequency": "DAILY",
         "interval": 7,
         "count": null,
         "until": "2026-06-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-21T03:59:59+00:00"
       }
     },
     {
@@ -11544,14 +11570,15 @@
     {
       "id": "rrule_2b7d1e42bc11",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-01-10)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-01-10T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-01-10T04:59:59+00:00"
       }
     },
     {
@@ -11642,14 +11669,15 @@
     {
       "id": "rrule_45680270449a",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-03-13)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-03-13T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-03-13T03:59:59+00:00"
       }
     },
     {
@@ -11731,27 +11759,29 @@
     {
       "id": "rrule_d4ef751a4a9f",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-30)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-30T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-30T04:59:59+00:00"
       }
     },
     {
       "id": "rrule_0e48199e3ce0",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-12-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-12-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-12-07T04:59:59+00:00"
       }
     },
     {
@@ -11828,14 +11858,15 @@
     {
       "id": "rrule_db3476964056",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-07T04:59:59+00:00"
       }
     },
     {
@@ -11860,27 +11891,29 @@
     {
       "id": "rrule_836298c3c9e6",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-07T04:59:59+00:00"
       }
     },
     {
       "id": "rrule_89e64f49d0c6",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-04-16)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-04-16T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-04-16T03:59:59+00:00"
       }
     },
     {
@@ -11952,14 +11985,15 @@
     {
       "id": "rrule_7d672a0a80ec",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-02-19)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-02-19T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-02-19T04:59:59+00:00"
       }
     },
     {
@@ -11984,14 +12018,15 @@
     {
       "id": "rrule_fca2459254c0",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-06-18)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-06-18T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-18T03:59:59+00:00"
       }
     },
     {
@@ -12106,14 +12141,15 @@
     {
       "id": "rrule_0f8608b1af4d",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-06-16)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-06-16T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-16T03:59:59+00:00"
       }
     },
     {
@@ -13806,14 +13842,15 @@
     {
       "id": "rrule_54acf847e7ff",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-12-10)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-12-10T22:00:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-12-10T22:00:00+00:00"
       }
     },
     {
@@ -13999,40 +14036,43 @@
     {
       "id": "rrule_cf8575a7766c",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-09)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-09T04:59:59+00:00"
       }
     },
     {
       "id": "rrule_14157df4211e",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-09)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-09T04:59:59+00:00"
       }
     },
     {
       "id": "rrule_e903de0ef312",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-09)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-09T04:59:59+00:00"
       }
     },
     {
@@ -14095,14 +14135,15 @@
     {
       "id": "rrule_96edb8acc826",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-12-11)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-12-11T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-12-11T04:59:59+00:00"
       }
     },
     {
@@ -14222,7 +14263,7 @@
     {
       "id": "rrule_2ec15f1cba00",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -14335,7 +14376,7 @@
     {
       "id": "rrule_b798a0183eb7",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -14860,14 +14901,15 @@
     {
       "id": "rrule_ba95b876dbb1",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-04-30)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-04-30T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-04-30T03:59:59+00:00"
       }
     },
     {
@@ -14968,14 +15010,15 @@
     {
       "id": "rrule_1104f822acb6",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-09-24)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-09-24T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-09-24T03:59:59+00:00"
       }
     },
     {
@@ -15009,20 +15052,21 @@
     {
       "id": "rrule_02bdbca8050f",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-06-03)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-06-03T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-06-03T03:59:59+00:00"
       }
     },
     {
       "id": "rrule_cc07c12bf5ac",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -15054,14 +15098,15 @@
     {
       "id": "rrule_eabbe91c47b1",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2025-12-16)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-12-16T13:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-12-16T13:15:00+00:00"
       }
     },
     {
@@ -15086,14 +15131,15 @@
     {
       "id": "rrule_98cb49187c40",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-04-21)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-04-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-04-21T03:59:59+00:00"
       }
     },
     {
@@ -15213,14 +15259,15 @@
     {
       "id": "rrule_d9f05e6ad721",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2025-09-02)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-09-02T03:59:59+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-09-02T03:59:59+00:00"
       }
     },
     {
@@ -15596,14 +15643,15 @@
     {
       "id": "rrule_54713af651be",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2025-08-28)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-08-28T03:59:59+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-08-28T03:59:59+00:00"
       }
     },
     {
@@ -15836,14 +15884,15 @@
     {
       "id": "rrule_5daa63eecd2c",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2025-12-16)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-12-16T13:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-12-16T13:15:00+00:00"
       }
     },
     {
@@ -15963,14 +16012,15 @@
     {
       "id": "rrule_b384a5b65a5c",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-28)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-28T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-28T04:59:59+00:00"
       }
     },
     {
@@ -16004,27 +16054,29 @@
     {
       "id": "rrule_b4b517efbfa6",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Wednesday (until 2026-07-08)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-07-08T03:59:59+00:00",
         "by_day": "WE",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-07-08T03:59:59+00:00"
       }
     },
     {
       "id": "rrule_a15f7ac1eb15",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-12-10)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-12-10T23:15:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-12-10T23:15:00+00:00"
       }
     },
     {
@@ -16333,14 +16385,15 @@
     {
       "id": "rrule_af4a76234c4f",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2025-08-16)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2025-08-16T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-08-16T03:59:59+00:00"
       }
     },
     {
@@ -16384,14 +16437,15 @@
     {
       "id": "rrule_9b39b4ecdf0f",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-02)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-02T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-02T03:59:59+00:00"
       }
     },
     {
@@ -16416,14 +16470,15 @@
     {
       "id": "rrule_045d2887e926",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-09-14)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-09-14T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-09-14T03:59:59+00:00"
       }
     },
     {
@@ -16448,14 +16503,15 @@
     {
       "id": "rrule_bfbc80ec483c",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-09)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-09T04:59:59+00:00"
       }
     },
     {
@@ -16480,27 +16536,29 @@
     {
       "id": "rrule_977a57d752a1",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-09-14)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-09-14T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-09-14T03:59:59+00:00"
       }
     },
     {
       "id": "rrule_83e6442ed961",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-09-21)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-09-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-09-21T03:59:59+00:00"
       }
     },
     {
@@ -16563,14 +16621,15 @@
     {
       "id": "rrule_37e0296a128b",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-09-13)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-09-13T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-09-13T03:59:59+00:00"
       }
     },
     {
@@ -16794,14 +16853,15 @@
     {
       "id": "rrule_ac80ccabf88b",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-05-04)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-05-04T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-05-04T03:59:59+00:00"
       }
     },
     {
@@ -16864,14 +16924,15 @@
     {
       "id": "rrule_293e6ba241a1",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2025-08-09)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2025-08-09T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-08-09T03:59:59+00:00"
       }
     },
     {
@@ -17143,14 +17204,15 @@
     {
       "id": "rrule_cc40df9a290c",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-08-12)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-08-12T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-08-12T03:59:59+00:00"
       }
     },
     {
@@ -17270,14 +17332,15 @@
     {
       "id": "rrule_9ef5571e29ba",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2025-08-02)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2025-08-02T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-08-02T03:59:59+00:00"
       }
     },
     {
@@ -18023,7 +18086,7 @@
     {
       "id": "rrule_cf4d42c807d6",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (x2)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
@@ -18234,14 +18297,15 @@
     {
       "id": "rrule_253de86754dc",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2025-07-11)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2025-07-11T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-07-11T03:59:59+00:00"
       }
     },
     {
@@ -18323,7 +18387,7 @@
     {
       "id": "rrule_1b427dabd9df",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (x4)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
@@ -18848,14 +18912,15 @@
     {
       "id": "rrule_6ee4ecf0266b",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-08-01)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-08-01T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-08-01T03:59:59+00:00"
       }
     },
     {
@@ -19108,14 +19173,15 @@
     {
       "id": "rrule_2b6f739a9083",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2025-06-28)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2025-06-28T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-28T03:59:59+00:00"
       }
     },
     {
@@ -19662,14 +19728,15 @@
     {
       "id": "rrule_a3875ba49628",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2025-06-06)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-06-06T12:00:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-06T12:00:00+00:00"
       }
     },
     {
@@ -20452,14 +20519,15 @@
     {
       "id": "rrule_4e6c65817e75",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-01-23)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-01-23T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-01-23T04:59:59+00:00"
       }
     },
     {
@@ -21432,14 +21500,15 @@
     {
       "id": "rrule_208bf480f04e",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-06-17)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-06-17T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-17T03:59:59+00:00"
       }
     },
     {
@@ -22498,14 +22567,15 @@
     {
       "id": "rrule_1c54e5ce0a3f",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday (until 2025-05-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-05-07T22:15:00+00:00",
         "by_day": "MO",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-05-07T22:15:00+00:00"
       }
     },
     {
@@ -22748,14 +22818,15 @@
     {
       "id": "rrule_06ba151c8c14",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-11-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-11-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-11-07T04:59:59+00:00"
       }
     },
     {
@@ -22932,14 +23003,15 @@
     {
       "id": "rrule_068a09e44f90",
       "type": "RecurrenceRule",
-      "name": "Repeats DAILY",
+      "name": "Repeats every 1 day (until 2025-04-05)",
       "properties": {
         "frequency": "DAILY",
         "interval": 1,
         "count": null,
         "until": "2025-04-05T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-04-05T03:59:59+00:00"
       }
     },
     {
@@ -23163,14 +23235,15 @@
     {
       "id": "rrule_2f647afd1707",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-05-21)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-05-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-05-21T03:59:59+00:00"
       }
     },
     {
@@ -23803,14 +23876,15 @@
     {
       "id": "rrule_568b23c7d361",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Wednesday (until 2025-06-19)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-06-19T03:59:59+00:00",
         "by_day": "WE",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-19T03:59:59+00:00"
       }
     },
     {
@@ -24527,14 +24601,15 @@
     {
       "id": "rrule_e8c93c292798",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-01-06)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-01-06T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-01-06T04:59:59+00:00"
       }
     },
     {
@@ -24662,14 +24737,15 @@
     {
       "id": "rrule_253a06f23112",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-02-21)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-02-21T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-02-21T04:59:59+00:00"
       }
     },
     {
@@ -24694,14 +24770,15 @@
     {
       "id": "rrule_0a1b49758739",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-03-29)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-03-29T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-03-29T03:59:59+00:00"
       }
     },
     {
@@ -24726,14 +24803,15 @@
     {
       "id": "rrule_95046f3c610a",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2026-01-08)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2026-01-08T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2026-01-08T04:59:59+00:00"
       }
     },
     {
@@ -25327,14 +25405,15 @@
     {
       "id": "rrule_2e3c0cf97bb9",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-06-03)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-06-03T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-03T03:59:59+00:00"
       }
     },
     {
@@ -25558,27 +25637,29 @@
     {
       "id": "rrule_e17a5154fdbb",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-08-29)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-08-29T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-08-29T03:59:59+00:00"
       }
     },
     {
       "id": "rrule_904bcf80393d",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-02-11)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-02-11T23:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-02-11T23:59:59+00:00"
       }
     },
     {
@@ -25897,14 +25978,15 @@
     {
       "id": "rrule_d3f834df1966",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-05-31)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-05-31T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-05-31T03:59:59+00:00"
       }
     },
     {
@@ -26119,14 +26201,15 @@
     {
       "id": "rrule_eea932c4d1cc",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday (until 2025-02-18)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-02-18T17:00:00+00:00",
         "by_day": "MO",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-02-18T17:00:00+00:00"
       }
     },
     {
@@ -26151,14 +26234,15 @@
     {
       "id": "rrule_0792c096cfd7",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday (until 2025-02-18)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-02-18T17:00:00+00:00",
         "by_day": "MO",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-02-18T17:00:00+00:00"
       }
     },
     {
@@ -26391,27 +26475,29 @@
     {
       "id": "rrule_4e0be3fe1281",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2025-06-04)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-06-04T03:59:59+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-04T03:59:59+00:00"
       }
     },
     {
       "id": "rrule_8f90c0432d7e",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday, Tuesday, Wednesday, Thursday, Friday (until 2025-05-23)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-05-23T11:50:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-05-23T11:50:00+00:00"
       }
     },
     {
@@ -27091,14 +27177,15 @@
     {
       "id": "rrule_1360dd91acb8",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-01-03)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-01-03T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-01-03T04:59:59+00:00"
       }
     },
     {
@@ -27142,14 +27229,15 @@
     {
       "id": "rrule_f83399bf69da",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-01-16)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-01-16T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-01-16T04:59:59+00:00"
       }
     },
     {
@@ -27648,14 +27736,15 @@
     {
       "id": "rrule_3ec18f8744ba",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-06-20)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-06-20T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-20T03:59:59+00:00"
       }
     },
     {
@@ -27737,14 +27826,15 @@
     {
       "id": "rrule_1fb54f3de3d9",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-05-07)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-05-07T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-05-07T03:59:59+00:00"
       }
     },
     {
@@ -27949,14 +28039,15 @@
     {
       "id": "rrule_be8e45e2184e",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-04-26)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-04-26T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-04-26T03:59:59+00:00"
       }
     },
     {
@@ -28056,14 +28147,15 @@
     {
       "id": "rrule_37f8ab70c4ce",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-02-08)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-02-08T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-02-08T04:59:59+00:00"
       }
     },
     {
@@ -28088,14 +28180,15 @@
     {
       "id": "rrule_374641f47d43",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2024-11-08)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2024-11-08T00:15:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2024-11-08T00:15:00+00:00"
       }
     },
     {
@@ -28158,14 +28251,15 @@
     {
       "id": "rrule_724ca2d3d4c6",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2024-11-13)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2024-11-13T23:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2024-11-13T23:59:59+00:00"
       }
     },
     {
@@ -28190,14 +28284,15 @@
     {
       "id": "rrule_df13d35ae9cc",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-02-06)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-02-06T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-02-06T04:59:59+00:00"
       }
     },
     {
@@ -28222,14 +28317,15 @@
     {
       "id": "rrule_3c77ee77fcc2",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-06-18)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-06-18T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-06-18T03:59:59+00:00"
       }
     },
     {
@@ -28376,14 +28472,15 @@
     {
       "id": "rrule_5f30b998db36",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every 1 week (until 2025-02-11)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
         "count": null,
         "until": "2025-02-11T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "ends": "2025-02-11T04:59:59+00:00"
       }
     },
     {
@@ -29025,7 +29122,7 @@
     {
       "id": "rrule_b963eb83d836",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Thursday (x4)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -29171,7 +29268,7 @@
     {
       "id": "rrule_329cea43cde2",
       "type": "RecurrenceRule",
-      "name": "Repeats WEEKLY",
+      "name": "Repeats every Monday (x4)",
       "properties": {
         "frequency": "WEEKLY",
         "interval": 1,
@@ -29885,6 +29982,190 @@
       "properties": {
         "minutes_before": 26406304,
         "method": "display",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "unit_day",
+      "type": "TimeUnit",
+      "name": "day",
+      "properties": {
+        "name": "day",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "unit_week",
+      "type": "TimeUnit",
+      "name": "week",
+      "properties": {
+        "name": "week",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "unit_month",
+      "type": "TimeUnit",
+      "name": "month",
+      "properties": {
+        "name": "month",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "unit_year",
+      "type": "TimeUnit",
+      "name": "year",
+      "properties": {
+        "name": "year",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "unit_hour",
+      "type": "TimeUnit",
+      "name": "hour",
+      "properties": {
+        "name": "hour",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "interval_1_day",
+      "type": "TimeInterval",
+      "name": "1 day",
+      "properties": {
+        "amount": 1,
+        "unit": "day",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "interval_1_week",
+      "type": "TimeInterval",
+      "name": "1 week",
+      "properties": {
+        "amount": 1,
+        "unit": "week",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_th",
+      "type": "WeekdayRecurrence",
+      "name": "Thursday",
+      "properties": {
+        "name": "Thursday",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "day_thursday",
+      "type": "DayOfWeek",
+      "name": "Thursday",
+      "properties": {
+        "name": "Thursday",
+        "iso_code": "TH",
+        "day_number": 4,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_tu_we_th",
+      "type": "WeekdayRecurrence",
+      "name": "Tuesday, Wednesday, Thursday",
+      "properties": {
+        "name": "Tuesday, Wednesday, Thursday",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "day_tuesday",
+      "type": "DayOfWeek",
+      "name": "Tuesday",
+      "properties": {
+        "name": "Tuesday",
+        "iso_code": "TU",
+        "day_number": 2,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "day_wednesday",
+      "type": "DayOfWeek",
+      "name": "Wednesday",
+      "properties": {
+        "name": "Wednesday",
+        "iso_code": "WE",
+        "day_number": 3,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_tu_th",
+      "type": "WeekdayRecurrence",
+      "name": "Tuesday, Thursday",
+      "properties": {
+        "name": "Tuesday, Thursday",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "interval_7_days",
+      "type": "TimeInterval",
+      "name": "7 days",
+      "properties": {
+        "amount": 7,
+        "unit": "day",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_mo_tu_we_th_fr",
+      "type": "WeekdayRecurrence",
+      "name": "Monday, Tuesday, Wednesday, Thursday, Friday",
+      "properties": {
+        "name": "Monday, Tuesday, Wednesday, Thursday, Friday",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "day_monday",
+      "type": "DayOfWeek",
+      "name": "Monday",
+      "properties": {
+        "name": "Monday",
+        "iso_code": "MO",
+        "day_number": 1,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "day_friday",
+      "type": "DayOfWeek",
+      "name": "Friday",
+      "properties": {
+        "name": "Friday",
+        "iso_code": "FR",
+        "day_number": 5,
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_we",
+      "type": "WeekdayRecurrence",
+      "name": "Wednesday",
+      "properties": {
+        "name": "Wednesday",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_mo",
+      "type": "WeekdayRecurrence",
+      "name": "Monday",
+      "properties": {
+        "name": "Monday",
         "stream_id": "stream_data_calendar_v1"
       }
     }
@@ -62078,6 +62359,1022 @@
       "source_id": "cal_event_b7b81b6457a2",
       "target_id": "place_soccercom_03_3a",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "interval_1_day",
+      "target_id": "unit_day",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_2f27155510a8",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_1fc4ae895c62",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_aed69b0fdbd5",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_373ff891d6e5",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "interval_1_week",
+      "target_id": "unit_week",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_a5c8cdc5ffb4",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_392bcc2ec2da",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_fa13a4f20149",
+      "target_id": "weekday_recurrence_th",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "weekday_recurrence_tu_we_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "weekday_recurrence_tu_we_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_tu_we_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_aedf57533436",
+      "target_id": "weekday_recurrence_tu_we_th",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_ba72b81996f7",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "weekday_recurrence_tu_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_tu_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_7f021862039a",
+      "target_id": "weekday_recurrence_tu_th",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "interval_7_days",
+      "target_id": "unit_day",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_a5e1c212f5d8",
+      "target_id": "interval_7_days",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_77158603a0d5",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_f121d028d536",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_7734f860b025",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_fdeea2fd9add",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_72527b6bd6ba",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_ff2fedc493be",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_f8b5bf8a751c",
+      "target_id": "weekday_recurrence_th",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_ddd1e1a3873d",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_d3cb2e4b5702",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_881e4d52a5d0",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_e6d2e0b29099",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_d72dd3ce1562",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_4fcd734e8a2b",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_159b3877b112",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_60c7e680c431",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_cb18643cb8c6",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_monday",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_friday",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_b2a6d0682c8e",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_a68f19d919a1",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_f1ca87f529f6",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_a3789f2dfa5e",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_986b3370066a",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_b92a89fa03ed",
+      "target_id": "interval_7_days",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_2b7d1e42bc11",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_45680270449a",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_d4ef751a4a9f",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_0e48199e3ce0",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_db3476964056",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_836298c3c9e6",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_89e64f49d0c6",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_7d672a0a80ec",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_fca2459254c0",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_0f8608b1af4d",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_54acf847e7ff",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_cf8575a7766c",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_14157df4211e",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_e903de0ef312",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_96edb8acc826",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_2ec15f1cba00",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_b798a0183eb7",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_ba95b876dbb1",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_1104f822acb6",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_02bdbca8050f",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_cc07c12bf5ac",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_eabbe91c47b1",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_98cb49187c40",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_d9f05e6ad721",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_54713af651be",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_5daa63eecd2c",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_b384a5b65a5c",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "weekday_recurrence_we",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_b4b517efbfa6",
+      "target_id": "weekday_recurrence_we",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_a15f7ac1eb15",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_af4a76234c4f",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_9b39b4ecdf0f",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_045d2887e926",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_bfbc80ec483c",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_977a57d752a1",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_83e6442ed961",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_37e0296a128b",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_ac80ccabf88b",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_293e6ba241a1",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_cc40df9a290c",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_9ef5571e29ba",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_cf4d42c807d6",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_253de86754dc",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_1b427dabd9df",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_6ee4ecf0266b",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_2b6f739a9083",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_a3875ba49628",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_4e6c65817e75",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_208bf480f04e",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_monday",
+      "target_id": "weekday_recurrence_mo",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_1c54e5ce0a3f",
+      "target_id": "weekday_recurrence_mo",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_06ba151c8c14",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_068a09e44f90",
+      "target_id": "interval_1_day",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_2f647afd1707",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_568b23c7d361",
+      "target_id": "weekday_recurrence_we",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_e8c93c292798",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_253a06f23112",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_0a1b49758739",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_95046f3c610a",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_2e3c0cf97bb9",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_e17a5154fdbb",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_904bcf80393d",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_d3f834df1966",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_eea932c4d1cc",
+      "target_id": "weekday_recurrence_mo",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_0792c096cfd7",
+      "target_id": "weekday_recurrence_mo",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_4e0be3fe1281",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_8f90c0432d7e",
+      "target_id": "weekday_recurrence_mo_tu_we_th_fr",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_1360dd91acb8",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_f83399bf69da",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_3ec18f8744ba",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_1fb54f3de3d9",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_be8e45e2184e",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_37f8ab70c4ce",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_374641f47d43",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_724ca2d3d4c6",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_df13d35ae9cc",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_3c77ee77fcc2",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_5f30b998db36",
+      "target_id": "interval_1_week",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_b963eb83d836",
+      "target_id": "weekday_recurrence_th",
+      "relation": "every",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "rrule_329cea43cde2",
+      "target_id": "weekday_recurrence_mo",
+      "relation": "every",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }

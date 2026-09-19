@@ -306,6 +306,36 @@
       }
     },
     {
+      "id": "rel_has_unit",
+      "type": "RelationType",
+      "name": "has_unit",
+      "properties": {
+        "aliases": [
+          "unit",
+          "measured_in",
+          "unit_of_measure"
+        ],
+        "description": "Links a quantity, interval, or measurement to its canonical unit of measure.",
+        "inverse": "unit_of",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_every",
+      "type": "RelationType",
+      "name": "every",
+      "properties": {
+        "aliases": [
+          "recurs_every",
+          "repeats_every",
+          "recurrence_cadence"
+        ],
+        "description": "Links a recurrence rule to its recurrence interval or weekday pattern cadence (e.g. RecurrenceRule every Interval, or RecurrenceRule every WeekdayRecurrence).",
+        "inverse": "cadence_for",
+        "is_core": true
+      }
+    },
+    {
       "id": "val_list",
       "type": "ValueType",
       "name": "List",
@@ -486,6 +516,288 @@
         "description": "A tabular dataset container holding rows/records.",
         "format_string": "$name",
         "is_core": true
+      }
+    },
+    {
+      "id": "val_time_unit",
+      "type": "ValueType",
+      "name": "TimeUnit",
+      "properties": {
+        "primitive": false,
+        "is_enum": true,
+        "description": "Standard temporal unit of duration or frequency (second, minute, hour, day, week, month, year).",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "plural": "string (optional)",
+          "symbol": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_day_of_week",
+      "type": "ValueType",
+      "name": "DayOfWeek",
+      "properties": {
+        "primitive": false,
+        "is_enum": true,
+        "description": "Canonical day of the week (Monday through Sunday).",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "short_name": "string (optional)",
+          "iso_code": "string (optional)",
+          "day_number": "integer (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "val_time_interval",
+      "type": "ValueType",
+      "name": "TimeInterval",
+      "properties": {
+        "primitive": false,
+        "aliases": ["Interval", "Duration"],
+        "description": "A temporal interval composed of a scalar amount and an edge to its TimeUnit.",
+        "format_string": "$amount $unit",
+        "fields": {
+          "amount": "integer (required)",
+          "unit": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
+      "id": "unit_second",
+      "type": "TimeUnit",
+      "name": "second",
+      "properties": {
+        "name": "second",
+        "plural": "seconds",
+        "symbol": "s",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "unit_minute",
+      "type": "TimeUnit",
+      "name": "minute",
+      "properties": {
+        "name": "minute",
+        "plural": "minutes",
+        "symbol": "min",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "unit_hour",
+      "type": "TimeUnit",
+      "name": "hour",
+      "properties": {
+        "name": "hour",
+        "plural": "hours",
+        "symbol": "h",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "unit_day",
+      "type": "TimeUnit",
+      "name": "day",
+      "properties": {
+        "name": "day",
+        "plural": "days",
+        "symbol": "d",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "unit_week",
+      "type": "TimeUnit",
+      "name": "week",
+      "properties": {
+        "name": "week",
+        "plural": "weeks",
+        "symbol": "wk",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "unit_month",
+      "type": "TimeUnit",
+      "name": "month",
+      "properties": {
+        "name": "month",
+        "plural": "months",
+        "symbol": "mo",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "unit_year",
+      "type": "TimeUnit",
+      "name": "year",
+      "properties": {
+        "name": "year",
+        "plural": "years",
+        "symbol": "yr",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "day_monday",
+      "type": "DayOfWeek",
+      "name": "Monday",
+      "properties": {
+        "name": "Monday",
+        "short_name": "Mon",
+        "iso_code": "MO",
+        "day_number": 1,
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "day_tuesday",
+      "type": "DayOfWeek",
+      "name": "Tuesday",
+      "properties": {
+        "name": "Tuesday",
+        "short_name": "Tue",
+        "iso_code": "TU",
+        "day_number": 2,
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "day_wednesday",
+      "type": "DayOfWeek",
+      "name": "Wednesday",
+      "properties": {
+        "name": "Wednesday",
+        "short_name": "Wed",
+        "iso_code": "WE",
+        "day_number": 3,
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "day_thursday",
+      "type": "DayOfWeek",
+      "name": "Thursday",
+      "properties": {
+        "name": "Thursday",
+        "short_name": "Thu",
+        "iso_code": "TH",
+        "day_number": 4,
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "day_friday",
+      "type": "DayOfWeek",
+      "name": "Friday",
+      "properties": {
+        "name": "Friday",
+        "short_name": "Fri",
+        "iso_code": "FR",
+        "day_number": 5,
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "day_saturday",
+      "type": "DayOfWeek",
+      "name": "Saturday",
+      "properties": {
+        "name": "Saturday",
+        "short_name": "Sat",
+        "iso_code": "SA",
+        "day_number": 6,
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "day_sunday",
+      "type": "DayOfWeek",
+      "name": "Sunday",
+      "properties": {
+        "name": "Sunday",
+        "short_name": "Sun",
+        "iso_code": "SU",
+        "day_number": 7,
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_1_day",
+      "type": "TimeInterval",
+      "name": "1 day",
+      "properties": {
+        "amount": 1,
+        "unit": "day",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_1_week",
+      "type": "TimeInterval",
+      "name": "1 week",
+      "properties": {
+        "amount": 1,
+        "unit": "week",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_2_weeks",
+      "type": "TimeInterval",
+      "name": "2 weeks",
+      "properties": {
+        "amount": 2,
+        "unit": "week",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_1_month",
+      "type": "TimeInterval",
+      "name": "1 month",
+      "properties": {
+        "amount": 1,
+        "unit": "month",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_2_months",
+      "type": "TimeInterval",
+      "name": "2 months",
+      "properties": {
+        "amount": 2,
+        "unit": "month",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_1_year",
+      "type": "TimeInterval",
+      "name": "1 year",
+      "properties": {
+        "amount": 1,
+        "unit": "year",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "id": "interval_10_days",
+      "type": "TimeInterval",
+      "name": "10 days",
+      "properties": {
+        "amount": 10,
+        "unit": "day",
+        "stream_id": "stream_schema_core_v1"
       }
     }
   ],
@@ -686,6 +998,71 @@
         "name": "fields",
         "required": false,
         "description": "Dictionary mapping field names to types and constraints"
+      }
+    },
+    {
+      "source_id": "val_time_interval",
+      "target_id": "val_time_unit",
+      "relation": "has_unit",
+      "properties": {
+        "description": "Schema template: TimeInterval has_unit TimeUnit",
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "interval_1_day",
+      "target_id": "unit_day",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "interval_1_week",
+      "target_id": "unit_week",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "interval_2_weeks",
+      "target_id": "unit_week",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "interval_1_month",
+      "target_id": "unit_month",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "interval_2_months",
+      "target_id": "unit_month",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "interval_1_year",
+      "target_id": "unit_year",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
+      }
+    },
+    {
+      "source_id": "interval_10_days",
+      "target_id": "unit_day",
+      "relation": "has_unit",
+      "properties": {
+        "stream_id": "stream_schema_core_v1"
       }
     }
   ],

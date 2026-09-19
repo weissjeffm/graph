@@ -66,20 +66,126 @@
       "properties": {
         "aliases": [
           "RRule",
-          "RepeatPattern",
-          "RecurrencePattern"
+          "RepeatRule",
+          "ScheduleRule"
         ],
-        "description": "iCalendar RFC 5545 recurrence specification for repeating events.",
-        "format_string": "Repeats $frequency (every $interval)",
+        "description": "Recurrence schedule rule binding an event to an interval or weekday cadence, with optional termination constraint (count or ends).",
+        "format_string": "Repeats $name",
         "fields": {
-          "frequency": "string (required)",
-          "interval": "integer (optional)",
           "count": "integer (optional)",
-          "until": "datetime (optional)",
-          "by_day": "string (optional)",
-          "by_month_day": "integer (optional)"
+          "ends": "datetime (optional)",
+          "frequency": "string (optional)",
+          "interval": "integer (optional)",
+          "by_day": "string (optional)"
         },
         "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "val_weekday_recurrence",
+      "type": "ValueType",
+      "name": "WeekdayRecurrence",
+      "properties": {
+        "primitive": false,
+        "aliases": [
+          "DaySchedule",
+          "WeeklyDays"
+        ],
+        "description": "Recurring weekly pattern on specific days of the week (e.g. Tuesday, Thursday). Composed of DayOfWeek members via part_of.",
+        "format_string": "Every $name",
+        "fields": {},
+        "is_core": true,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_tu_th",
+      "type": "WeekdayRecurrence",
+      "name": "Tuesday, Thursday",
+      "properties": {
+        "name": "Tuesday, Thursday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_mo_we",
+      "type": "WeekdayRecurrence",
+      "name": "Monday, Wednesday",
+      "properties": {
+        "name": "Monday, Wednesday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_weekdays",
+      "type": "WeekdayRecurrence",
+      "name": "Monday, Tuesday, Wednesday, Thursday, Friday",
+      "properties": {
+        "name": "Monday, Tuesday, Wednesday, Thursday, Friday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_tu_we_th",
+      "type": "WeekdayRecurrence",
+      "name": "Tuesday, Wednesday, Thursday",
+      "properties": {
+        "name": "Tuesday, Wednesday, Thursday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_mo",
+      "type": "WeekdayRecurrence",
+      "name": "Monday",
+      "properties": {
+        "name": "Monday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_tu",
+      "type": "WeekdayRecurrence",
+      "name": "Tuesday",
+      "properties": {
+        "name": "Tuesday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_we",
+      "type": "WeekdayRecurrence",
+      "name": "Wednesday",
+      "properties": {
+        "name": "Wednesday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_th",
+      "type": "WeekdayRecurrence",
+      "name": "Thursday",
+      "properties": {
+        "name": "Thursday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_fr",
+      "type": "WeekdayRecurrence",
+      "name": "Friday",
+      "properties": {
+        "name": "Friday",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "id": "weekday_recurrence_su",
+      "type": "WeekdayRecurrence",
+      "name": "Sunday",
+      "properties": {
+        "name": "Sunday",
         "stream_id": "stream_schema_calendar_v1"
       }
     },
@@ -519,6 +625,188 @@
       "properties": {
         "name": "method",
         "required": false,
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_datetime",
+      "relation": "has_field",
+      "properties": {
+        "name": "ends",
+        "required": false,
+        "description": "Recurrence termination timestamp constraint",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_weekday_recurrence",
+      "relation": "every",
+      "properties": {
+        "description": "Schema template: RecurrenceRule every WeekdayRecurrence",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "node_recurrence_rule",
+      "target_id": "val_time_interval",
+      "relation": "every",
+      "properties": {
+        "description": "Schema template: RecurrenceRule every TimeInterval",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "val_day_of_week",
+      "target_id": "val_weekday_recurrence",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: DayOfWeek is part_of WeekdayRecurrence",
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "weekday_recurrence_tu_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_tu_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_monday",
+      "target_id": "weekday_recurrence_mo_we",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "weekday_recurrence_mo_we",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_monday",
+      "target_id": "weekday_recurrence_weekdays",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "weekday_recurrence_weekdays",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "weekday_recurrence_weekdays",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_weekdays",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_friday",
+      "target_id": "weekday_recurrence_weekdays",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "weekday_recurrence_tu_we_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "weekday_recurrence_tu_we_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_tu_we_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_monday",
+      "target_id": "weekday_recurrence_mo",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_tuesday",
+      "target_id": "weekday_recurrence_tu",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_wednesday",
+      "target_id": "weekday_recurrence_we",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_thursday",
+      "target_id": "weekday_recurrence_th",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_friday",
+      "target_id": "weekday_recurrence_fr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_schema_calendar_v1"
+      }
+    },
+    {
+      "source_id": "day_sunday",
+      "target_id": "weekday_recurrence_su",
+      "relation": "part_of",
+      "properties": {
         "stream_id": "stream_schema_calendar_v1"
       }
     }
