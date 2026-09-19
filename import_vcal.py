@@ -310,7 +310,6 @@ def build_calendar_graph(
             if count_val is not None:
                 rrule_props["count"] = count_val
             if until_val is not None:
-                rrule_props["ends"] = until_val
                 rrule_props["until"] = until_val
             if by_day_raw:
                 rrule_props["by_day"] = by_day_raw

@@ -2840,7 +2840,7 @@ Here are the revised hitchhiker guide sections.
 
         # 5. Cypher query: events repeating on Tuesdays via WeekdayRecurrence
         res_tue = main_engine.execute_cypher(
-            "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)-[:every]->(w:WeekdayRecurrence)<-[:part_of]-(d:DayOfWeek {name: 'Tuesday'}) RETURN ev.title, r.ends, r.count LIMIT 10;"
+            "MATCH (ev:CalendarEvent)-[:repeats_with]->(r:RecurrenceRule)-[:every]->(w:WeekdayRecurrence)<-[:part_of]-(d:DayOfWeek {name: 'Tuesday'}) RETURN ev.title, r.until, r.count LIMIT 10;"
         )
         self.assertGreater(len(res_tue.rows), 0, "Should match calendar events recurring on Tuesdays")
         for row in res_tue.rows:
@@ -2854,14 +2854,23 @@ Here are the revised hitchhiker guide sections.
         for row in res_wk.rows:
             self.assertEqual(row["i.amount"], 1)
 
-        # 7. Verify TimeInterval declared fields have unit: TimeUnit (not String)
+        # 7. Verify RecurrenceRule declared fields have until: DateTime and count: Integer (no duplicate ends)
+        rr_fields = main_engine.get_type_fields("RecurrenceRule")
+        rr_field_map = {f["name"]: f for f in rr_fields}
+        self.assertIn("until", rr_field_map, "RecurrenceRule must declare until: DateTime")
+        self.assertEqual(rr_field_map["until"]["type"], "DateTime")
+        self.assertIn("count", rr_field_map, "RecurrenceRule must declare count: Integer")
+        self.assertEqual(rr_field_map["count"]["type"], "Integer")
+        self.assertNotIn("ends", rr_field_map, "RecurrenceRule must not have redundant ends field")
+
+        # 8. Verify TimeInterval declared fields have unit: TimeUnit (not String)
         ti_fields = main_engine.get_type_fields("TimeInterval")
         ti_field_map = {f["name"]: f for f in ti_fields}
         self.assertIn("unit", ti_field_map)
         self.assertEqual(ti_field_map["unit"]["type"], "TimeUnit", "TimeInterval.unit must be of type TimeUnit, not String")
         self.assertFalse(ti_field_map["unit"]["primitive"], "TimeUnit is a non-primitive enum ValueType")
 
-        # 8. Verify time unit enum nodes link to val_time_unit with :part_of
+        # 9. Verify time unit enum nodes link to val_time_unit with :part_of
         enum_part_of = main_engine.conn.execute(
             "SELECT count(*) FROM edges WHERE target_id = 'val_time_unit' AND relation = 'part_of';"
         ).fetchone()[0]

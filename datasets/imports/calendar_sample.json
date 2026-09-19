@@ -1624,8 +1624,7 @@
         "count": null,
         "until": "2026-07-04T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-07-04T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -2011,8 +2010,7 @@
         "count": null,
         "until": "2026-06-20T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-20T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -2470,8 +2468,7 @@
         "count": null,
         "until": "2026-06-13T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-13T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -2938,8 +2935,7 @@
         "count": null,
         "until": "2026-06-25T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-25T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -3602,8 +3598,7 @@
         "count": null,
         "until": "2026-06-20T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-20T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -4984,8 +4979,7 @@
         "count": null,
         "until": "2026-05-01T22:15:00+00:00",
         "by_day": "TH",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-01T22:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -5169,8 +5163,7 @@
         "count": null,
         "until": "2026-05-29T03:59:59+00:00",
         "by_day": "TU,WE,TH",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-29T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -5849,8 +5842,7 @@
         "count": null,
         "until": "2026-07-23T12:00:00+00:00",
         "by_day": "TU,TH",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-07-23T12:00:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -6526,8 +6518,7 @@
         "count": null,
         "until": "2026-06-18T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-18T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -6559,8 +6550,7 @@
         "count": null,
         "until": "2026-05-07T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-07T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -6624,8 +6614,7 @@
         "count": null,
         "until": "2026-06-03T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-03T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -6638,8 +6627,7 @@
         "count": null,
         "until": "2026-05-28T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-28T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -6981,8 +6969,7 @@
         "count": null,
         "until": "2026-04-23T03:59:59+00:00",
         "by_day": "TH",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-04-23T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -8945,8 +8932,7 @@
         "count": null,
         "until": "2026-02-11T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-02-11T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9092,8 +9078,7 @@
         "count": null,
         "until": "2026-01-28T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-01-28T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9334,8 +9319,7 @@
         "count": null,
         "until": "2026-03-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-03-07T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9424,8 +9408,7 @@
         "count": null,
         "until": "2026-03-12T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-03-12T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9476,8 +9459,7 @@
         "count": null,
         "until": "2026-03-17T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-03-17T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9585,8 +9567,7 @@
         "count": null,
         "until": "2026-03-03T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-03-03T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9618,8 +9599,7 @@
         "count": null,
         "until": "2026-02-16T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-02-16T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9812,8 +9792,7 @@
         "count": null,
         "until": "2026-06-05T12:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-05T12:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -9883,8 +9862,7 @@
         "count": null,
         "until": "2026-05-22T12:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-22T12:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -10112,8 +10090,7 @@
         "count": null,
         "until": "2026-05-17T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-17T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -10541,8 +10518,7 @@
         "count": null,
         "until": "2025-12-13T15:00:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-12-13T15:00:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -10782,8 +10758,7 @@
         "count": null,
         "until": "2026-05-04T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-04T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11506,8 +11481,7 @@
         "count": null,
         "until": "2026-06-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-21T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11577,8 +11551,7 @@
         "count": null,
         "until": "2026-01-10T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-01-10T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11676,8 +11649,7 @@
         "count": null,
         "until": "2026-03-13T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-03-13T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11766,8 +11738,7 @@
         "count": null,
         "until": "2025-11-30T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-30T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11780,8 +11751,7 @@
         "count": null,
         "until": "2025-12-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-12-07T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11865,8 +11835,7 @@
         "count": null,
         "until": "2025-11-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-07T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11898,8 +11867,7 @@
         "count": null,
         "until": "2025-11-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-07T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11912,8 +11880,7 @@
         "count": null,
         "until": "2026-04-16T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-04-16T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -11992,8 +11959,7 @@
         "count": null,
         "until": "2026-02-19T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-02-19T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -12025,8 +11991,7 @@
         "count": null,
         "until": "2026-06-18T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-18T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -12148,8 +12113,7 @@
         "count": null,
         "until": "2026-06-16T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-16T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -13849,8 +13813,7 @@
         "count": null,
         "until": "2025-12-10T22:00:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-12-10T22:00:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -14043,8 +14006,7 @@
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-09T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -14057,8 +14019,7 @@
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-09T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -14071,8 +14032,7 @@
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-09T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -14142,8 +14102,7 @@
         "count": null,
         "until": "2025-12-11T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-12-11T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -14908,8 +14867,7 @@
         "count": null,
         "until": "2026-04-30T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-04-30T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -15017,8 +14975,7 @@
         "count": null,
         "until": "2025-09-24T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-09-24T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -15059,8 +15016,7 @@
         "count": null,
         "until": "2026-06-03T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-06-03T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -15105,8 +15061,7 @@
         "count": null,
         "until": "2025-12-16T13:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-12-16T13:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -15138,8 +15093,7 @@
         "count": null,
         "until": "2026-04-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-04-21T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -15266,8 +15220,7 @@
         "count": null,
         "until": "2025-09-02T03:59:59+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-09-02T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -15650,8 +15603,7 @@
         "count": null,
         "until": "2025-08-28T03:59:59+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-08-28T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -15891,8 +15843,7 @@
         "count": null,
         "until": "2025-12-16T13:15:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-12-16T13:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16019,8 +15970,7 @@
         "count": null,
         "until": "2025-11-28T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-28T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16061,8 +16011,7 @@
         "count": null,
         "until": "2026-07-08T03:59:59+00:00",
         "by_day": "WE",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-07-08T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16075,8 +16024,7 @@
         "count": null,
         "until": "2025-12-10T23:15:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-12-10T23:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16392,8 +16340,7 @@
         "count": null,
         "until": "2025-08-16T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-08-16T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16444,8 +16391,7 @@
         "count": null,
         "until": "2025-11-02T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-02T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16477,8 +16423,7 @@
         "count": null,
         "until": "2025-09-14T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-09-14T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16510,8 +16455,7 @@
         "count": null,
         "until": "2025-11-09T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-09T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16543,8 +16487,7 @@
         "count": null,
         "until": "2025-09-14T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-09-14T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16557,8 +16500,7 @@
         "count": null,
         "until": "2025-09-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-09-21T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16628,8 +16570,7 @@
         "count": null,
         "until": "2025-09-13T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-09-13T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16860,8 +16801,7 @@
         "count": null,
         "until": "2026-05-04T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-05-04T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -16931,8 +16871,7 @@
         "count": null,
         "until": "2025-08-09T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-08-09T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -17211,8 +17150,7 @@
         "count": null,
         "until": "2025-08-12T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-08-12T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -17339,8 +17277,7 @@
         "count": null,
         "until": "2025-08-02T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-08-02T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -18304,8 +18241,7 @@
         "count": null,
         "until": "2025-07-11T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-07-11T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -18919,8 +18855,7 @@
         "count": null,
         "until": "2025-08-01T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-08-01T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -19180,8 +19115,7 @@
         "count": null,
         "until": "2025-06-28T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-28T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -19735,8 +19669,7 @@
         "count": null,
         "until": "2025-06-06T12:00:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-06T12:00:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -20526,8 +20459,7 @@
         "count": null,
         "until": "2026-01-23T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-01-23T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -21507,8 +21439,7 @@
         "count": null,
         "until": "2025-06-17T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-17T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -22574,8 +22505,7 @@
         "count": null,
         "until": "2025-05-07T22:15:00+00:00",
         "by_day": "MO",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-05-07T22:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -22825,8 +22755,7 @@
         "count": null,
         "until": "2025-11-07T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-11-07T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -23010,8 +22939,7 @@
         "count": null,
         "until": "2025-04-05T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-04-05T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -23242,8 +23170,7 @@
         "count": null,
         "until": "2025-05-21T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-05-21T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -23883,8 +23810,7 @@
         "count": null,
         "until": "2025-06-19T03:59:59+00:00",
         "by_day": "WE",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-19T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -24608,8 +24534,7 @@
         "count": null,
         "until": "2026-01-06T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-01-06T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -24744,8 +24669,7 @@
         "count": null,
         "until": "2025-02-21T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-02-21T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -24777,8 +24701,7 @@
         "count": null,
         "until": "2025-03-29T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-03-29T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -24810,8 +24733,7 @@
         "count": null,
         "until": "2026-01-08T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2026-01-08T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -25412,8 +25334,7 @@
         "count": null,
         "until": "2025-06-03T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-03T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -25644,8 +25565,7 @@
         "count": null,
         "until": "2025-08-29T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-08-29T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -25658,8 +25578,7 @@
         "count": null,
         "until": "2025-02-11T23:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-02-11T23:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -25985,8 +25904,7 @@
         "count": null,
         "until": "2025-05-31T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-05-31T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -26208,8 +26126,7 @@
         "count": null,
         "until": "2025-02-18T17:00:00+00:00",
         "by_day": "MO",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-02-18T17:00:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -26241,8 +26158,7 @@
         "count": null,
         "until": "2025-02-18T17:00:00+00:00",
         "by_day": "MO",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-02-18T17:00:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -26482,8 +26398,7 @@
         "count": null,
         "until": "2025-06-04T03:59:59+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-04T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -26496,8 +26411,7 @@
         "count": null,
         "until": "2025-05-23T11:50:00+00:00",
         "by_day": "MO,TU,WE,TH,FR",
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-05-23T11:50:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -27184,8 +27098,7 @@
         "count": null,
         "until": "2025-01-03T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-01-03T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -27236,8 +27149,7 @@
         "count": null,
         "until": "2025-01-16T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-01-16T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -27743,8 +27655,7 @@
         "count": null,
         "until": "2025-06-20T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-20T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -27833,8 +27744,7 @@
         "count": null,
         "until": "2025-05-07T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-05-07T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -28046,8 +27956,7 @@
         "count": null,
         "until": "2025-04-26T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-04-26T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -28154,8 +28063,7 @@
         "count": null,
         "until": "2025-02-08T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-02-08T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -28187,8 +28095,7 @@
         "count": null,
         "until": "2024-11-08T00:15:00+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2024-11-08T00:15:00+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -28258,8 +28165,7 @@
         "count": null,
         "until": "2024-11-13T23:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2024-11-13T23:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -28291,8 +28197,7 @@
         "count": null,
         "until": "2025-02-06T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-02-06T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -28324,8 +28229,7 @@
         "count": null,
         "until": "2025-06-18T03:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-06-18T03:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
@@ -28479,8 +28383,7 @@
         "count": null,
         "until": "2025-02-11T04:59:59+00:00",
         "by_day": null,
-        "stream_id": "stream_data_calendar_v1",
-        "ends": "2025-02-11T04:59:59+00:00"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
