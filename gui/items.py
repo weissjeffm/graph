@@ -59,7 +59,16 @@ class NodeItem(QGraphicsItem):
 
     def _update_tooltip(self):
         prefix = "[External Boundary] " if getattr(self, "is_external_boundary", False) else ""
-        tt = f"{prefix}[{self.node_type}] {self.name}\nID: {self.node_id}"
+        if self.node_type == "QueryFunction":
+            try:
+                from cypher_engine import derive_output_type, get_output_type_icon
+                ot = derive_output_type(self.properties)
+                icon = get_output_type_icon(ot)
+                tt = f"{prefix}[QueryFunction - {icon} {ot.capitalize()}] {self.name}\nID: {self.node_id}"
+            except Exception:
+                tt = f"{prefix}[{self.node_type}] {self.name}\nID: {self.node_id}"
+        else:
+            tt = f"{prefix}[{self.node_type}] {self.name}\nID: {self.node_id}"
         if self.is_collapsed:
             hidden_count = len(self.collapsed_node_ids)
             if getattr(self, "is_external_cluster", False):
@@ -176,6 +185,15 @@ class NodeItem(QGraphicsItem):
 
         if NodeItem.show_node_ids:
             display_text = f"{self.name}\n[{self.node_id}]"
+        elif self.node_type == "QueryFunction":
+            try:
+                from cypher_engine import derive_output_type, get_output_type_icon
+                ot = derive_output_type(self.properties)
+                icon = get_output_type_icon(ot)
+                base = self.name if len(self.name) <= 13 else self.name[:11] + ".."
+                display_text = f"{icon} {base}"
+            except Exception:
+                display_text = self.name if len(self.name) <= 16 else self.name[:14] + ".."
         else:
             display_text = self.name if len(self.name) <= 16 else self.name[:14] + ".."
         text_rect = QRectF(-self.radius - 20, -self.radius, 2 * self.radius + 40, 2 * self.radius)

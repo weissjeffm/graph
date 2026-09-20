@@ -431,6 +431,75 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
         raise CypherParseError("RETURN clause missing or empty")
     return query
 
+def derive_output_type(item_or_cypher: Any) -> str:
+    """
+    Derives the output type ('graph', 'table', or 'scalar') of a query or function definition.
+    - 'graph': Returns whole graph entities (nodes, relationships, or paths) / subgraphs.
+    - 'scalar': Returns single aggregate values or metrics without grouping (count, sum, avg, min, max).
+    - 'table': Returns rows/columns of projected properties, attributes, or tabular datasets.
+    """
+    if isinstance(item_or_cypher, dict):
+        returns_type = item_or_cypher.get("returns_type", [])
+        if returns_type:
+            return "graph"
+        returns = item_or_cypher.get("returns", {})
+        if returns:
+            for r_name, r_spec in returns.items():
+                t = r_spec.get("type", "") if isinstance(r_spec, dict) else str(r_spec)
+                if t and t[0].isupper() and t not in ("String", "Integer", "Float", "Boolean", "Number", "List", "Dict", "Map"):
+                    return "graph"
+        cypher = (item_or_cypher.get("cypher", "") or item_or_cypher.get("definition_cypher", "")).strip()
+    elif isinstance(item_or_cypher, str):
+        cypher = item_or_cypher.strip()
+    else:
+        return "table"
+
+    if not cypher:
+        return "table"
+
+    if cypher.upper().startswith("CALL "):
+        return "graph"
+
+    try:
+        q = parse_cypher(cypher)
+        if not q.return_items:
+            return "table"
+
+        # Check scalar aggregate: every return item is an aggregate function without non-aggregate grouping items
+        is_all_agg = True
+        for it in q.return_items:
+            it_clean = re.sub(r"\s+AS\s+\w+", "", it, flags=re.IGNORECASE).strip().lower()
+            if not any(it_clean.startswith(agg + "(") for agg in ("count", "sum", "avg", "min", "max")):
+                is_all_agg = False
+                break
+        if is_all_agg:
+            return "scalar"
+
+        # Collect graph entity variable names (nodes, edges, paths)
+        graph_vars = set(q.path_vars.keys())
+        for path in q.paths:
+            for elem in path:
+                if isinstance(elem, (NodePattern, EdgePattern)) and elem.var:
+                    graph_vars.add(elem.var)
+
+        for it in q.return_items:
+            it_clean = re.sub(r"\s+AS\s+\w+", "", it, flags=re.IGNORECASE).strip()
+            if it_clean in graph_vars:
+                return "graph"
+
+        return "table"
+    except Exception:
+        return "table"
+
+def get_output_type_icon(output_type: str) -> str:
+    """Returns the visual icon corresponding to the derived output type."""
+    ot = (output_type or "table").lower()
+    if ot == "graph":
+        return "🕸️"
+    elif ot == "scalar":
+        return "🔢"
+    return "📊"
+
 class CypherResult:
     def __init__(self, columns: List[str], rows: List[Dict[str, Any]],
                  matched_node_ids: Set[str], matched_edge_ids: Set[int],

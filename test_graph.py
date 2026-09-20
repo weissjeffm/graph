@@ -1815,7 +1815,7 @@ Here are the revised hitchhiker guide sections.
 
         # 3. Stream filtering
         fam_queries = self.engine.get_schema_queries(stream_id="stream_schema_people_and_family_v1")
-        self.assertEqual(len(fam_queries), 6)
+        self.assertEqual(len(fam_queries), 7)
         fam_names = {q["name"] for q in fam_queries}
         self.assertIn("Immediate Kinship", fam_names)
         self.assertIn("Spouses (Undirected)", fam_names)
@@ -1823,6 +1823,7 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("Siblings (Shared Parents)", fam_names)
         self.assertIn("All Reachable Kin (Variable Hops)", fam_names)
         self.assertIn("First Cousins", fam_names)
+        self.assertIn("family.blood_relatives", fam_names)
 
         # 4. (SchemaStream)-[:defines_query]->(NamedQuery) edges
         query_edges = self.engine.conn.execute(
@@ -2654,7 +2655,7 @@ Here are the revised hitchhiker guide sections.
         # Verify node in SQLite
         row = mem.conn.execute("SELECT * FROM nodes WHERE id = ?;", (qid,)).fetchone()
         self.assertIsNotNone(row)
-        self.assertEqual(row["type"], "NamedQuery")
+        self.assertIn(row["type"], ("NamedQuery", "QueryFunction"))
         self.assertEqual(row["name"], "Test Custom Query")
 
         # Verify edge in SQLite
@@ -3442,6 +3443,76 @@ Here are the revised hitchhiker guide sections.
         self.assertTrue(self.engine.delete_query_function("func_test_custom"))
         self.assertIsNone(self.engine.get_query_function_by_name("test.custom"))
 
+    def test_61_unified_query_function_and_derived_output_types(self):
+        """Validates derivation of output types (graph, table, scalar), icon mapping, and Cypher Studio unification."""
+        from cypher_engine import derive_output_type, get_output_type_icon
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        # 1. Test derivation on Cypher patterns
+        self.assertEqual(derive_output_type("MATCH (p:Person) RETURN count(p) AS total"), "scalar")
+        self.assertEqual(get_output_type_icon("scalar"), "🔢")
+
+        self.assertEqual(derive_output_type("MATCH (p:Person)-[r:child_of]->(c:Person) RETURN p, c"), "graph")
+        self.assertEqual(get_output_type_icon("graph"), "🕸️")
+
+        self.assertEqual(derive_output_type("MATCH (p:Person) RETURN p.name, p.age"), "table")
+        self.assertEqual(get_output_type_icon("table"), "📊")
+
+        # Procedural return spec
+        self.assertEqual(derive_output_type({"returns_type": ["CalendarEvent"]}), "graph")
+        self.assertEqual(derive_output_type({"returns": {"event": {"type": "CalendarEvent"}}}), "graph")
+
+        # 2. Test engine unified retrieval
+        funcs = self.engine.get_query_functions()
+        self.assertGreaterEqual(len(funcs), 50)
+        by_name = {f["name"]: f for f in funcs}
+
+        self.assertIn("calendar.upcoming", by_name)
+        self.assertEqual(by_name["calendar.upcoming"]["output_type"], "graph")
+        self.assertEqual(by_name["calendar.upcoming"]["output_icon"], "🕸️")
+
+        self.assertIn("family.blood_relatives", by_name)
+        self.assertEqual(by_name["family.blood_relatives"]["output_type"], "graph")
+        self.assertEqual(by_name["family.blood_relatives"]["output_icon"], "🕸️")
+
+        self.assertIn("Immediate Kinship", by_name)
+        self.assertEqual(by_name["Immediate Kinship"]["output_type"], "table")
+        self.assertEqual(by_name["Immediate Kinship"]["output_icon"], "📊")
+
+        # Verify get_schema_queries returns same unified list
+        queries = self.engine.get_schema_queries()
+        self.assertEqual(len(queries), len(funcs))
+
+        # 3. Cypher Studio UI unification and canvas integration
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+        win._populate_schema_queries()
+
+        # All template items have output-kind icon prefixes
+        template_texts = [win.combo_cypher_templates.itemText(i) for i in range(win.combo_cypher_templates.count())]
+        for t in template_texts[1:]:  # skip placeholder
+            self.assertTrue(t.startswith("🕸️") or t.startswith("📊") or t.startswith("🔢"), f"Template text '{t}' missing output icon prefix")
+
+        # Select calendar.upcoming
+        cal_idx = next(i for i, t in enumerate(template_texts) if "calendar.upcoming" in t)
+        win.combo_cypher_templates.setCurrentIndex(cal_idx)
+        self.assertIn("Output: 🕸️ Graph", win.lbl_func_type.text())
+
+        # Select Immediate Kinship
+        kin_idx = next(i for i, t in enumerate(template_texts) if "Immediate Kinship" in t)
+        win.combo_cypher_templates.setCurrentIndex(kin_idx)
+        self.assertIn("Output: 📊 Table", win.lbl_func_type.text())
+
+        # Canvas mode schema tooltip
+        win.load_graph_data(mode="schema")
+        self.assertIn("func_calendar_upcoming", win.node_items_map)
+        item = win.node_items_map["func_calendar_upcoming"]
+        self.assertIn("🕸️ Graph", item.toolTip())
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -561,15 +561,16 @@ class InspectorMixin:
             if hasattr(self, "_refresh_macros_list"):
                 self._refresh_macros_list()
 
-        if node_type == "NamedQuery":
+        if node_type in ("NamedQuery", "QueryFunction"):
             if hasattr(self, "_populate_schema_queries"):
                 self._populate_schema_queries()
 
         # Ensure stream edge is updated if stream_id is set
         sid = props.get("stream_id")
         if sid:
-            if node_type == "NamedQuery":
-                self.engine.conn.execute("DELETE FROM edges WHERE target_id = ? AND relation = 'defines_query';", (node_id,))
+            if node_type in ("NamedQuery", "QueryFunction"):
+                self.engine.conn.execute("DELETE FROM edges WHERE target_id = ? AND relation IN ('defines_function', 'defines_query');", (node_id,))
+                self.engine.upsert_edge(sid, node_id, "defines_function", {"stream_id": sid})
                 self.engine.upsert_edge(sid, node_id, "defines_query", {"stream_id": sid})
             elif node_type == "PathSummary":
                 self.engine.conn.execute("DELETE FROM edges WHERE target_id = ? AND relation = 'defines_summary';", (node_id,))

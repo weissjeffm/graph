@@ -75,6 +75,21 @@ class GraphEngine:
                 self.refresh_macro_cache()
                 self.refresh_format_cache()
                 self.refresh_relation_cache()
+                self.migrate_named_queries_to_functions()
+        except Exception:
+            pass
+
+    def migrate_named_queries_to_functions(self):
+        """Unifies legacy NamedQuery nodes and defines_query edges into QueryFunction in SQLite."""
+        try:
+            self.conn.execute("UPDATE nodes SET type = 'QueryFunction' WHERE type = 'NamedQuery';")
+            self.conn.execute("""
+                INSERT OR IGNORE INTO edges (source_id, target_id, relation, properties)
+                SELECT source_id, target_id, 'defines_function', properties
+                FROM edges
+                WHERE relation = 'defines_query';
+            """)
+            self.conn.commit()
         except Exception:
             pass
 
@@ -189,13 +204,16 @@ class GraphEngine:
             q_props = {
                 "name": q_name,
                 "description": q.get("description", ""),
-                "params": q.get("params", {}),
+                "implementation_type": "cypher",
                 "cypher": q.get("cypher", ""),
+                "python_handler": "",
+                "params": q.get("params", {}),
+                "returns": q.get("returns", {}),
                 "stream_id": stream_id,
             }
             self.upsert_node(
                 node_id=qid,
-                node_type="NamedQuery",
+                node_type="QueryFunction",
                 name=q_name,
                 properties=q_props,
             )
@@ -268,6 +286,13 @@ class GraphEngine:
                 q_name = q.get("name")
                 q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
                 qid = q.get("id") or f"query_{stream_id}_{q_slug}"
+                self.upsert_edge(
+                    source_id=stream_id,
+                    target_id=qid,
+                    relation="defines_function",
+                    properties={"stream_id": stream_id},
+                )
+                edges_count += 1
                 self.upsert_edge(
                     source_id=stream_id,
                     target_id=qid,
@@ -451,13 +476,16 @@ class GraphEngine:
                 q_props = {
                     "name": q_name,
                     "description": q.get("description", ""),
-                    "params": q.get("params", {}),
+                    "implementation_type": "cypher",
                     "cypher": q.get("cypher", ""),
+                    "python_handler": "",
+                    "params": q.get("params", {}),
+                    "returns": q.get("returns", {}),
                     "stream_id": stream_id,
                 }
                 self.upsert_node(
                     node_id=qid,
-                    node_type="NamedQuery",
+                    node_type="QueryFunction",
                     name=q_name,
                     properties=q_props,
                 )
@@ -530,6 +558,13 @@ class GraphEngine:
                     q_name = q.get("name")
                     q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
                     qid = q.get("id") or f"query_{stream_id}_{q_slug}"
+                    self.upsert_edge(
+                        source_id=stream_id,
+                        target_id=qid,
+                        relation="defines_function",
+                        properties={"stream_id": stream_id},
+                    )
+                    edges_count += 1
                     self.upsert_edge(
                         source_id=stream_id,
                         target_id=qid,
@@ -1477,10 +1512,10 @@ class GraphEngine:
         name: str,
         description: str,
         cypher: str,
-        params: Optional[dict] = None,
+        params: Optional[Dict[str, Any]] = None,
         stream_id: Optional[str] = None,
     ) -> str:
-        """Saves a NamedQuery as a first-class node in SQLite and connects it to a SchemaStream."""
+        """Saves a query as a first-class QueryFunction node in SQLite and connects it to a SchemaStream."""
         if not stream_id:
             streams = [r[0] for r in self.conn.execute("SELECT id FROM nodes WHERE type = 'SchemaStream' ORDER BY id;").fetchall()]
             stream_id = streams[0] if streams else "stream_schema_core"
@@ -1490,38 +1525,19 @@ class GraphEngine:
         stream_slug = stream_id.replace("stream_schema_", "").replace("stream_", "")
         qid = query_id or f"query_{stream_slug}_{q_slug}"
 
-        props = {
-            "name": q_name,
-            "description": description or "",
-            "cypher": cypher or "",
-            "params": params or {},
-            "stream_id": stream_id,
-        }
-        self.upsert_node(
-            node_id=qid,
-            node_type="NamedQuery",
-            name=q_name,
-            properties=props,
+        return self.save_query_function(
+            func_id=qid,
+            name=name,
+            description=description,
+            implementation_type="cypher",
+            cypher=cypher,
+            params=params,
+            stream_id=stream_id,
         )
-        self.conn.execute(
-            "DELETE FROM edges WHERE target_id = ? AND relation = 'defines_query';",
-            (qid,),
-        )
-        self.upsert_edge(
-            source_id=stream_id,
-            target_id=qid,
-            relation="defines_query",
-            properties={"stream_id": stream_id},
-        )
-        self.conn.commit()
-        return qid
 
     def delete_named_query(self, query_id: str) -> bool:
-        """Deletes a NamedQuery node and its incident edges from SQLite."""
-        self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (query_id, query_id))
-        self.conn.execute("DELETE FROM nodes WHERE id = ?;", (query_id,))
-        self.conn.commit()
-        return True
+        """Deletes a QueryFunction / NamedQuery node and its incident edges from SQLite."""
+        return self.delete_query_function(query_id)
 
     def save_query_function(
         self,
@@ -1564,15 +1580,21 @@ class GraphEngine:
             properties=props,
         )
 
-        # Update defines_function edge from owning stream
+        # Update defines_function and defines_query edge from owning stream
         self.conn.execute(
-            "DELETE FROM edges WHERE target_id = ? AND relation = 'defines_function';",
+            "DELETE FROM edges WHERE target_id = ? AND relation IN ('defines_function', 'defines_query');",
             (fid,),
         )
         self.upsert_edge(
             source_id=stream_id,
             target_id=fid,
             relation="defines_function",
+            properties={"stream_id": stream_id},
+        )
+        self.upsert_edge(
+            source_id=stream_id,
+            target_id=fid,
+            relation="defines_query",
             properties={"stream_id": stream_id},
         )
 
@@ -1779,14 +1801,17 @@ class GraphEngine:
         """Returns all NamedQuery objects declared by a given SchemaStream."""
         return self.get_schema_queries(stream_id=stream_id)
 
-    def get_schema_queries(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Returns all registered NamedQuery definitions, optionally filtered by schema stream ID."""
+    def get_query_functions(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Returns all registered QueryFunction and NamedQuery definitions with their derived output types, icons, and relations."""
+        from cypher_engine import derive_output_type, get_output_type_icon
         sql = """
-            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon
+            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon,
+                   (SELECT GROUP_CONCAT(tgt.name) FROM edges e2 JOIN nodes tgt ON e2.target_id = tgt.id WHERE e2.source_id = n.id AND e2.relation = 'operates_on') as operates_on,
+                   (SELECT GROUP_CONCAT(tgt2.name) FROM edges e3 JOIN nodes tgt2 ON e3.target_id = tgt2.id WHERE e3.source_id = n.id AND e3.relation = 'returns_type') as returns_type
             FROM nodes n
-            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_query'
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation IN ('defines_function', 'defines_query')
             LEFT JOIN nodes s ON e.source_id = s.id
-            WHERE n.type = 'NamedQuery'
+            WHERE n.type IN ('QueryFunction', 'NamedQuery')
         """
         params = []
         if stream_id:
@@ -1795,114 +1820,100 @@ class GraphEngine:
         sql += " ORDER BY s.name ASC, n.name ASC;"
         rows = self.conn.execute(sql, params).fetchall()
         results = []
+        seen_ids = set()
         for r in rows:
+            if r["id"] in seen_ids:
+                continue
+            seen_ids.add(r["id"])
             props = json.loads(r["properties"] or "{}")
-            results.append(
-                {
-                    "id": r["id"],
-                    "name": r["name"] or props.get("name", "Unnamed Query"),
-                    "description": props.get("description", ""),
-                    "params": props.get("params", {}),
-                    "cypher": props.get("cypher", ""),
-                    "stream_id": r["stream_id"] or props.get("stream_id", ""),
-                    "stream_name": r["stream_name"] or "Global",
-                    "stream_icon": r["stream_icon"] or "⚡",
-                }
-            )
+            op_list = [x.strip() for x in (r["operates_on"] or "").split(",") if x.strip()]
+            ret_list = [x.strip() for x in (r["returns_type"] or "").split(",") if x.strip()]
+            item = {
+                "id": r["id"],
+                "name": r["name"] or props.get("name", "unnamed_function"),
+                "description": props.get("description", ""),
+                "implementation_type": props.get("implementation_type", "cypher"),
+                "cypher": props.get("cypher", ""),
+                "python_handler": props.get("python_handler", ""),
+                "params": props.get("params", {}),
+                "returns": props.get("returns", {}),
+                "operates_on": op_list,
+                "returns_type": ret_list,
+                "stream_id": r["stream_id"] or props.get("stream_id", ""),
+                "stream_name": r["stream_name"] or "Global",
+                "stream_icon": r["stream_icon"] or "⚡",
+            }
+            output_type = derive_output_type(item)
+            item["output_type"] = output_type
+            item["output_icon"] = get_output_type_icon(output_type)
+            results.append(item)
         return results
 
-    def get_query_by_name(self, name_or_id: str) -> Optional[Dict[str, Any]]:
-        """Finds a NamedQuery by its name or ID."""
+    def get_schema_queries(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Returns all registered query and function definitions, aliased to get_query_functions."""
+        return self.get_query_functions(stream_id=stream_id)
+
+    def get_query_function_by_name(self, name_or_id: str) -> Optional[Dict[str, Any]]:
+        """Finds a QueryFunction or NamedQuery by its name or ID."""
+        from cypher_engine import derive_output_type, get_output_type_icon
         sql = """
-            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon
+            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon,
+                   (SELECT GROUP_CONCAT(tgt.name) FROM edges e2 JOIN nodes tgt ON e2.target_id = tgt.id WHERE e2.source_id = n.id AND e2.relation = 'operates_on') as operates_on,
+                   (SELECT GROUP_CONCAT(tgt2.name) FROM edges e3 JOIN nodes tgt2 ON e3.target_id = tgt2.id WHERE e3.source_id = n.id AND e3.relation = 'returns_type') as returns_type
             FROM nodes n
-            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_query'
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation IN ('defines_function', 'defines_query')
             LEFT JOIN nodes s ON e.source_id = s.id
-            WHERE n.type = 'NamedQuery' AND (n.name = ? OR n.id = ? OR lower(n.name) = lower(?))
+            WHERE n.type IN ('QueryFunction', 'NamedQuery') AND (n.name = ? OR n.id = ? OR lower(n.name) = lower(?))
             LIMIT 1;
         """
         row = self.conn.execute(sql, (name_or_id, name_or_id, name_or_id)).fetchone()
         if not row:
             return None
         props = json.loads(row["properties"] or "{}")
-        return {
+        op_list = [x.strip() for x in (row["operates_on"] or "").split(",") if x.strip()]
+        ret_list = [x.strip() for x in (row["returns_type"] or "").split(",") if x.strip()]
+        item = {
             "id": row["id"],
-            "name": row["name"] or props.get("name", "Unnamed Query"),
+            "name": row["name"] or props.get("name", "unnamed_function"),
             "description": props.get("description", ""),
-            "params": props.get("params", {}),
+            "implementation_type": props.get("implementation_type", "cypher"),
             "cypher": props.get("cypher", ""),
+            "python_handler": props.get("python_handler", ""),
+            "params": props.get("params", {}),
+            "returns": props.get("returns", {}),
+            "operates_on": op_list,
+            "returns_type": ret_list,
             "stream_id": row["stream_id"] or props.get("stream_id", ""),
             "stream_name": row["stream_name"] or "Global",
             "stream_icon": row["stream_icon"] or "⚡",
         }
+        output_type = derive_output_type(item)
+        item["output_type"] = output_type
+        item["output_icon"] = get_output_type_icon(output_type)
+        return item
+
+    def get_query_by_name(self, name_or_id: str) -> Optional[Dict[str, Any]]:
+        """Finds a QueryFunction or NamedQuery by its name or ID."""
+        return self.get_query_function_by_name(name_or_id)
 
     def execute_named_query(self, name_or_id: str, params: Optional[Dict[str, Any]] = None):
-        """Executes a schema-packaged NamedQuery by name or ID with optional parameter overrides."""
-        q = self.get_query_by_name(name_or_id)
+        """Executes a schema-packaged QueryFunction or NamedQuery by name or ID with optional parameter overrides."""
+        q = self.get_query_function_by_name(name_or_id)
         if not q:
-            raise ValueError(f"NamedQuery not found: '{name_or_id}'")
+            raise ValueError(f"NamedQuery or QueryFunction not found: '{name_or_id}'")
         merged_params = {}
         for p_name, p_def in q.get("params", {}).items():
             if isinstance(p_def, dict) and "default" in p_def:
                 merged_params[p_name] = p_def["default"]
         if params:
             merged_params.update(params)
+
+        if q.get("implementation_type") == "python" and q.get("python_handler"):
+            param_str = ", ".join(f"${k}" for k in q.get("params", {}).keys())
+            yield_str = ", ".join(q.get("returns", {}).keys())
+            call_cypher = f"CALL {q['name']}({param_str}) YIELD {yield_str}"
+            return self.execute_cypher(call_cypher, params=merged_params)
         return self.execute_cypher(q["cypher"], params=merged_params)
-
-    def get_query_functions(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Returns all registered QueryFunction definitions with their metadata and relations."""
-        sql = """
-            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon,
-                   (SELECT GROUP_CONCAT(tgt.name) FROM edges e2 JOIN nodes tgt ON e2.target_id = tgt.id WHERE e2.source_id = n.id AND e2.relation = 'operates_on') as operates_on,
-                   (SELECT GROUP_CONCAT(tgt2.name) FROM edges e3 JOIN nodes tgt2 ON e3.target_id = tgt2.id WHERE e3.source_id = n.id AND e3.relation = 'returns_type') as returns_type
-            FROM nodes n
-            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_function'
-            LEFT JOIN nodes s ON e.source_id = s.id
-            WHERE n.type = 'QueryFunction'
-        """
-        params = []
-        if stream_id:
-            sql += " AND (s.id = ? OR json_extract(n.properties, '$.stream_id') = ?)"
-            params = [stream_id, stream_id]
-        sql += " ORDER BY s.name ASC, n.name ASC;"
-        rows = self.conn.execute(sql, params).fetchall()
-        results = []
-        for r in rows:
-            props = json.loads(r["properties"] or "{}")
-            op_list = [x.strip() for x in (r["operates_on"] or "").split(",") if x.strip()]
-            ret_list = [x.strip() for x in (r["returns_type"] or "").split(",") if x.strip()]
-            results.append(
-                {
-                    "id": r["id"],
-                    "name": r["name"] or props.get("name", "unnamed_function"),
-                    "description": props.get("description", ""),
-                    "implementation_type": props.get("implementation_type", "cypher"),
-                    "cypher": props.get("cypher", ""),
-                    "python_handler": props.get("python_handler", ""),
-                    "params": props.get("params", {}),
-                    "returns": props.get("returns", {}),
-                    "operates_on": op_list,
-                    "returns_type": ret_list,
-                    "stream_id": r["stream_id"] or props.get("stream_id", ""),
-                    "stream_name": r["stream_name"] or "Global",
-                    "stream_icon": r["stream_icon"] or "⚡",
-                }
-            )
-        return results
-
-    def get_query_function_by_name(self, name_or_id: str) -> Optional[Dict[str, Any]]:
-        """Finds a QueryFunction by its name or ID."""
-        sql = """
-            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon,
-                   (SELECT GROUP_CONCAT(tgt.name) FROM edges e2 JOIN nodes tgt ON e2.target_id = tgt.id WHERE e2.source_id = n.id AND e2.relation = 'operates_on') as operates_on,
-                   (SELECT GROUP_CONCAT(tgt2.name) FROM edges e3 JOIN nodes tgt2 ON e3.target_id = tgt2.id WHERE e3.source_id = n.id AND e3.relation = 'returns_type') as returns_type
-            FROM nodes n
-            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_function'
-            LEFT JOIN nodes s ON e.source_id = s.id
-            WHERE n.type = 'QueryFunction' AND (n.name = ? OR n.id = ? OR lower(n.name) = lower(?))
-            LIMIT 1;
-        """
-        row = self.conn.execute(sql, (name_or_id, name_or_id, name_or_id)).fetchone()
         if not row:
             return None
         props = json.loads(row["properties"] or "{}")
@@ -1953,6 +1964,10 @@ class GraphEngine:
                 for ret_name, r_info in f.get("returns", {}).items()
             }
             desc = f.get("description", "")
+            output_type = f.get("output_type", "table")
+            output_icon = f.get("output_icon", "📊")
+            prefix = f"[{output_icon} Output: {output_type.capitalize()}]"
+            desc = f"{prefix} {desc}".strip()
             if f.get("operates_on"):
                 desc += f" Operates on: {', '.join(f['operates_on'])}."
             if returns_info:
@@ -1970,6 +1985,8 @@ class GraphEngine:
                     },
                 },
                 "metadata": {
+                    "output_type": output_type,
+                    "output_icon": output_icon,
                     "implementation_type": f.get("implementation_type"),
                     "operates_on": f.get("operates_on", []),
                     "returns_type": f.get("returns_type", []),
