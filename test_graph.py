@@ -1872,8 +1872,8 @@ Here are the revised hitchhiker guide sections.
         self.assertNotEqual(fam_idx, -1)
         win.combo_query_stream.setCurrentIndex(fam_idx)
 
-        # Query dropdown should now be filtered to 6 family queries (+1 placeholder)
-        self.assertEqual(win.combo_cypher_templates.count(), 7)
+        # Query dropdown should now be filtered to 6 family queries + 1 query function (+1 placeholder)
+        self.assertEqual(win.combo_cypher_templates.count(), 8)
 
         # Select "Immediate Kinship"
         kin_idx = -1
@@ -3209,6 +3209,200 @@ Here are the revised hitchhiker guide sections.
         win.txt_cypher_input.setPlainText("MATCH (e:CalendarEvent) RETURN count(e) AS cnt")
         self.assertTrue(win.box_params.isHidden())
         self.assertEqual(len(win.param_inputs), 0)
+
+    def test_57_query_function_schema_introspection(self):
+        """Verifies QueryFunction nodes and defines_function, operates_on, returns_type edges in graph schema."""
+        funcs = self.engine.get_query_functions()
+        self.assertGreaterEqual(len(funcs), 2, "Must register at least calendar.upcoming and family.blood_relatives")
+        func_map = {f["name"]: f for f in funcs}
+
+        # 1. Inspect calendar.upcoming
+        self.assertIn("calendar.upcoming", func_map)
+        f_cal = func_map["calendar.upcoming"]
+        self.assertEqual(f_cal["implementation_type"], "python")
+        self.assertEqual(f_cal["python_handler"], "calendar_upcoming")
+        self.assertIn("CalendarEvent", f_cal["operates_on"])
+        self.assertIn("CalendarEvent", f_cal["returns_type"])
+        self.assertIn("days", f_cal["params"])
+        self.assertIn("event", f_cal["returns"])
+        self.assertIn("start_time", f_cal["returns"])
+
+        # 2. Inspect family.blood_relatives
+        self.assertIn("family.blood_relatives", func_map)
+        f_fam = func_map["family.blood_relatives"]
+        self.assertEqual(f_fam["implementation_type"], "cypher")
+        self.assertIn("Person", f_fam["operates_on"])
+        self.assertIn("Person", f_fam["returns_type"])
+        self.assertIn("person_id", f_fam["params"])
+        self.assertIn("max_distance", f_fam["params"])
+        self.assertIn("relative", f_fam["returns"])
+        self.assertIn("distance", f_fam["returns"])
+
+        # 3. Check SQLite edges
+        cal_fid = f_cal["id"]
+        operates_on_targets = self.engine.conn.execute(
+            "SELECT target_id FROM edges WHERE source_id = ? AND relation = 'operates_on';",
+            (cal_fid,),
+        ).fetchall()
+        op_target_ids = {r[0] for r in operates_on_targets}
+        self.assertIn("node_calendar_event", op_target_ids)
+        self.assertIn("node_recurrence_rule", op_target_ids)
+
+        returns_type_targets = self.engine.conn.execute(
+            "SELECT target_id FROM edges WHERE source_id = ? AND relation = 'returns_type';",
+            (cal_fid,),
+        ).fetchall()
+        ret_target_ids = {r[0] for r in returns_type_targets}
+        self.assertIn("node_calendar_event", ret_target_ids)
+
+        # 4. Verify lookup by name or ID
+        looked_up = self.engine.get_query_function_by_name("calendar.upcoming")
+        self.assertIsNotNone(looked_up)
+        self.assertEqual(looked_up["id"], cal_fid)
+
+        # 5. Schema audit should report 0 issues
+        audit = self.engine.audit_schema_conformance()
+        self.assertEqual(len(audit["unrecognized_types"]), 0)
+        self.assertEqual(len(audit["disallowed_edges"]), 0)
+
+    def test_58_cypher_function_execution_blood_relatives(self):
+        """Verifies CALL execution for pure-Cypher QueryFunction family.blood_relatives with filtering and chaining."""
+        # Ensure parent David Weiss and sister Lisa Weiss exist so test is deterministic in isolation and full suite
+        self.engine.upsert_node("person_david", "Person", "David Weiss", {"first_name": "David", "last_name": "Weiss"})
+        self.engine.upsert_node("person_lisa", "Person", "Lisa Weiss", {"first_name": "Lisa", "last_name": "Weiss"})
+        self.engine.upsert_edge("person_me", "person_david", "child_of", {})
+        self.engine.upsert_edge("person_lisa", "person_david", "child_of", {})
+
+        # 1. Direct CALL with positional args
+        q1 = "CALL family.blood_relatives('person_me', 1) YIELD relative, distance"
+        res1 = self.engine.execute_cypher(q1)
+        self.assertEqual(res1.columns, ["relative", "distance"])
+        self.assertEqual(len(res1.rows), 3, "person_me has 3 first-degree biological relatives in test DB: Serena, Leo/Gustavo, and David")
+        first_deg_ids = {r["relative"]["id"] for r in res1.rows}
+        self.assertEqual(first_deg_ids, {"person_serena", "person_leo", "person_david"})
+        first_deg_names = {r["relative"]["name"] for r in res1.rows}
+        self.assertIn("Serena Weiss", first_deg_names)
+        self.assertIn("David Weiss", first_deg_names)
+        self.assertTrue("Leo Weiss" in first_deg_names or "Gustavo Weiss" in first_deg_names)
+        for r in res1.rows:
+            self.assertEqual(r["distance"], 1)
+
+        # 2. CALL with WHERE and projection
+        q2 = "CALL family.blood_relatives('person_me', 2) YIELD relative, distance WHERE distance = 2 RETURN relative.name, distance"
+        res2 = self.engine.execute_cypher(q2)
+        self.assertEqual(res2.columns, ["relative.name", "distance"])
+        self.assertEqual(len(res2.rows), 2)
+        deg2_names = {r["relative.name"] for r in res2.rows}
+        self.assertIn("Sarah Weiss", deg2_names)
+        self.assertIn("Lisa Weiss", deg2_names)
+        for r in res2.rows:
+            self.assertEqual(r["distance"], 2)
+
+        # 3. CALL with downstream MATCH traversal
+        q3 = "CALL family.blood_relatives('person_me', 1) YIELD relative, distance MATCH (relative)-[:child_of]->(parent:Person) WHERE parent.id = 'person_sarah' RETURN relative.name, parent.name, distance"
+        res3 = self.engine.execute_cypher(q3)
+        self.assertIn("relative.name", res3.columns)
+        self.assertIn("parent.name", res3.columns)
+        self.assertIn("distance", res3.columns)
+        self.assertEqual(len(res3.rows), 2)
+        # Verify matched nodes are tracked
+        self.assertIn("person_serena", res3.matched_node_ids)
+        self.assertIn("person_leo", res3.matched_node_ids)
+
+    def test_59_python_function_execution_calendar_upcoming(self):
+        """Verifies CALL execution for Python-backed QueryFunction calendar.upcoming with recurrence expansion and downstream chaining."""
+        from datetime import date, timedelta
+        today_str = date.today().strftime("%Y-%m-%d")
+        soon_str = (date.today() + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+        far_str = (date.today() + timedelta(days=45)).strftime("%Y-%m-%d %H:%M:%S")
+
+        cal_id = self.engine.upsert_node(node_type="Calendar", name="Test Calendar 59", properties={"name": "Test Calendar 59"})
+        ev_soon_id = self.engine.upsert_node(
+            node_type="CalendarEvent",
+            name="Test Soon Event 59",
+            properties={"title": "Test Soon Event 59", "start_time": soon_str},
+        )
+        ev_far_id = self.engine.upsert_node(
+            node_type="CalendarEvent",
+            name="Test Far Event 59",
+            properties={"title": "Test Far Event 59", "start_time": far_str},
+        )
+        self.engine.upsert_edge(source_id=ev_soon_id, target_id=cal_id, relation="part_of")
+        self.engine.upsert_edge(source_id=ev_far_id, target_id=cal_id, relation="part_of")
+
+        try:
+            # 1. Basic CALL
+            q1 = "CALL calendar.upcoming(7) YIELD event, start_time"
+            res1 = self.engine.execute_cypher(q1)
+            self.assertEqual(res1.columns, ["event", "start_time"])
+            event_ids = {r["event"]["id"] for r in res1.rows}
+            self.assertIn(ev_soon_id, event_ids)
+            self.assertNotIn(ev_far_id, event_ids, "Far event 45 days away should not appear in 7-day upcoming query")
+
+            # 2. CALL with filter and projection
+            q2 = f"CALL calendar.upcoming(7) YIELD event, start_time WHERE event.title CONTAINS 'Soon' RETURN event.title, start_time"
+            res2 = self.engine.execute_cypher(q2)
+            self.assertEqual(res2.columns, ["event.title", "start_time"])
+            self.assertEqual(len(res2.rows), 1)
+            self.assertEqual(res2.rows[0]["event.title"], "Test Soon Event 59")
+            self.assertEqual(res2.rows[0]["start_time"], soon_str)
+
+            # 3. CALL with downstream MATCH
+            q3 = "CALL calendar.upcoming(7) YIELD event, start_time MATCH (event)-[:part_of]->(cal:Calendar) RETURN event.title, cal.name, start_time"
+            res3 = self.engine.execute_cypher(q3)
+            self.assertIn("event.title", res3.columns)
+            self.assertIn("cal.name", res3.columns)
+            self.assertIn("start_time", res3.columns)
+            matching_rows = [r for r in res3.rows if r.get("event.title") == "Test Soon Event 59"]
+            self.assertEqual(len(matching_rows), 1)
+            self.assertEqual(matching_rows[0]["cal.name"], "Test Calendar 59")
+            self.assertEqual(matching_rows[0]["start_time"], soon_str)
+        finally:
+            self.engine.delete_node(ev_soon_id)
+            self.engine.delete_node(ev_far_id)
+            self.engine.delete_node(cal_id)
+
+    def test_60_callable_functions_schema_llm_export(self):
+        """Verifies get_callable_functions_schema export format and Cypher Studio template integration."""
+        tools = self.engine.get_callable_functions_schema()
+        self.assertGreaterEqual(len(tools), 2)
+        tool_names = {t["function"]["name"] for t in tools}
+        self.assertIn("calendar.upcoming", tool_names)
+        self.assertIn("family.blood_relatives", tool_names)
+
+        cal_tool = next(t for t in tools if t["function"]["name"] == "calendar.upcoming")
+        self.assertEqual(cal_tool["type"], "function")
+        self.assertIn("days", cal_tool["function"]["parameters"]["properties"])
+        self.assertIn("operates_on", cal_tool["metadata"])
+        self.assertIn("cypher_example", cal_tool["metadata"])
+
+        fam_tool = next(t for t in tools if t["function"]["name"] == "family.blood_relatives")
+        self.assertIn("person_id", fam_tool["function"]["parameters"]["properties"])
+        self.assertIn("max_distance", fam_tool["function"]["parameters"]["properties"])
+        self.assertEqual(fam_tool["metadata"]["implementation_type"], "cypher")
+
+        # Test Cypher Studio integration
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+        win._populate_schema_queries()
+        
+        # Check that combo_cypher_templates contains CALL function items
+        template_texts = [win.combo_cypher_templates.itemText(i) for i in range(win.combo_cypher_templates.count())]
+        has_cal_func = any("calendar.upcoming" in t for t in template_texts)
+        has_fam_func = any("family.blood_relatives" in t for t in template_texts)
+        self.assertTrue(has_cal_func, "Cypher Studio must show calendar.upcoming in templates dropdown")
+        self.assertTrue(has_fam_func, "Cypher Studio must show family.blood_relatives in templates dropdown")
+
+        # Select the family function
+        fam_idx = next(i for i, t in enumerate(template_texts) if "family.blood_relatives" in t)
+        win.combo_cypher_templates.setCurrentIndex(fam_idx)
+        self.assertIn("person_id", win.param_inputs)
+        self.assertIn("max_distance", win.param_inputs)
+        self.assertIn("CALL family.blood_relatives", win.txt_cypher_input.toPlainText())
 
 
 if __name__ == "__main__":
