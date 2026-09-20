@@ -1433,6 +1433,7 @@ class GraphEngine:
             macro_expander=self.expand_cypher_macros,
             inverses_map=self.get_inverses_map(),
             path_summaries=self.get_path_summaries(),
+            function_resolver=self.get_query_function_by_name,
         )
 
     def get_path_summaries(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:

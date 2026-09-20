@@ -332,8 +332,10 @@ class CypherStudioMixin:
 
         try:
             self._all_schema_queries = self.engine.get_schema_queries()
+            self._all_query_functions = self.engine.get_query_functions()
         except Exception:
             self._all_schema_queries = []
+            self._all_query_functions = []
 
         # Collect unique streams
         streams_map = {}
@@ -347,7 +349,18 @@ class CypherStudioMixin:
                 }
             streams_map[sid]["count"] += 1
 
-        self.combo_query_stream.addItem(f"🌐 All Streams ({len(self._all_schema_queries)})", "all")
+        for f in self._all_query_functions:
+            sid = f.get("stream_id") or "global"
+            if sid not in streams_map:
+                streams_map[sid] = {
+                    "name": f.get("stream_name", "Global"),
+                    "icon": f.get("stream_icon", "⚡"),
+                    "count": 0,
+                }
+            streams_map[sid]["count"] += 1
+
+        total_items = len(self._all_schema_queries) + len(self._all_query_functions)
+        self.combo_query_stream.addItem(f"🌐 All Streams ({total_items})", "all")
         selected_idx = 0
         for idx, (sid, sinfo) in enumerate(sorted(streams_map.items(), key=lambda x: x[1]["name"]), start=1):
             self.combo_query_stream.addItem(
@@ -373,20 +386,46 @@ class CypherStudioMixin:
         self.combo_cypher_templates.clear()
 
         selected_stream = self.combo_query_stream.currentData()
-        filtered = [
+        filtered_q = [
             q for q in getattr(self, "_all_schema_queries", [])
             if selected_stream == "all" or q.get("stream_id") == selected_stream
         ]
+        filtered_f = [
+            f for f in getattr(self, "_all_query_functions", [])
+            if selected_stream == "all" or f.get("stream_id") == selected_stream
+        ]
 
-        self.combo_cypher_templates.addItem("--- Select a Packaged Query ---", None)
-        for q in filtered:
-            param_count = len(q.get("params", {}))
-            param_badge = f" [${param_count} param{'s' if param_count != 1 else ''}]" if param_count > 0 else ""
-            display_name = f"{q.get('stream_icon', '⚡')} {q['name']}{param_badge}"
-            self.combo_cypher_templates.addItem(display_name, q)
+        self.combo_cypher_templates.addItem("--- Select a Query or Function ---", None)
+        if filtered_q:
+            for q in filtered_q:
+                param_count = len(q.get("params", {}))
+                param_badge = f" [${param_count} param{'s' if param_count != 1 else ''}]" if param_count > 0 else ""
+                display_name = f"{q.get('stream_icon', '⚡')} {q['name']}{param_badge}"
+                self.combo_cypher_templates.addItem(display_name, q)
+
+        if filtered_f:
+            for f in filtered_f:
+                param_names = [f"${p}" for p in f.get("params", {}).keys()]
+                yield_names = list(f.get("returns", {}).keys())
+                call_preview = f"CALL {f['name']}({', '.join(param_names)}) YIELD {', '.join(yield_names)}"
+                f_item = {
+                    "id": f["id"],
+                    "name": f["name"],
+                    "description": f.get("description", ""),
+                    "params": f.get("params", {}),
+                    "cypher": call_preview,
+                    "stream_id": f.get("stream_id", ""),
+                    "stream_name": f.get("stream_name", "Global"),
+                    "stream_icon": "🧩",
+                    "is_function": True,
+                }
+                param_count = len(f.get("params", {}))
+                param_badge = f" [${param_count} param{'s' if param_count != 1 else ''}]" if param_count > 0 else ""
+                display_name = f"🧩 {f['name']}{param_badge} (CALL)"
+                self.combo_cypher_templates.addItem(display_name, f_item)
 
         self.combo_cypher_templates.blockSignals(False)
-        if filtered:
+        if filtered_q or filtered_f:
             self.combo_cypher_templates.setCurrentIndex(1)
             self._on_template_selected(1)
         else:

@@ -3,6 +3,8 @@ import re
 import json
 import sqlite3
 import time
+from datetime import datetime, date, timedelta
+from dateutil import rrule
 from typing import Dict, List, Any, Optional, Tuple, Set
 
 class CypherParseError(Exception):
@@ -754,6 +756,7 @@ class CypherCompiler:
             for elem in p_elems:
                 if isinstance(elem, EdgePattern):
                     path_var_map[pv] = elem.var
+        self.path_var_map = path_var_map
 
         for item in query.return_items:
             as_parts = re.split(r"\s+AS\s+", item, flags=re.IGNORECASE)
@@ -1045,6 +1048,18 @@ class CypherCompiler:
         expr = re.sub(r"\bcount\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"COUNT(n_{m.group(1)}.id)" if m.group(1) in node_map else m.group(0), expr, flags=re.IGNORECASE)
         # Replace type(r) -> e_r.relation
         expr = re.sub(r"\btype\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"e_{m.group(1)}.relation" if m.group(1) in edge_map else m.group(0), expr, flags=re.IGNORECASE)
+        # Replace length(r) or length(p) -> vp_r.depth
+        def repl_length(m):
+            v = m.group(1)
+            e_var = None
+            if hasattr(self, "path_var_map") and v in self.path_var_map:
+                e_var = self.path_var_map[v]
+            elif v in edge_map:
+                e_var = v
+            if e_var and e_var in edge_map and edge_map[e_var].is_var_length:
+                return f"vp_{e_var}.depth"
+            return m.group(0)
+        expr = re.sub(r"\blength\s*\(\s*([a-zA-Z_]\w*)\s*\)", repl_length, expr, flags=re.IGNORECASE)
         expr = re.sub(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", repl, expr)
 
         # 3. Replace standalone unwound variable references (e.g. WHERE prop != 'stream_id')
@@ -1443,6 +1458,313 @@ def calculate_kinship_summary(
 
     return None
 
+def calendar_upcoming_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Expands one-off and recurring calendar events over a forward time window from today."""
+    days = int(params.get("days", 7))
+    today = date.today()
+    window_start = datetime.combine(today, datetime.min.time())
+    window_end = datetime.combine(today + timedelta(days=days), datetime.max.time())
+
+    sql_events = "SELECT id, name, type, properties FROM nodes WHERE type = 'CalendarEvent'"
+    conn.row_factory = sqlite3.Row
+    events = conn.execute(sql_events).fetchall()
+
+    sql_rel = """
+    SELECT e.source_id as event_id, e.target_id as rule_id, r.properties as rule_props
+    FROM edges e
+    JOIN nodes r ON e.target_id = r.id
+    WHERE e.relation IN ('has_recurrence', 'recurrence') AND r.type = 'RecurrenceRule'
+    """
+    rel_rows = conn.execute(sql_rel).fetchall()
+    event_to_rules: Dict[str, List[Dict[str, Any]]] = {}
+    for r in rel_rows:
+        event_to_rules.setdefault(r["event_id"], []).append(json.loads(r["rule_props"] or "{}"))
+
+    freq_map = {
+        "YEARLY": rrule.YEARLY,
+        "MONTHLY": rrule.MONTHLY,
+        "WEEKLY": rrule.WEEKLY,
+        "DAILY": rrule.DAILY,
+        "HOURLY": rrule.HOURLY,
+    }
+    weekday_map = {
+        "MO": rrule.MO,
+        "TU": rrule.TU,
+        "WE": rrule.WE,
+        "TH": rrule.TH,
+        "FR": rrule.FR,
+        "SA": rrule.SA,
+        "SU": rrule.SU,
+    }
+
+    def parse_dt(val: str) -> Optional[datetime]:
+        if not val:
+            return None
+        val = str(val).strip()
+        for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(val, fmt)
+            except ValueError:
+                pass
+        try:
+            return datetime.fromisoformat(val.replace("Z", "+00:00")).replace(tzinfo=None)
+        except Exception:
+            return None
+
+    results = []
+    for ev in events:
+        props = json.loads(ev["properties"] or "{}")
+        start_str = props.get("start_date") or props.get("start_time")
+        start_dt = parse_dt(start_str)
+        rules = event_to_rules.get(ev["id"], [])
+        ev_node = {
+            "id": ev["id"],
+            "type": ev["type"],
+            "name": ev["name"] or props.get("title", ev["id"]),
+            "properties": props,
+        }
+        if not rules:
+            if start_dt and window_start <= start_dt <= window_end:
+                results.append({
+                    "event": ev_node,
+                    "start_time": start_dt.strftime("%Y-%m-%d %H:%M:%S"),
+                })
+        else:
+            for r_prop in rules:
+                freq_name = (r_prop.get("frequency") or "").upper()
+                if freq_name not in freq_map or not start_dt:
+                    continue
+                interval = int(r_prop.get("interval") or 1)
+                byday_raw = r_prop.get("by_day") or r_prop.get("byday")
+                byweekday = None
+                if byday_raw:
+                    if isinstance(byday_raw, str):
+                        byday_tokens = [t.strip().upper() for t in byday_raw.split(",") if t.strip()]
+                    elif isinstance(byday_raw, list):
+                        byday_tokens = [str(t).strip().upper() for t in byday_raw]
+                    else:
+                        byday_tokens = []
+                    byweekday = [weekday_map[t[:2]] for t in byday_tokens if t[:2] in weekday_map]
+                until_dt = parse_dt(r_prop.get("until"))
+                count = int(r_prop.get("count")) if r_prop.get("count") else None
+                kwargs = {"freq": freq_map[freq_name], "dtstart": start_dt, "interval": interval}
+                if until_dt:
+                    kwargs["until"] = until_dt
+                if count:
+                    kwargs["count"] = count
+                if byweekday:
+                    kwargs["byweekday"] = byweekday
+                try:
+                    rule = rrule.rrule(**kwargs)
+                    occurrences = rule.between(window_start, window_end, inc=True)
+                    for occ in occurrences:
+                        results.append({
+                            "event": ev_node,
+                            "start_time": occ.strftime("%Y-%m-%d %H:%M:%S"),
+                        })
+                except Exception:
+                    pass
+
+    results.sort(key=lambda x: x["start_time"])
+    return results
+
+PYTHON_QUERY_HANDLERS = {
+    "calendar_upcoming": calendar_upcoming_handler,
+}
+
+CALL_PATTERN = re.compile(
+    r"^\s*CALL\s+([a-zA-Z0-9_\.]+)(?:\s*\((.*?)\))?\s+YIELD\s+([a-zA-Z0-9_,\s\*]+?)(?=\s+(?:WHERE|MATCH|RETURN|WITH|ORDER\s+BY|LIMIT|SKIP)\b|$)(.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+def parse_call_args(args_str: str, params_def: Dict[str, Any]) -> Dict[str, Any]:
+    args_str = (args_str or "").strip()
+    result = {}
+    for p_name, p_spec in params_def.items():
+        if isinstance(p_spec, dict) and "default" in p_spec:
+            result[p_name] = p_spec["default"]
+
+    if not args_str:
+        return result
+
+    tokens = []
+    current = []
+    in_quote = None
+    for ch in args_str:
+        if in_quote:
+            current.append(ch)
+            if ch == in_quote:
+                in_quote = None
+        else:
+            if ch in ('"', "'"):
+                in_quote = ch
+                current.append(ch)
+            elif ch == ",":
+                tokens.append("".join(current).strip())
+                current = []
+            else:
+                current.append(ch)
+    if current:
+        tokens.append("".join(current).strip())
+
+    param_names = list(params_def.keys())
+    for idx, token in enumerate(tokens):
+        if not token:
+            continue
+        m_kw = re.match(r"^([a-zA-Z0-9_]+)\s*[:=]\s*(.*)$", token)
+        if m_kw:
+            k = m_kw.group(1).strip()
+            v_raw = m_kw.group(2).strip()
+            result[k] = parse_literal_value(v_raw)
+        else:
+            if idx < len(param_names):
+                k = param_names[idx]
+                result[k] = parse_literal_value(token)
+    return result
+
+def parse_literal_value(v_raw: str) -> Any:
+    v_raw = v_raw.strip()
+    if (v_raw.startswith("'") and v_raw.endswith("'")) or (v_raw.startswith('"') and v_raw.endswith('"')):
+        return v_raw[1:-1]
+    if v_raw.lower() == "true":
+        return True
+    if v_raw.lower() == "false":
+        return False
+    if v_raw.lower() == "null":
+        return None
+    try:
+        if "." in v_raw:
+            return float(v_raw)
+        return int(v_raw)
+    except ValueError:
+        return v_raw
+
+def extract_entity_property(val: Any, prop: Optional[str] = None) -> Any:
+    if prop is None:
+        return val
+    if isinstance(val, dict):
+        if prop == "id":
+            return val.get("id")
+        if prop == "type":
+            return val.get("type")
+        if prop == "name":
+            return val.get("name")
+        props = val.get("properties", {})
+        if isinstance(props, dict) and prop in props:
+            return props[prop]
+        return val.get(prop)
+    return getattr(val, prop, None)
+
+def eval_row_expr(row: Dict[str, Any], expr: str) -> Any:
+    expr = expr.strip()
+    if (expr.startswith("'") and expr.endswith("'")) or (expr.startswith('"') and expr.endswith('"')):
+        return expr[1:-1]
+    if expr.isdigit() or (expr.startswith("-") and expr[1:].isdigit()):
+        return int(expr)
+    try:
+        return float(expr)
+    except ValueError:
+        pass
+    if "." in expr:
+        var, prop = expr.split(".", 1)
+        var = var.strip()
+        prop = prop.strip()
+        if var in row:
+            return extract_entity_property(row[var], prop)
+    if expr in row:
+        return row[expr]
+    return expr
+
+def evaluate_row_predicate(row: Dict[str, Any], predicate_str: str) -> bool:
+    if not predicate_str or not predicate_str.strip():
+        return True
+    pred = predicate_str.strip()
+
+    if " AND " in pred.upper():
+        sub_preds = re.split(r"\s+AND\s+", pred, flags=re.IGNORECASE)
+        return all(evaluate_row_predicate(row, sp) for sp in sub_preds)
+    if " OR " in pred.upper():
+        sub_preds = re.split(r"\s+OR\s+", pred, flags=re.IGNORECASE)
+        return any(evaluate_row_predicate(row, sp) for sp in sub_preds)
+
+    m_contains = re.match(r"^(.*?)\s+CONTAINS\s+(.*)$", pred, re.IGNORECASE)
+    if m_contains:
+        left_val = str(eval_row_expr(row, m_contains.group(1)) or "")
+        right_val = str(parse_literal_value(m_contains.group(2)) or "")
+        return right_val.lower() in left_val.lower()
+
+    ops = [
+        ("<=", lambda a, b: a <= b),
+        (">=", lambda a, b: a >= b),
+        ("<>", lambda a, b: a != b),
+        ("!=", lambda a, b: a != b),
+        ("=", lambda a, b: a == b),
+        ("<", lambda a, b: a < b),
+        (">", lambda a, b: a > b),
+    ]
+    for op_sym, op_fn in ops:
+        pattern = rf"^(.*?)\s*{re.escape(op_sym)}\s*(.*)$"
+        m = re.match(pattern, pred)
+        if m:
+            left_val = eval_row_expr(row, m.group(1))
+            right_val = eval_row_expr(row, m.group(2))
+            try:
+                if isinstance(left_val, (int, float)) and isinstance(right_val, (int, float)):
+                    return op_fn(left_val, right_val)
+                elif isinstance(left_val, (int, float)) and isinstance(right_val, str):
+                    return op_fn(left_val, float(right_val) if "." in right_val else int(right_val))
+                elif isinstance(right_val, (int, float)) and isinstance(left_val, str):
+                    return op_fn(float(left_val) if "." in left_val else int(left_val), right_val)
+                else:
+                    return op_fn(str(left_val), str(right_val))
+            except Exception:
+                return False
+
+    return True
+
+def project_row(row: Dict[str, Any], return_clause: str) -> Tuple[List[str], Dict[str, Any]]:
+    tokens = split_top_level_commas(return_clause)
+    out_cols = []
+    out_dict = {}
+    for tok in tokens:
+        tok = tok.strip()
+        m_as = re.match(r"^(.*?)\s+AS\s+([a-zA-Z0-9_]+)$", tok, re.IGNORECASE)
+        if m_as:
+            expr = m_as.group(1).strip()
+            alias = m_as.group(2).strip()
+        else:
+            expr = tok
+            alias = tok
+        val = eval_row_expr(row, expr)
+        out_cols.append(alias)
+        out_dict[alias] = val
+    return out_cols, out_dict
+
+def resolve_query_function(conn: sqlite3.Connection, name_or_id: str, function_resolver=None) -> Optional[Dict[str, Any]]:
+    if function_resolver:
+        try:
+            f = function_resolver(name_or_id)
+            if f:
+                return f
+        except Exception:
+            pass
+    row = conn.execute(
+        "SELECT id, name, properties FROM nodes WHERE type = 'QueryFunction' AND (name = ? OR id = ? OR lower(name) = lower(?)) LIMIT 1;",
+        (name_or_id, name_or_id, name_or_id)
+    ).fetchone()
+    if not row:
+        return None
+    props = json.loads(row["properties"] or "{}")
+    return {
+        "id": row["id"],
+        "name": row["name"] or props.get("name", ""),
+        "description": props.get("description", ""),
+        "implementation_type": props.get("implementation_type", "cypher"),
+        "cypher": props.get("cypher", ""),
+        "python_handler": props.get("python_handler", ""),
+        "params": props.get("params", {}),
+        "returns": props.get("returns", {}),
+    }
 
 def execute_cypher(
     conn: sqlite3.Connection,
@@ -1451,11 +1773,237 @@ def execute_cypher(
     macro_expander=None,
     inverses_map: Optional[Dict[str, str]] = None,
     path_summaries: Optional[List[Dict[str, Any]]] = None,
+    function_resolver=None,
 ) -> CypherResult:
     start_time = time.perf_counter()
 
     # 0. Substitute parameters if provided
     parameterized = substitute_cypher_params(cypher_query, params)
+
+    # Check for CALL <func> YIELD <vars> [remainder]
+    call_m = CALL_PATTERN.match(parameterized)
+    if call_m:
+        func_name = call_m.group(1).strip()
+        args_raw = call_m.group(2) or ""
+        yield_str = call_m.group(3).strip()
+        remainder = (call_m.group(4) or "").strip()
+
+        func_meta = resolve_query_function(conn, func_name, function_resolver)
+        if not func_meta:
+            raise CypherParseError(f"Unknown function or procedure: '{func_name}'")
+
+        call_params = parse_call_args(args_raw, func_meta.get("params", {}))
+        if params:
+            call_params.update(params)
+
+        if yield_str == "*":
+            yield_vars = list(func_meta.get("returns", {}).keys())
+        else:
+            yield_vars = [v.strip() for v in yield_str.split(",") if v.strip()]
+
+        impl_type = (func_meta.get("implementation_type") or "cypher").lower()
+        if impl_type == "python":
+            handler_name = func_meta.get("python_handler")
+            handler = PYTHON_QUERY_HANDLERS.get(handler_name)
+            if not handler:
+                raise CypherParseError(f"Python handler '{handler_name}' not registered for function '{func_name}'")
+            yielded_rows = handler(conn, call_params)
+        else:
+            inner_cypher = func_meta.get("cypher")
+            if not inner_cypher:
+                raise CypherParseError(f"Cypher definition missing for function '{func_name}'")
+            inner_res = execute_cypher(
+                conn,
+                inner_cypher,
+                params=call_params,
+                macro_expander=macro_expander,
+                inverses_map=inverses_map,
+                path_summaries=path_summaries,
+                function_resolver=function_resolver,
+            )
+            yielded_rows = inner_res.rows
+
+        # If there is a downstream MATCH in remainder
+        m_match = re.search(r"\bMATCH\b", remainder, re.IGNORECASE)
+        if m_match:
+            downstream_cypher = remainder[m_match.start():].strip()
+            matched_downstream_rows = []
+            combined_matched_nodes = set()
+            combined_matched_edges = set()
+
+            # Separate downstream RETURN items into graph expressions vs yielded projections
+            m_ret = re.search(r"\bRETURN\b\s+(.*?)(?=\s+(?:ORDER\s+BY|LIMIT|SKIP)\b|$)", downstream_cypher, re.IGNORECASE | re.DOTALL)
+            yield_projections = []
+            cleaned_downstream_cypher = downstream_cypher
+            ordered_return_aliases = []
+
+            if m_ret:
+                ret_content = m_ret.group(1).strip()
+                items = split_top_level_commas(ret_content)
+                ds_items = []
+                for item in items:
+                    as_parts = re.split(r"\s+AS\s+", item.strip(), flags=re.IGNORECASE)
+                    expr = as_parts[0].strip()
+                    alias = as_parts[1].strip() if len(as_parts) > 1 else expr
+                    ordered_return_aliases.append(alias)
+                    if expr in yield_vars or (yielded_rows and expr in yielded_rows[0]):
+                        yield_projections.append((expr, alias))
+                    else:
+                        ds_items.append(item.strip())
+
+                if ds_items:
+                    new_ret_clause = "RETURN " + ", ".join(ds_items)
+                else:
+                    new_ret_clause = "RETURN 1 AS _dummy"
+                cleaned_downstream_cypher = (
+                    downstream_cypher[:m_ret.start()] +
+                    new_ret_clause +
+                    downstream_cypher[m_ret.end():]
+                )
+
+            for y_row in yielded_rows:
+                extra_wheres = []
+                for y_var, y_val in y_row.items():
+                    if isinstance(y_val, dict) and "id" in y_val:
+                        if re.search(rf"\(\s*{re.escape(y_var)}\b", cleaned_downstream_cypher):
+                            extra_wheres.append(f"{y_var}.id = '{y_val['id']}'")
+
+                if extra_wheres:
+                    m_ds_where = re.search(r"\bWHERE\b", cleaned_downstream_cypher, re.IGNORECASE)
+                    if m_ds_where:
+                        ds_q = (
+                            cleaned_downstream_cypher[:m_ds_where.end()] + " " +
+                            " AND ".join(extra_wheres) + " AND " +
+                            cleaned_downstream_cypher[m_ds_where.end():]
+                        )
+                    else:
+                        m_ds_ret_kw = re.search(r"\b(?:RETURN|WITH)\b", cleaned_downstream_cypher, re.IGNORECASE)
+                        if m_ds_ret_kw:
+                            ds_q = (
+                                cleaned_downstream_cypher[:m_ds_ret_kw.start()] +
+                                " WHERE " + " AND ".join(extra_wheres) + " " +
+                                cleaned_downstream_cypher[m_ds_ret_kw.start():]
+                            )
+                        else:
+                            ds_q = cleaned_downstream_cypher + " WHERE " + " AND ".join(extra_wheres)
+                else:
+                    ds_q = cleaned_downstream_cypher
+
+                ds_res = execute_cypher(
+                    conn,
+                    ds_q,
+                    params=params,
+                    macro_expander=macro_expander,
+                    inverses_map=inverses_map,
+                    path_summaries=path_summaries,
+                    function_resolver=function_resolver,
+                )
+
+                for r in ds_res.rows:
+                    row_dict = {k: v for k, v in r.items() if k != "_dummy"}
+                    for expr, alias in yield_projections:
+                        row_dict[alias] = y_row.get(expr)
+                    if not yield_projections and not ordered_return_aliases:
+                        for yk, yv in y_row.items():
+                            if yk not in row_dict:
+                                row_dict[yk] = yv
+                    matched_downstream_rows.append(row_dict)
+
+                combined_matched_nodes.update(ds_res.matched_node_ids)
+                combined_matched_edges.update(ds_res.matched_edge_ids)
+                for y_val in y_row.values():
+                    if isinstance(y_val, dict) and "id" in y_val:
+                        combined_matched_nodes.add(y_val["id"])
+
+            final_cols = ordered_return_aliases if ordered_return_aliases else (
+                list(matched_downstream_rows[0].keys()) if matched_downstream_rows else yield_vars
+            )
+
+            m_ord = re.search(r"\bORDER\s+BY\b\s+(.*?)(?=\s+(?:LIMIT|SKIP)\b|$)", remainder, re.IGNORECASE | re.DOTALL)
+            if m_ord:
+                ord_field = m_ord.group(1).strip()
+                is_desc = bool(re.search(r"\bDESC\b", ord_field, re.IGNORECASE))
+                clean_ord = re.sub(r"\b(ASC|DESC)\b", "", ord_field, flags=re.IGNORECASE).strip()
+                matched_downstream_rows.sort(key=lambda r: str(eval_row_expr(r, clean_ord) or ""), reverse=is_desc)
+
+            m_lim = re.search(r"\bLIMIT\b\s+(\d+)", remainder, re.IGNORECASE)
+            if m_lim:
+                lim = int(m_lim.group(1))
+                matched_downstream_rows = matched_downstream_rows[:lim]
+
+            duration_ms = (time.perf_counter() - start_time) * 1000.0
+            return CypherResult(
+                columns=final_cols,
+                rows=matched_downstream_rows,
+                matched_node_ids=combined_matched_nodes,
+                matched_edge_ids=combined_matched_edges,
+                execution_time_ms=duration_ms,
+                compiled_sql=f"-- Composable CALL {func_name} + Downstream Cypher\n{cleaned_downstream_cypher}",
+                expanded_cypher=parameterized,
+            )
+
+        # No downstream MATCH: Check WHERE / RETURN / ORDER BY / LIMIT
+        filtered_rows = []
+        m_where = re.search(r"\bWHERE\b\s+(.*?)(?=\s+(?:RETURN|ORDER\s+BY|LIMIT|SKIP)\b|$)", remainder, re.IGNORECASE | re.DOTALL)
+        where_cond = m_where.group(1).strip() if m_where else None
+
+        for r in yielded_rows:
+            if where_cond and not evaluate_row_predicate(r, where_cond):
+                continue
+            filtered_rows.append(r)
+
+        m_ret = re.search(r"\bRETURN\b\s+(.*?)(?=\s+(?:ORDER\s+BY|LIMIT|SKIP)\b|$)", remainder, re.IGNORECASE | re.DOTALL)
+        if m_ret:
+            ret_content = m_ret.group(1).strip()
+            final_cols = None
+            projected_rows = []
+            for r in filtered_rows:
+                cols, prow = project_row(r, ret_content)
+                if final_cols is None:
+                    final_cols = cols
+                projected_rows.append(prow)
+            final_rows = projected_rows
+            columns = final_cols or []
+        else:
+            columns = yield_vars if yield_vars else (list(filtered_rows[0].keys()) if filtered_rows else [])
+            final_rows = [
+                {k: r.get(k) for k in columns}
+                for r in filtered_rows
+            ]
+
+        m_ord = re.search(r"\bORDER\s+BY\b\s+(.*?)(?=\s+(?:LIMIT|SKIP)\b|$)", remainder, re.IGNORECASE | re.DOTALL)
+        if m_ord:
+            ord_field = m_ord.group(1).strip()
+            is_desc = bool(re.search(r"\bDESC\b", ord_field, re.IGNORECASE))
+            clean_ord = re.sub(r"\b(ASC|DESC)\b", "", ord_field, flags=re.IGNORECASE).strip()
+            final_rows.sort(key=lambda r: eval_row_expr(r, clean_ord) or 0, reverse=is_desc)
+
+        m_lim = re.search(r"\bLIMIT\b\s+(\d+)", remainder, re.IGNORECASE)
+        if m_lim:
+            lim = int(m_lim.group(1))
+            final_rows = final_rows[:lim]
+
+        matched_node_ids = set()
+        matched_edge_ids = set()
+        for r in final_rows:
+            for v in r.values():
+                if isinstance(v, dict) and "id" in v:
+                    matched_node_ids.add(v["id"])
+        for r in yielded_rows:
+            for v in r.values():
+                if isinstance(v, dict) and "id" in v:
+                    matched_node_ids.add(v["id"])
+
+        duration_ms = (time.perf_counter() - start_time) * 1000.0
+        return CypherResult(
+            columns=columns,
+            rows=final_rows,
+            matched_node_ids=matched_node_ids,
+            matched_edge_ids=matched_edge_ids,
+            execution_time_ms=duration_ms,
+            compiled_sql=f"-- Composable CALL {func_name} YIELD {', '.join(yield_vars)}",
+            expanded_cypher=parameterized,
+        )
 
     # 1. Expand macros if available
     expanded = parameterized
