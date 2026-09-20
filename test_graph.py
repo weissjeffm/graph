@@ -3357,6 +3357,12 @@ Here are the revised hitchhiker guide sections.
             self.assertEqual(len(matching_rows), 1)
             self.assertEqual(matching_rows[0]["cal.name"], "Test Calendar 59")
             self.assertEqual(matching_rows[0]["start_time"], soon_str)
+
+            # 4. CALL with downstream MATCH and ORDER BY on yielded variable
+            q4 = "CALL calendar.upcoming(7) YIELD event, start_time MATCH (event)-[:part_of]->(cal:Calendar) RETURN event.title, cal.name, start_time ORDER BY start_time ASC"
+            res4 = self.engine.execute_cypher(q4)
+            self.assertIn("start_time", res4.columns)
+            self.assertGreaterEqual(len(res4.rows), 1)
         finally:
             self.engine.delete_node(ev_soon_id)
             self.engine.delete_node(ev_far_id)

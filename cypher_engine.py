@@ -1470,15 +1470,16 @@ def calendar_upcoming_handler(conn: sqlite3.Connection, params: Dict[str, Any]) 
     events = conn.execute(sql_events).fetchall()
 
     sql_rel = """
-    SELECT e.source_id as event_id, e.target_id as rule_id, r.properties as rule_props
-    FROM edges e
-    JOIN nodes r ON e.target_id = r.id
-    WHERE e.relation IN ('has_recurrence', 'recurrence') AND r.type = 'RecurrenceRule'
+    SELECT e1.source_id as event_id, e1.target_id as rule_id,
+           r.name as rule_name, r.properties as rule_props,
+           cad.type as cad_type, cad.name as cad_name, cad.properties as cad_props
+    FROM edges e1
+    JOIN nodes r ON e1.target_id = r.id
+    LEFT JOIN edges e2 ON e2.source_id = r.id AND e2.relation = 'every'
+    LEFT JOIN nodes cad ON e2.target_id = cad.id
+    WHERE e1.relation IN ('repeats_with', 'has_recurrence', 'recurrence') AND r.type = 'RecurrenceRule'
     """
     rel_rows = conn.execute(sql_rel).fetchall()
-    event_to_rules: Dict[str, List[Dict[str, Any]]] = {}
-    for r in rel_rows:
-        event_to_rules.setdefault(r["event_id"], []).append(json.loads(r["rule_props"] or "{}"))
 
     freq_map = {
         "YEARLY": rrule.YEARLY,
@@ -1486,6 +1487,16 @@ def calendar_upcoming_handler(conn: sqlite3.Connection, params: Dict[str, Any]) 
         "WEEKLY": rrule.WEEKLY,
         "DAILY": rrule.DAILY,
         "HOURLY": rrule.HOURLY,
+    }
+    unit_to_freq = {
+        "day": rrule.DAILY,
+        "days": rrule.DAILY,
+        "week": rrule.WEEKLY,
+        "weeks": rrule.WEEKLY,
+        "month": rrule.MONTHLY,
+        "months": rrule.MONTHLY,
+        "year": rrule.YEARLY,
+        "years": rrule.YEARLY,
     }
     weekday_map = {
         "MO": rrule.MO,
@@ -1496,6 +1507,57 @@ def calendar_upcoming_handler(conn: sqlite3.Connection, params: Dict[str, Any]) 
         "SA": rrule.SA,
         "SU": rrule.SU,
     }
+    day_name_to_weekday = {
+        "monday": rrule.MO,
+        "tuesday": rrule.TU,
+        "wednesday": rrule.WE,
+        "thursday": rrule.TH,
+        "friday": rrule.FR,
+        "saturday": rrule.SA,
+        "sunday": rrule.SU,
+    }
+
+    event_to_rules: Dict[str, List[Dict[str, Any]]] = {}
+    for r in rel_rows:
+        rp = json.loads(r["rule_props"] or "{}")
+        cad_props = json.loads(r["cad_props"] or "{}") if r["cad_props"] else {}
+        cad_type = r["cad_type"]
+        cad_name = r["cad_name"] or ""
+
+        freq = None
+        interval = 1
+        byweekday = None
+
+        if "frequency" in rp:
+            freq_name = str(rp["frequency"]).upper()
+            freq = freq_map.get(freq_name)
+            interval = int(rp.get("interval") or 1)
+            byday_raw = rp.get("by_day") or rp.get("byday")
+            if byday_raw:
+                if isinstance(byday_raw, str):
+                    byday_tokens = [t.strip().upper() for t in byday_raw.split(",") if t.strip()]
+                elif isinstance(byday_raw, list):
+                    byday_tokens = [str(t).strip().upper() for t in byday_raw]
+                else:
+                    byday_tokens = []
+                byweekday = [weekday_map[t[:2]] for t in byday_tokens if t[:2] in weekday_map]
+        elif cad_type == "TimeInterval":
+            interval = int(cad_props.get("amount") or 1)
+            u = str(cad_props.get("unit") or "").lower()
+            freq = unit_to_freq.get(u, rrule.WEEKLY)
+        elif cad_type == "WeekdayRecurrence":
+            freq = rrule.WEEKLY
+            interval = 1
+            tokens = [t.strip().lower() for t in cad_name.split(",") if t.strip()]
+            byweekday = [day_name_to_weekday[t] for t in tokens if t in day_name_to_weekday]
+
+        event_to_rules.setdefault(r["event_id"], []).append({
+            "freq": freq,
+            "interval": interval,
+            "byweekday": byweekday,
+            "until": rp.get("until"),
+            "count": rp.get("count"),
+        })
 
     def parse_dt(val: str) -> Optional[datetime]:
         if not val:
@@ -1530,30 +1592,22 @@ def calendar_upcoming_handler(conn: sqlite3.Connection, params: Dict[str, Any]) 
                     "start_time": start_dt.strftime("%Y-%m-%d %H:%M:%S"),
                 })
         else:
-            for r_prop in rules:
-                freq_name = (r_prop.get("frequency") or "").upper()
-                if freq_name not in freq_map or not start_dt:
+            for rspec in rules:
+                if not rspec["freq"] or not start_dt:
                     continue
-                interval = int(r_prop.get("interval") or 1)
-                byday_raw = r_prop.get("by_day") or r_prop.get("byday")
-                byweekday = None
-                if byday_raw:
-                    if isinstance(byday_raw, str):
-                        byday_tokens = [t.strip().upper() for t in byday_raw.split(",") if t.strip()]
-                    elif isinstance(byday_raw, list):
-                        byday_tokens = [str(t).strip().upper() for t in byday_raw]
-                    else:
-                        byday_tokens = []
-                    byweekday = [weekday_map[t[:2]] for t in byday_tokens if t[:2] in weekday_map]
-                until_dt = parse_dt(r_prop.get("until"))
-                count = int(r_prop.get("count")) if r_prop.get("count") else None
-                kwargs = {"freq": freq_map[freq_name], "dtstart": start_dt, "interval": interval}
+                kwargs = {
+                    "freq": rspec["freq"],
+                    "dtstart": start_dt,
+                    "interval": rspec["interval"],
+                }
+                until_dt = parse_dt(rspec.get("until"))
                 if until_dt:
                     kwargs["until"] = until_dt
-                if count:
-                    kwargs["count"] = count
-                if byweekday:
-                    kwargs["byweekday"] = byweekday
+                if rspec.get("count"):
+                    kwargs["count"] = int(rspec["count"])
+                if rspec.get("byweekday"):
+                    kwargs["byweekday"] = rspec["byweekday"]
+
                 try:
                     rule = rrule.rrule(**kwargs)
                     occurrences = rule.between(window_start, window_end, inc=True)
@@ -1857,9 +1911,9 @@ def execute_cypher(
                     new_ret_clause = "RETURN 1 AS _dummy"
                 cleaned_downstream_cypher = (
                     downstream_cypher[:m_ret.start()] +
-                    new_ret_clause +
-                    downstream_cypher[m_ret.end():]
+                    new_ret_clause
                 )
+            cleaned_downstream_cypher = re.sub(r"\b(?:ORDER\s+BY|LIMIT|SKIP)\b.*", "", cleaned_downstream_cypher, flags=re.IGNORECASE | re.DOTALL).strip()
 
             for y_row in yielded_rows:
                 extra_wheres = []
