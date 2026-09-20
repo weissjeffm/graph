@@ -41,6 +41,26 @@ class GraphEngine:
         self.conn.execute("PRAGMA journal_mode = WAL;")
         self.conn.execute("PRAGMA synchronous = NORMAL;")
 
+    def _resolve_type_node_id(self, target: str) -> Optional[str]:
+        """Resolves a type identifier (name, slug, or explicit node_id) to an existing schema node ID."""
+        if not target:
+            return None
+        row = self.conn.execute("SELECT id FROM nodes WHERE id = ? LIMIT 1;", (target,)).fetchone()
+        if row:
+            return row["id"]
+        row = self.conn.execute(
+            "SELECT id FROM nodes WHERE name = ? AND type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type') LIMIT 1;",
+            (target,),
+        ).fetchone()
+        if row:
+            return row["id"]
+        slug = re.sub(r"[^a-zA-Z0-9_]+", "_", target.lower()).strip("_")
+        for prefix in ("node_", "type_", "rel_", "val_"):
+            row = self.conn.execute("SELECT id FROM nodes WHERE id = ? LIMIT 1;", (f"{prefix}{slug}",)).fetchone()
+            if row:
+                return row["id"]
+        return None
+
     def ensure_initialized(self):
         """Ensures schema is initialized and caches are loaded."""
         try:
@@ -95,6 +115,11 @@ class GraphEngine:
                 q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
                 qid = q.get("id") or f"query_{stream_id}_{q_slug}"
                 new_node_ids.add(qid)
+            for func in data.get("functions", []):
+                f_name = func.get("name")
+                f_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (f_name or "func").lower()).strip("_")
+                fid = func.get("id") or f"func_{stream_id}_{f_slug}"
+                new_node_ids.add(fid)
             for ps in data.get("path_summaries", []):
                 ps_summary = ps.get("summary")
                 ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
@@ -107,7 +132,7 @@ class GraphEngine:
                 WHERE json_extract(properties, '$.stream_id') = ?
                    OR id IN (
                        SELECT target_id FROM edges 
-                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary')
+                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary')
                    );
                 """,
                 (stream_id, stream_id),
@@ -117,7 +142,7 @@ class GraphEngine:
                     self.conn.execute("DELETE FROM nodes WHERE id = ?;", (r["id"],))
 
             self.conn.execute(
-                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary', 'depends_on');",
+                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary', 'depends_on');",
                 (stream_id,),
             )
             self.conn.execute(
@@ -133,10 +158,11 @@ class GraphEngine:
                 "description": data.get("description", ""),
                 "icon": data.get("icon", "📦"),
                 "queries": data.get("queries", []),
+                "functions": data.get("functions", []),
                 "path_summaries": data.get("path_summaries", []),
             }
             is_schema = stream_id.startswith("stream_schema_") or any(
-                n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery", "PathSummary")
+                n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery", "PathSummary", "QueryFunction")
                 for n in data.get("nodes", [])
             )
             stream_type = "SchemaStream" if is_schema else "DataStream"
@@ -175,7 +201,30 @@ class GraphEngine:
             )
             nodes_count += 1
 
-        # Phase 1c: Schema Path Summaries
+        # Phase 1c: Schema QueryFunctions
+        for func in data.get("functions", []):
+            f_name = func.get("name")
+            f_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (f_name or "func").lower()).strip("_")
+            fid = func.get("id") or f"func_{stream_id or 'custom'}_{f_slug}"
+            f_props = {
+                "name": f_name,
+                "description": func.get("description", ""),
+                "implementation_type": func.get("implementation_type", "cypher"),
+                "cypher": func.get("cypher", ""),
+                "python_handler": func.get("python_handler", ""),
+                "params": func.get("params", {}),
+                "returns": func.get("returns", {}),
+                "stream_id": stream_id,
+            }
+            self.upsert_node(
+                node_id=fid,
+                node_type="QueryFunction",
+                name=f_name,
+                properties=f_props,
+            )
+            nodes_count += 1
+
+        # Phase 1d: Schema Path Summaries
         for ps in data.get("path_summaries", []):
             ps_summary = ps.get("summary")
             ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
@@ -226,6 +275,38 @@ class GraphEngine:
                     properties={"stream_id": stream_id},
                 )
                 edges_count += 1
+
+            for func in data.get("functions", []):
+                f_name = func.get("name")
+                f_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (f_name or "func").lower()).strip("_")
+                fid = func.get("id") or f"func_{stream_id}_{f_slug}"
+                self.upsert_edge(
+                    source_id=stream_id,
+                    target_id=fid,
+                    relation="defines_function",
+                    properties={"stream_id": stream_id},
+                )
+                edges_count += 1
+                for op in func.get("operates_on", []):
+                    op_id = self._resolve_type_node_id(op)
+                    if op_id:
+                        self.upsert_edge(
+                            source_id=fid,
+                            target_id=op_id,
+                            relation="operates_on",
+                            properties={"stream_id": stream_id},
+                        )
+                        edges_count += 1
+                for ret in func.get("returns_type", []):
+                    ret_id = self._resolve_type_node_id(ret)
+                    if ret_id:
+                        self.upsert_edge(
+                            source_id=fid,
+                            target_id=ret_id,
+                            relation="returns_type",
+                            properties={"stream_id": stream_id},
+                        )
+                        edges_count += 1
 
             for ps in data.get("path_summaries", []):
                 ps_summary = ps.get("summary")
@@ -295,6 +376,11 @@ class GraphEngine:
                 q_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (q_name or "query").lower()).strip("_")
                 qid = q.get("id") or f"query_{stream_id}_{q_slug}"
                 new_node_ids.add(qid)
+            for func in data.get("functions", []):
+                f_name = func.get("name")
+                f_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (f_name or "func").lower()).strip("_")
+                fid = func.get("id") or f"func_{stream_id}_{f_slug}"
+                new_node_ids.add(fid)
             for ps in data.get("path_summaries", []):
                 ps_summary = ps.get("summary")
                 ps_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (ps_summary or "summary").lower()).strip("_")
@@ -307,7 +393,7 @@ class GraphEngine:
                 WHERE json_extract(properties, '$.stream_id') = ?
                    OR id IN (
                        SELECT target_id FROM edges 
-                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary')
+                       WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary')
                    );
                 """,
                 (stream_id, stream_id),
@@ -317,7 +403,7 @@ class GraphEngine:
                     self.conn.execute("DELETE FROM nodes WHERE id = ?;", (r["id"],))
 
             self.conn.execute(
-                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_summary', 'depends_on');",
+                "DELETE FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary', 'depends_on');",
                 (stream_id,),
             )
             self.conn.execute(
@@ -335,10 +421,11 @@ class GraphEngine:
                     "description": data.get("description", ""),
                     "icon": data.get("icon", "📦"),
                     "queries": data.get("queries", []),
+                    "functions": data.get("functions", []),
                     "path_summaries": data.get("path_summaries", []),
                 }
                 is_schema = stream_id.startswith("stream_schema_") or any(
-                    n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery", "PathSummary")
+                    n.get("type") in ("NodeType", "RelationType", "DerivedRelation", "ValueType", "NamedQuery", "PathSummary", "QueryFunction")
                     for n in data.get("nodes", [])
                 )
                 stream_type = "SchemaStream" if is_schema else "DataStream"
@@ -373,6 +460,28 @@ class GraphEngine:
                     node_type="NamedQuery",
                     name=q_name,
                     properties=q_props,
+                )
+                nodes_count += 1
+
+            for func in data.get("functions", []):
+                f_name = func.get("name")
+                f_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (f_name or "func").lower()).strip("_")
+                fid = func.get("id") or f"func_{stream_id or 'custom'}_{f_slug}"
+                f_props = {
+                    "name": f_name,
+                    "description": func.get("description", ""),
+                    "implementation_type": func.get("implementation_type", "cypher"),
+                    "cypher": func.get("cypher", ""),
+                    "python_handler": func.get("python_handler", ""),
+                    "params": func.get("params", {}),
+                    "returns": func.get("returns", {}),
+                    "stream_id": stream_id,
+                }
+                self.upsert_node(
+                    node_id=fid,
+                    node_type="QueryFunction",
+                    name=f_name,
+                    properties=f_props,
                 )
                 nodes_count += 1
 
@@ -428,6 +537,38 @@ class GraphEngine:
                         properties={"stream_id": stream_id},
                     )
                     edges_count += 1
+
+                for func in data.get("functions", []):
+                    f_name = func.get("name")
+                    f_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (f_name or "func").lower()).strip("_")
+                    fid = func.get("id") or f"func_{stream_id}_{f_slug}"
+                    self.upsert_edge(
+                        source_id=stream_id,
+                        target_id=fid,
+                        relation="defines_function",
+                        properties={"stream_id": stream_id},
+                    )
+                    edges_count += 1
+                    for op in func.get("operates_on", []):
+                        op_id = self._resolve_type_node_id(op)
+                        if op_id:
+                            self.upsert_edge(
+                                source_id=fid,
+                                target_id=op_id,
+                                relation="operates_on",
+                                properties={"stream_id": stream_id},
+                            )
+                            edges_count += 1
+                    for ret in func.get("returns_type", []):
+                        ret_id = self._resolve_type_node_id(ret)
+                        if ret_id:
+                            self.upsert_edge(
+                                source_id=fid,
+                                target_id=ret_id,
+                                relation="returns_type",
+                                properties={"stream_id": stream_id},
+                            )
+                            edges_count += 1
 
                 for ps in data.get("path_summaries", []):
                     ps_summary = ps.get("summary")
@@ -966,6 +1107,9 @@ class GraphEngine:
             elif node_type == "ValueType" and raw_name:
                 cname = re.sub(r"[^a-zA-Z0-9_]", "", str(raw_name).lower())
                 node_id = f"val_{cname}" if cname else self.generate_node_id(node_type)
+            elif node_type == "QueryFunction" and raw_name:
+                cname = re.sub(r"[^a-zA-Z0-9_]", "_", str(raw_name).lower()).strip("_")
+                node_id = f"func_{cname}" if cname else self.generate_node_id(node_type)
             else:
                 node_id = self.generate_node_id(node_type)
 
@@ -980,7 +1124,7 @@ class GraphEngine:
             type = excluded.type,
             name = excluded.name,
             properties = CASE
-                WHEN excluded.type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'NamedQuery', 'PathSummary') THEN excluded.properties
+                WHEN excluded.type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'NamedQuery', 'PathSummary', 'QueryFunction') THEN excluded.properties
                 ELSE json_patch(COALESCE(nodes.properties, '{}'), excluded.properties)
             END,
             updated_at = unixepoch();
@@ -1446,11 +1590,11 @@ class GraphEngine:
             ).fetchall()
         ]
 
-        # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType, NamedQuery, and PathSummary instances)
+        # 2. Registered Schema NodeTypes and MetaTypes (excluding ValueType, NamedQuery, PathSummary, and QueryFunction instances)
         meta_types = [
             r[0]
             for r in self.conn.execute(
-                "SELECT DISTINCT type FROM nodes WHERE type NOT IN ('ValueType', 'NamedQuery', 'PathSummary');"
+                "SELECT DISTINCT type FROM nodes WHERE type NOT IN ('ValueType', 'NamedQuery', 'PathSummary', 'QueryFunction');"
             ).fetchall()
         ]
         seed_types = [
@@ -1488,6 +1632,7 @@ class GraphEngine:
                    (SELECT GROUP_CONCAT(n.name) FROM edges e JOIN nodes n ON e.target_id = n.id WHERE e.source_id = s.id AND e.relation = 'defines_type') as declared_types,
                    (SELECT GROUP_CONCAT(r.name) FROM edges e2 JOIN nodes r ON e2.target_id = r.id WHERE e2.source_id = s.id AND e2.relation = 'defines_relation') as declared_relations,
                    (SELECT GROUP_CONCAT(q.name) FROM edges e4 JOIN nodes q ON e4.target_id = q.id WHERE e4.source_id = s.id AND e4.relation = 'defines_query') as declared_queries,
+                   (SELECT GROUP_CONCAT(f.name) FROM edges e5 JOIN nodes f ON e5.target_id = f.id WHERE e5.source_id = s.id AND e5.relation = 'defines_function') as declared_functions,
                    (SELECT GROUP_CONCAT(e3.target_id) FROM edges e3 WHERE e3.source_id = s.id AND e3.relation = 'depends_on') as dependencies
             FROM nodes s
             WHERE s.type = 'SchemaStream'
@@ -1500,6 +1645,7 @@ class GraphEngine:
             types = [t.strip() for t in (r["declared_types"] or "").split(",") if t.strip()]
             rels = [rel.strip() for rel in (r["declared_relations"] or "").split(",") if rel.strip()]
             queries = [q.strip() for q in (r["declared_queries"] or "").split(",") if q.strip()]
+            funcs = [f.strip() for f in (r["declared_functions"] or "").split(",") if f.strip()]
             deps = [d.strip() for d in (r["dependencies"] or "").split(",") if d.strip()]
             streams.append(
                 {
@@ -1513,6 +1659,8 @@ class GraphEngine:
                     "declared_relations": sorted(list(set(rels))),
                     "queries": sorted(list(set(queries))),
                     "declared_queries": sorted(list(set(queries))),
+                    "functions": sorted(list(set(funcs))),
+                    "declared_functions": sorted(list(set(funcs))),
                     "dependencies": sorted(list(set(deps))),
                     "properties": props,
                 }
@@ -1615,6 +1763,134 @@ class GraphEngine:
             merged_params.update(params)
         return self.execute_cypher(q["cypher"], params=merged_params)
 
+    def get_query_functions(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Returns all registered QueryFunction definitions with their metadata and relations."""
+        sql = """
+            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon,
+                   (SELECT GROUP_CONCAT(tgt.name) FROM edges e2 JOIN nodes tgt ON e2.target_id = tgt.id WHERE e2.source_id = n.id AND e2.relation = 'operates_on') as operates_on,
+                   (SELECT GROUP_CONCAT(tgt2.name) FROM edges e3 JOIN nodes tgt2 ON e3.target_id = tgt2.id WHERE e3.source_id = n.id AND e3.relation = 'returns_type') as returns_type
+            FROM nodes n
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_function'
+            LEFT JOIN nodes s ON e.source_id = s.id
+            WHERE n.type = 'QueryFunction'
+        """
+        params = []
+        if stream_id:
+            sql += " AND (s.id = ? OR json_extract(n.properties, '$.stream_id') = ?)"
+            params = [stream_id, stream_id]
+        sql += " ORDER BY s.name ASC, n.name ASC;"
+        rows = self.conn.execute(sql, params).fetchall()
+        results = []
+        for r in rows:
+            props = json.loads(r["properties"] or "{}")
+            op_list = [x.strip() for x in (r["operates_on"] or "").split(",") if x.strip()]
+            ret_list = [x.strip() for x in (r["returns_type"] or "").split(",") if x.strip()]
+            results.append(
+                {
+                    "id": r["id"],
+                    "name": r["name"] or props.get("name", "unnamed_function"),
+                    "description": props.get("description", ""),
+                    "implementation_type": props.get("implementation_type", "cypher"),
+                    "cypher": props.get("cypher", ""),
+                    "python_handler": props.get("python_handler", ""),
+                    "params": props.get("params", {}),
+                    "returns": props.get("returns", {}),
+                    "operates_on": op_list,
+                    "returns_type": ret_list,
+                    "stream_id": r["stream_id"] or props.get("stream_id", ""),
+                    "stream_name": r["stream_name"] or "Global",
+                    "stream_icon": r["stream_icon"] or "⚡",
+                }
+            )
+        return results
+
+    def get_query_function_by_name(self, name_or_id: str) -> Optional[Dict[str, Any]]:
+        """Finds a QueryFunction by its name or ID."""
+        sql = """
+            SELECT n.id, n.name, n.properties, s.name as stream_name, s.id as stream_id, json_extract(s.properties, '$.icon') as stream_icon,
+                   (SELECT GROUP_CONCAT(tgt.name) FROM edges e2 JOIN nodes tgt ON e2.target_id = tgt.id WHERE e2.source_id = n.id AND e2.relation = 'operates_on') as operates_on,
+                   (SELECT GROUP_CONCAT(tgt2.name) FROM edges e3 JOIN nodes tgt2 ON e3.target_id = tgt2.id WHERE e3.source_id = n.id AND e3.relation = 'returns_type') as returns_type
+            FROM nodes n
+            LEFT JOIN edges e ON e.target_id = n.id AND e.relation = 'defines_function'
+            LEFT JOIN nodes s ON e.source_id = s.id
+            WHERE n.type = 'QueryFunction' AND (n.name = ? OR n.id = ? OR lower(n.name) = lower(?))
+            LIMIT 1;
+        """
+        row = self.conn.execute(sql, (name_or_id, name_or_id, name_or_id)).fetchone()
+        if not row:
+            return None
+        props = json.loads(row["properties"] or "{}")
+        op_list = [x.strip() for x in (row["operates_on"] or "").split(",") if x.strip()]
+        ret_list = [x.strip() for x in (row["returns_type"] or "").split(",") if x.strip()]
+        return {
+            "id": row["id"],
+            "name": row["name"] or props.get("name", "unnamed_function"),
+            "description": props.get("description", ""),
+            "implementation_type": props.get("implementation_type", "cypher"),
+            "cypher": props.get("cypher", ""),
+            "python_handler": props.get("python_handler", ""),
+            "params": props.get("params", {}),
+            "returns": props.get("returns", {}),
+            "operates_on": op_list,
+            "returns_type": ret_list,
+            "stream_id": row["stream_id"] or props.get("stream_id", ""),
+            "stream_name": row["stream_name"] or "Global",
+            "stream_icon": row["stream_icon"] or "⚡",
+        }
+
+    def get_callable_functions_schema(self) -> List[Dict[str, Any]]:
+        """
+        Exports all registered QueryFunctions in OpenAI / Claude / Gemini compatible tool-calling schema format.
+        Useful for feeding directly into LLMs for text-to-query reasoning.
+        """
+        funcs = self.get_query_functions()
+        tool_schemas = []
+        for f in funcs:
+            properties_schema = {}
+            required_params = []
+            for p_name, p_def in f.get("params", {}).items():
+                if isinstance(p_def, dict):
+                    properties_schema[p_name] = {
+                        "type": p_def.get("type", "string"),
+                        "description": p_def.get("description", ""),
+                    }
+                    if "default" in p_def:
+                        properties_schema[p_name]["default"] = p_def["default"]
+                    else:
+                        required_params.append(p_name)
+                else:
+                    properties_schema[p_name] = {"type": "string"}
+            returns_info = {
+                ret_name: (r_info.get("type") if isinstance(r_info, dict) else str(r_info))
+                for ret_name, r_info in f.get("returns", {}).items()
+            }
+            desc = f.get("description", "")
+            if f.get("operates_on"):
+                desc += f" Operates on: {', '.join(f['operates_on'])}."
+            if returns_info:
+                desc += f" Yields: {json.dumps(returns_info)}."
+
+            tool_schemas.append({
+                "type": "function",
+                "function": {
+                    "name": f["name"],
+                    "description": desc,
+                    "parameters": {
+                        "type": "object",
+                        "properties": properties_schema,
+                        "required": required_params,
+                    },
+                },
+                "metadata": {
+                    "implementation_type": f.get("implementation_type"),
+                    "operates_on": f.get("operates_on", []),
+                    "returns_type": f.get("returns_type", []),
+                    "returns": f.get("returns", {}),
+                    "cypher_example": f"CALL {f['name']}(...) YIELD {', '.join(f.get('returns', {}).keys()) or '*'}",
+                }
+            })
+        return tool_schemas
+
     def audit_schema_conformance(self) -> Dict[str, List[Dict[str, Any]]]:
         """
         Audits all nodes and edges in the database against loaded ontology schemas.
@@ -1630,7 +1906,7 @@ class GraphEngine:
         SELECT n.id, n.type
         FROM nodes n
         WHERE n.type NOT IN (SELECT name FROM nodes WHERE type IN ('NodeType', 'ValueType', 'Type'))
-          AND n.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary');
+          AND n.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction');
         """
         unrec_rows = self.conn.execute(sql_unrec).fetchall()
         unrecognized_types = [
@@ -1665,8 +1941,8 @@ class GraphEngine:
         FROM edges e
         JOIN nodes src ON e.source_id = src.id
         JOIN nodes tgt ON e.target_id = tgt.id
-        WHERE src.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary')
-          AND tgt.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary')
+        WHERE src.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction')
+          AND tgt.type NOT IN ('NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction')
           AND NOT EXISTS (
               SELECT 1 FROM edges se
               JOIN nodes s_src ON se.source_id = s_src.id
