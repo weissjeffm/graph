@@ -278,6 +278,39 @@
       "cypher": "MATCH (me:Person)-[:child_of]->(parent:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person)<-[:child_of]-(cousin:Person)\nWHERE me.first_name = $first_name AND parent.id <> au.id AND cousin.id <> me.id\nRETURN DISTINCT me.name AS person, cousin.name AS cousin, au.name AS aunt_or_uncle, gp.name AS grandparent"
     }
   ],
+  "functions": [
+    {
+      "id": "func_family_blood_relatives",
+      "name": "family.blood_relatives",
+      "description": "Finds all biological relatives connected to a person strictly via biological child_of parentage paths up to a specified degree of separation.",
+      "implementation_type": "cypher",
+      "params": {
+        "person_id": {
+          "type": "string",
+          "default": "person_me",
+          "description": "ID of person node"
+        },
+        "max_distance": {
+          "type": "integer",
+          "default": 2,
+          "description": "Maximum path length / hops of biological parentage"
+        }
+      },
+      "returns": {
+        "relative": {
+          "type": "Person",
+          "description": "The matched biological relative node"
+        },
+        "distance": {
+          "type": "integer",
+          "description": "Degree of separation / hops"
+        }
+      },
+      "cypher": "MATCH (origin:Person)-[r:child_of*1..$max_distance]-(relative:Person)\nWHERE origin.id = $person_id AND relative.id <> origin.id\nRETURN DISTINCT relative, r.depth AS distance",
+      "operates_on": ["Person"],
+      "returns_type": ["Person"]
+    }
+  ],
   "path_summaries": [
     {
       "id": "summary_daughter",

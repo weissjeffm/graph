@@ -797,5 +797,33 @@
       },
       "cypher": "MATCH (ev:CalendarEvent)\nWHERE ev.title CONTAINS $keyword\nRETURN ev.title AS event, ev.start_time AS start_time, ev.status AS status"
     }
+  ],
+  "functions": [
+    {
+      "id": "func_calendar_upcoming",
+      "name": "calendar.upcoming",
+      "description": "Expands single and recurring calendar events over a forward time window (in days) starting from today, yielding each occurrence and its calculated start time.",
+      "implementation_type": "python",
+      "python_handler": "calendar_upcoming",
+      "params": {
+        "days": {
+          "type": "integer",
+          "default": 7,
+          "description": "Number of days ahead to search from today"
+        }
+      },
+      "returns": {
+        "event": {
+          "type": "CalendarEvent",
+          "description": "The matched CalendarEvent node"
+        },
+        "start_time": {
+          "type": "string",
+          "description": "Calculated ISO-8601 occurrence start timestamp"
+        }
+      },
+      "operates_on": ["CalendarEvent", "RecurrenceRule"],
+      "returns_type": ["CalendarEvent"]
+    }
   ]
 }

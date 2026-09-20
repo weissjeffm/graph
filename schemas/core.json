@@ -116,6 +116,26 @@
       }
     },
     {
+      "id": "type_query_function",
+      "type": "Type",
+      "name": "QueryFunction",
+      "properties": {
+        "description": "Metatype representing a schema-packaged composable Cypher function or procedure.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (optional)",
+          "implementation_type": "string (required)",
+          "cypher": "string (optional)",
+          "python_handler": "string (optional)",
+          "params": "json (optional)",
+          "returns": "json (optional)",
+          "stream_id": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
       "id": "rel_defines_type",
       "type": "RelationType",
       "name": "defines_type",
@@ -148,6 +168,33 @@
       "name": "defines_summary",
       "properties": {
         "description": "Links a SchemaStream to the PathSummaries packaged within its ontology module.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_defines_function",
+      "type": "RelationType",
+      "name": "defines_function",
+      "properties": {
+        "description": "Links a SchemaStream to the QueryFunctions packaged within its ontology module.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_operates_on",
+      "type": "RelationType",
+      "name": "operates_on",
+      "properties": {
+        "description": "Links a QueryFunction to the NodeTypes it reads or traverses.",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_returns_type",
+      "type": "RelationType",
+      "name": "returns_type",
+      "properties": {
+        "description": "Links a QueryFunction to the NodeTypes it yields to callers.",
         "is_core": true
       }
     },
@@ -1276,7 +1323,7 @@
       "name": "Audit Schema Unrecognized Types",
       "description": "Find graph nodes whose type is not declared in any loaded ontology schema.",
       "params": {},
-      "cypher": "MATCH (n)\nWHERE NOT EXISTS {\n  MATCH (t) WHERE t.type IN ['NodeType', 'ValueType', 'Type'] AND t.name = n.type\n} AND NOT n.type IN ['NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary']\nRETURN n.id AS NodeID, n.type AS NodeType"
+      "cypher": "MATCH (n)\nWHERE NOT EXISTS {\n  MATCH (t) WHERE t.type IN ['NodeType', 'ValueType', 'Type'] AND t.name = n.type\n} AND NOT n.type IN ['NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction']\nRETURN n.id AS NodeID, n.type AS NodeType"
     }
   ]
 }
