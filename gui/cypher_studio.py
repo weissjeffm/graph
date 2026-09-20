@@ -151,6 +151,45 @@ class CypherStudioMixin:
         self.box_params.setVisible(False)
         layout.addWidget(self.box_params)
 
+        # Function Implementation Details (visible when a QueryFunction is selected)
+        self.box_func_def = QGroupBox("🧩 Function Definition")
+        self.box_func_def.setStyleSheet(
+            "QGroupBox { font-size: 11px; font-weight: bold; color: #38BDF8; border: 1px solid #0369A1; border-radius: 4px; margin-top: 4px; padding-top: 10px; background-color: #081C34; }"
+            "QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 3px; }"
+        )
+        layout_fdef = QVBoxLayout(self.box_func_def)
+        layout_fdef.setContentsMargins(8, 6, 8, 6)
+        layout_fdef.setSpacing(4)
+
+        row_f_meta = QHBoxLayout()
+        self.lbl_func_type = QLabel("Type: Cypher")
+        self.lbl_func_type.setStyleSheet("color: #7DD3FC; font-size: 10px; font-weight: bold;")
+        row_f_meta.addWidget(self.lbl_func_type)
+
+        self.lbl_func_operates = QLabel("")
+        self.lbl_func_operates.setStyleSheet("color: #94A3B8; font-size: 10px;")
+        row_f_meta.addWidget(self.lbl_func_operates)
+
+        row_f_meta.addStretch(1)
+
+        self.btn_edit_func_def = QPushButton("✏️ Edit Definition")
+        self.btn_edit_func_def.setObjectName("secondaryBtn")
+        self.btn_edit_func_def.setStyleSheet("padding: 2px 8px; font-size: 10px;")
+        self.btn_edit_func_def.setToolTip("Edit function implementation snippet, parameters, and return types")
+        self.btn_edit_func_def.clicked.connect(self._on_edit_query_details)
+        row_f_meta.addWidget(self.btn_edit_func_def)
+        layout_fdef.addLayout(row_f_meta)
+
+        self.txt_func_body = QTextEdit()
+        self.txt_func_body.setReadOnly(True)
+        self.txt_func_body.setMaximumHeight(70)
+        self.txt_func_body.setStyleSheet(
+            "font-family: monospace; font-size: 10px; background-color: #030712; color: #BAE6FD; border: 1px solid #1E293B;"
+        )
+        layout_fdef.addWidget(self.txt_func_body)
+        self.box_func_def.setVisible(False)
+        layout.addWidget(self.box_func_def)
+
         # 3. Action Buttons (Two compact rows)
         btn_bar = QVBoxLayout()
         btn_bar.setSpacing(4)
@@ -414,6 +453,12 @@ class CypherStudioMixin:
                     "description": f.get("description", ""),
                     "params": f.get("params", {}),
                     "cypher": call_preview,
+                    "definition_cypher": f.get("cypher", ""),
+                    "implementation_type": f.get("implementation_type", "cypher"),
+                    "python_handler": f.get("python_handler", ""),
+                    "returns": f.get("returns", {}),
+                    "operates_on": f.get("operates_on", []),
+                    "returns_type": f.get("returns_type", []),
                     "stream_id": f.get("stream_id", ""),
                     "stream_name": f.get("stream_name", "Global"),
                     "stream_icon": "🧩",
@@ -560,6 +605,25 @@ class CypherStudioMixin:
                 self.layout_params.addRow(lbl, line_edit)
         else:
             self.box_params.setVisible(False)
+
+        if query_def and query_def.get("is_function"):
+            self.box_func_def.setVisible(True)
+            impl = str(query_def.get("implementation_type") or "cypher").lower()
+            if impl == "cypher":
+                self.lbl_func_type.setText("Implementation: Pure Cypher Snippet")
+                self.txt_func_body.setText(query_def.get("definition_cypher", ""))
+            else:
+                py_handler = query_def.get("python_handler", "")
+                self.lbl_func_type.setText(f"Implementation: Python Handler ({py_handler})")
+                returns_str = ", ".join(
+                    f"{k}: {v.get('type') if isinstance(v, dict) else v}"
+                    for k, v in query_def.get("returns", {}).items()
+                )
+                self.txt_func_body.setText(f"Handler: {py_handler}()\nYields: {returns_str}")
+            operates = ", ".join(query_def.get("operates_on", []))
+            self.lbl_func_operates.setText(f"Operates on: {operates}" if operates else "")
+        else:
+            self.box_func_def.setVisible(False)
 
         self._update_cypher_from_params()
 
@@ -806,6 +870,34 @@ class CypherStudioMixin:
             else:
                 params[p_name] = {"default": val, "type": "string"}
 
+        if q.get("is_function"):
+            try:
+                self.engine.save_query_function(
+                    func_id=qid,
+                    name=name,
+                    description=desc,
+                    implementation_type=q.get("implementation_type", "cypher"),
+                    cypher=q.get("definition_cypher", ""),
+                    python_handler=q.get("python_handler", ""),
+                    params=params,
+                    returns=q.get("returns", {}),
+                    operates_on=q.get("operates_on"),
+                    returns_type=q.get("returns_type"),
+                    stream_id=stream_id,
+                )
+                self._populate_schema_queries(default_stream=stream_id)
+                for i in range(self.combo_cypher_templates.count()):
+                    qdata = self.combo_cypher_templates.itemData(i)
+                    if qdata and qdata.get("id") == qid:
+                        self.combo_cypher_templates.setCurrentIndex(i)
+                        break
+                self.lbl_cypher_status.setText(f"✓ Saved function parameter defaults for '{name}'.")
+                self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
+                return
+            except Exception as e:
+                QMessageBox.warning(self, "Save Error", f"Failed to save function: {e}")
+                return
+
         try:
             self.engine.save_named_query(
                 query_id=qid,
@@ -862,6 +954,7 @@ class CypherStudioMixin:
                 return
             desc = in_desc.text().strip()
             target_stream = combo_streams.currentData()
+            cypher_text = self.txt_cypher_input.toPlainText().strip()
             params = {}
             for p_name, input_widget in self.param_inputs.items():
                 val = input_widget.text().strip()
@@ -889,8 +982,13 @@ class CypherStudioMixin:
     def _on_edit_query_details(self):
         q = getattr(self, "_current_selected_query", None)
         if not q:
-            QMessageBox.information(self, "Notice", "Please select a query from the dropdown to edit its details.")
+            QMessageBox.information(self, "Notice", "Please select a query or function from the dropdown to edit its details.")
             return
+
+        if q.get("is_function"):
+            self._edit_function_details(q)
+            return
+
         dlg = QDialog(self)
         dlg.setWindowTitle(f"Edit Query: {q.get('name')}")
         f = QFormLayout(dlg)
@@ -943,10 +1041,138 @@ class CypherStudioMixin:
             except Exception as e:
                 QMessageBox.warning(self, "Error", f"Failed to update query: {e}")
 
+    def _edit_function_details(self, q: Dict[str, Any]):
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"Edit Function: {q.get('name')}")
+        dlg.resize(540, 520)
+        f = QFormLayout(dlg)
+
+        in_name = QLineEdit(q.get("name", ""))
+        f.addRow("Function Name:", in_name)
+
+        combo_streams = QComboBox()
+        streams = self.engine.get_schema_streams()
+        curr_sid = q.get("stream_id")
+        selected_idx = 0
+        for idx, s in enumerate(streams):
+            combo_streams.addItem(f"{s.get('icon', '⚡')} {s['name']}", s["id"])
+            if curr_sid and s["id"] == curr_sid:
+                selected_idx = idx
+        combo_streams.setCurrentIndex(selected_idx)
+        f.addRow("Schema Stream:", combo_streams)
+
+        in_desc = QLineEdit(q.get("description", ""))
+        f.addRow("Description:", in_desc)
+
+        combo_impl = QComboBox()
+        combo_impl.addItem("Cypher Snippet", "cypher")
+        combo_impl.addItem("Python Handler", "python")
+        curr_impl = str(q.get("implementation_type") or "cypher").lower()
+        combo_impl.setCurrentIndex(0 if curr_impl == "cypher" else 1)
+        f.addRow("Implementation Type:", combo_impl)
+
+        txt_cypher = QTextEdit(q.get("definition_cypher", ""))
+        txt_cypher.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;")
+        txt_cypher.setMaximumHeight(100)
+        f.addRow("Cypher Definition:", txt_cypher)
+
+        in_py_handler = QLineEdit(q.get("python_handler", ""))
+        f.addRow("Python Handler:", in_py_handler)
+
+        def update_impl_visibility():
+            is_cypher = combo_impl.currentData() == "cypher"
+            txt_cypher.setEnabled(is_cypher)
+            in_py_handler.setEnabled(not is_cypher)
+        combo_impl.currentIndexChanged.connect(lambda: update_impl_visibility())
+        update_impl_visibility()
+
+        txt_params = QTextEdit(json.dumps(q.get("params", {}), indent=2))
+        txt_params.setMaximumHeight(80)
+        txt_params.setStyleSheet("font-family: monospace; font-size: 10px; background-color: #111827; color: #E5E7EB;")
+        f.addRow("Parameters Schema (JSON):", txt_params)
+
+        txt_returns = QTextEdit(json.dumps(q.get("returns", {}), indent=2))
+        txt_returns.setMaximumHeight(80)
+        txt_returns.setStyleSheet("font-family: monospace; font-size: 10px; background-color: #111827; color: #E5E7EB;")
+        f.addRow("Returns Schema (JSON):", txt_returns)
+
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        f.addRow(btns)
+
+        if dlg.exec() == QDialog.Accepted:
+            name = in_name.text().strip()
+            if not name:
+                QMessageBox.warning(self, "Validation", "Function name cannot be empty.")
+                return
+            desc = in_desc.text().strip()
+            target_stream = combo_streams.currentData()
+            impl_type = combo_impl.currentData()
+            cypher_body = txt_cypher.toPlainText().strip()
+            py_handler = in_py_handler.text().strip()
+            try:
+                params_obj = json.loads(txt_params.toPlainText().strip() or "{}")
+            except Exception as pe:
+                QMessageBox.warning(self, "JSON Error", f"Invalid parameters JSON: {pe}")
+                return
+            try:
+                returns_obj = json.loads(txt_returns.toPlainText().strip() or "{}")
+            except Exception as re_err:
+                QMessageBox.warning(self, "JSON Error", f"Invalid returns JSON: {re_err}")
+                return
+
+            try:
+                self.engine.save_query_function(
+                    func_id=q["id"],
+                    name=name,
+                    description=desc,
+                    implementation_type=impl_type,
+                    cypher=cypher_body,
+                    python_handler=py_handler,
+                    params=params_obj,
+                    returns=returns_obj,
+                    operates_on=q.get("operates_on"),
+                    returns_type=q.get("returns_type"),
+                    stream_id=target_stream,
+                )
+                self._populate_schema_queries(default_stream=target_stream)
+                for i in range(self.combo_cypher_templates.count()):
+                    qdata = self.combo_cypher_templates.itemData(i)
+                    if qdata and qdata.get("id") == q["id"]:
+                        self.combo_cypher_templates.setCurrentIndex(i)
+                        break
+                self.lbl_cypher_status.setText(f"✓ Updated QueryFunction '{name}'.")
+                self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
+                if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
+                    self.load_graph_data(mode="schema")
+            except Exception as e:
+                QMessageBox.warning(self, "Error", f"Failed to update function: {e}")
+
     def _on_delete_query(self):
         q = getattr(self, "_current_selected_query", None)
         if not q:
             return
+
+        if q.get("is_function"):
+            resp = QMessageBox.question(
+                self,
+                "Delete Function",
+                f"Are you sure you want to delete QueryFunction node '{q.get('name')}' ({q.get('id')}) from SQLite?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if resp == QMessageBox.Yes:
+                self.engine.delete_query_function(q["id"])
+                self._current_selected_query = None
+                self.txt_cypher_input.clear()
+                self._populate_schema_queries()
+                self.lbl_cypher_status.setText(f"✓ Deleted QueryFunction node '{q.get('name')}'.")
+                self.lbl_cypher_status.setStyleSheet("color: #EF4444; font-size: 11px;")
+                if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
+                    self.load_graph_data(mode="schema")
+            return
+
         resp = QMessageBox.question(
             self,
             "Delete Query",

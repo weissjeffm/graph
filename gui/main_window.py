@@ -648,7 +648,7 @@ class GraphExplorerApp(
                            (
                                id IN (
                                    SELECT target_id FROM edges
-                                   WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'depends_on')
+                                   WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_function', 'depends_on')
                                )
                                OR id IN (
                                    SELECT target_id FROM edges
@@ -665,9 +665,9 @@ class GraphExplorerApp(
                 ).fetchall()
             else:
                 if show_prim:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary');"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction');"
                 else:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'Type', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary') OR (type = 'ValueType' AND (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0));"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type IN ('NodeType', 'RelationType', 'DerivedRelation', 'Type', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction') OR (type = 'ValueType' AND (json_extract(properties, '$.primitive') IS NULL OR json_extract(properties, '$.primitive') = 0));"
                 node_rows = self.engine.conn.execute(sql_nodes).fetchall()
         elif mode == "data":
             show_msgs = getattr(self, "chk_show_messages", None) is not None and self.chk_show_messages.isChecked()
@@ -678,7 +678,7 @@ class GraphExplorerApp(
                     sql_nodes = f"""
                         SELECT id, type, name, properties FROM nodes
                         WHERE type IN ({placeholders})
-                          AND type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary')
+                          AND type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction')
                           AND (? OR type != 'Message');
                     """
                     node_rows = self.engine.conn.execute(sql_nodes, core_types + [1 if show_msgs else 0]).fetchall()
@@ -687,9 +687,9 @@ class GraphExplorerApp(
             else:
                 # "🌐 All Streams (Overview)"
                 if show_msgs:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary');"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction');"
                 else:
-                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'DataStream', 'Message', 'NamedQuery', 'PathSummary');"
+                    sql_nodes = "SELECT id, type, name, properties FROM nodes WHERE type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'DataStream', 'Message', 'NamedQuery', 'PathSummary', 'QueryFunction');"
                 node_rows = self.engine.conn.execute(sql_nodes).fetchall()
         else:  # "all"
             if stream_id:
@@ -718,7 +718,7 @@ class GraphExplorerApp(
             if mode == "schema":
                 sql_b = """
                     WITH stream_types AS (
-                        SELECT target_id AS id FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation')
+                        SELECT target_id AS id FROM edges WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_function')
                     ),
                     core AS (
                         SELECT id FROM stream_types
@@ -734,7 +734,7 @@ class GraphExplorerApp(
                     JOIN nodes n ON (n.id = CASE WHEN e.source_id IN (SELECT id FROM stream_types) THEN e.target_id ELSE e.source_id END)
                     WHERE (e.source_id IN (SELECT id FROM stream_types) OR e.target_id IN (SELECT id FROM stream_types))
                       AND n.id NOT IN (SELECT id FROM core)
-                      AND n.type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type')
+                      AND n.type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'QueryFunction')
                       AND (? OR (json_extract(n.properties, '$.primitive') IS NULL OR json_extract(n.properties, '$.primitive') = 0));
                 """
                 b_rows = self.engine.conn.execute(sql_b, (stream_id, stream_id, 1 if show_prim else 0)).fetchall()
@@ -763,7 +763,7 @@ class GraphExplorerApp(
                     JOIN nodes n ON (n.id = CASE WHEN e.source_id IN (SELECT id FROM core) THEN e.target_id ELSE e.source_id END)
                     WHERE (e.source_id IN (SELECT id FROM core) OR e.target_id IN (SELECT id FROM core))
                       AND n.id NOT IN (SELECT id FROM core)
-                      AND n.type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery', 'PathSummary')
+                      AND n.type NOT IN ('Type', 'NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'SchemaStream', 'NamedQuery', 'PathSummary', 'QueryFunction')
                       AND (? OR n.type != 'Message');
                 """
                 b_rows = self.engine.conn.execute(sql_b, core_types + [1 if show_msgs else 0]).fetchall()

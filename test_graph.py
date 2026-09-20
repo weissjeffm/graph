@@ -3409,6 +3409,38 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("person_id", win.param_inputs)
         self.assertIn("max_distance", win.param_inputs)
         self.assertIn("CALL family.blood_relatives", win.txt_cypher_input.toPlainText())
+        # Function definition panel must be visible and display underlying Cypher snippet
+        self.assertFalse(win.box_func_def.isHidden())
+        self.assertIn("Cypher", win.lbl_func_type.text())
+        self.assertIn("child_of", win.txt_func_body.toPlainText())
+
+        # Metamodel Canvas Schema Mode must display QueryFunction nodes
+        win.load_graph_data(mode="schema")
+        self.assertIn("func_family_blood_relatives", win.node_items_map)
+        self.assertIn("func_calendar_upcoming", win.node_items_map)
+        qf_item = win.node_items_map["func_family_blood_relatives"]
+        self.assertEqual(qf_item.node_type, "QueryFunction")
+        win.close()
+
+        # Test save_query_function and delete_query_function
+        test_fid = self.engine.save_query_function(
+            func_id="func_test_custom",
+            name="test.custom",
+            description="Test custom function",
+            implementation_type="cypher",
+            cypher="MATCH (n:Person) RETURN n LIMIT 1",
+            params={"limit": {"type": "integer", "default": 1}},
+            returns={"person": {"type": "Person"}},
+            stream_id="stream_schema_people_and_family_v1",
+        )
+        self.assertEqual(test_fid, "func_test_custom")
+        saved_f = self.engine.get_query_function_by_name("test.custom")
+        self.assertIsNotNone(saved_f)
+        self.assertEqual(saved_f["description"], "Test custom function")
+
+        # Clean up
+        self.assertTrue(self.engine.delete_query_function("func_test_custom"))
+        self.assertIsNone(self.engine.get_query_function_by_name("test.custom"))
 
 
 if __name__ == "__main__":

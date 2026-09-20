@@ -31,6 +31,7 @@ TYPE_COLORS = {
     "RelationType": QColor("#F43F5E"),  # Rose
     "DerivedRelation": QColor("#A855F7"),  # Purple-Pink
     "ValueType": QColor("#F59E0B"),  # Amber
+    "QueryFunction": QColor("#0284C7"),  # Sky Blue / Function
 }
 DEFAULT_NODE_COLOR = QColor("#6B7280")  # Neutral Grey
 

@@ -1523,6 +1523,91 @@ class GraphEngine:
         self.conn.commit()
         return True
 
+    def save_query_function(
+        self,
+        func_id: Optional[str],
+        name: str,
+        description: str,
+        implementation_type: str = "cypher",
+        cypher: str = "",
+        python_handler: str = "",
+        params: Optional[dict] = None,
+        returns: Optional[dict] = None,
+        operates_on: Optional[List[str]] = None,
+        returns_type: Optional[List[str]] = None,
+        stream_id: Optional[str] = None,
+    ) -> str:
+        """Saves a QueryFunction as a first-class node in SQLite and updates semantic schema edges."""
+        if not stream_id:
+            streams = [r[0] for r in self.conn.execute("SELECT id FROM nodes WHERE type = 'SchemaStream' ORDER BY id;").fetchall()]
+            stream_id = streams[0] if streams else "stream_schema_core"
+
+        f_name = name.strip() or "Unnamed Function"
+        f_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", f_name.lower()).strip("_")
+        stream_slug = stream_id.replace("stream_schema_", "").replace("stream_", "")
+        fid = func_id or f"func_{stream_slug}_{f_slug}"
+
+        props = {
+            "name": f_name,
+            "description": description or "",
+            "implementation_type": implementation_type or "cypher",
+            "cypher": cypher or "",
+            "python_handler": python_handler or "",
+            "params": params or {},
+            "returns": returns or {},
+            "stream_id": stream_id,
+        }
+        self.upsert_node(
+            node_id=fid,
+            node_type="QueryFunction",
+            name=f_name,
+            properties=props,
+        )
+
+        # Update defines_function edge from owning stream
+        self.conn.execute(
+            "DELETE FROM edges WHERE target_id = ? AND relation = 'defines_function';",
+            (fid,),
+        )
+        self.upsert_edge(
+            source_id=stream_id,
+            target_id=fid,
+            relation="defines_function",
+            properties={"stream_id": stream_id},
+        )
+
+        # Update operates_on edges if provided
+        if operates_on is not None:
+            self.conn.execute(
+                "DELETE FROM edges WHERE source_id = ? AND relation = 'operates_on';",
+                (fid,),
+            )
+            for t_name in operates_on:
+                t_node = self.conn.execute("SELECT id FROM nodes WHERE (name = ? OR id = ?) AND type IN ('NodeType', 'Type');", (t_name, t_name)).fetchone()
+                if t_node:
+                    self.upsert_edge(fid, t_node["id"], "operates_on")
+
+        # Update returns_type edges if provided
+        if returns_type is not None:
+            self.conn.execute(
+                "DELETE FROM edges WHERE source_id = ? AND relation = 'returns_type';",
+                (fid,),
+            )
+            for r_name in returns_type:
+                r_node = self.conn.execute("SELECT id FROM nodes WHERE (name = ? OR id = ?) AND type IN ('NodeType', 'ValueType', 'Type');", (r_name, r_name)).fetchone()
+                if r_node:
+                    self.upsert_edge(fid, r_node["id"], "returns_type")
+
+        self.conn.commit()
+        return fid
+
+    def delete_query_function(self, func_id: str) -> bool:
+        """Deletes a QueryFunction node and its incident edges from SQLite."""
+        self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (func_id, func_id))
+        self.conn.execute("DELETE FROM nodes WHERE id = ?;", (func_id,))
+        self.conn.commit()
+        return True
+
     def save_path_summary(
         self,
         summary_id: Optional[str],
