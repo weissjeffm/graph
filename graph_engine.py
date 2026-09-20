@@ -1839,12 +1839,14 @@ class GraphEngine:
             "stream_icon": row["stream_icon"] or "⚡",
         }
 
-    def get_callable_functions_schema(self) -> List[Dict[str, Any]]:
+    def get_callable_functions_schema(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Exports all registered QueryFunctions in OpenAI / Claude / Gemini compatible tool-calling schema format.
         Useful for feeding directly into LLMs for text-to-query reasoning.
         """
         funcs = self.get_query_functions()
+        if stream_id:
+            funcs = [f for f in funcs if f.get("stream_id") == stream_id]
         tool_schemas = []
         for f in funcs:
             properties_schema = {}

@@ -61,6 +61,7 @@ class AgentGraphHarness:
             "included_streams": all_stream_ids,
             "node_types": {},
             "relations": {},
+            "functions": {},
         }
 
         for sid in all_stream_ids:
@@ -91,7 +92,29 @@ class AgentGraphHarness:
                     "symmetric": props.get("symmetric", False),
                 }
 
+            f_sql = """
+                SELECT n.name, n.properties FROM edges e
+                JOIN nodes n ON e.target_id = n.id
+                WHERE e.source_id = ? AND e.relation = 'defines_function';
+            """
+            for r in self.engine.conn.execute(f_sql, (sid,)).fetchall():
+                props = json.loads(r["properties"] or "{}")
+                result["functions"][r["name"]] = {
+                    "defined_by": sid,
+                    "description": props.get("description", ""),
+                    "params": props.get("params", {}),
+                    "returns": props.get("returns", {}),
+                    "example_call": props.get("example_call", ""),
+                }
+
         return result
+
+    def get_callable_tools(self, stream_id: str = None) -> List[Dict[str, Any]]:
+        """
+        Returns JSON tool calling schemas directly from QueryFunction graph nodes,
+        compatible with OpenAI, Anthropic, and Gemini function calling interfaces.
+        """
+        return self.engine.get_callable_functions_schema(stream_id=stream_id)
 
     def execute_cypher(self, query: str) -> Dict[str, Any]:
         """
@@ -122,6 +145,8 @@ def main():
     parser = argparse.ArgumentParser(description="Agent Graph Query Harness CLI")
     parser.add_argument("--db", default=DEFAULT_DB, help="Path to SQLite property graph database")
     parser.add_argument("--list-streams", action="store_true", help="List all available SchemaStreams")
+    parser.add_argument("--list-functions", action="store_true", help="List all callable QueryFunctions")
+    parser.add_argument("--get-tools", action="store_true", help="Export LLM tool definitions for all functions")
     parser.add_argument("--get-schema", metavar="STREAM_ID", help="Fetch schema for a specific stream ID")
     parser.add_argument("--query", metavar="CYPHER", help="Execute a Cypher query")
 
@@ -131,6 +156,12 @@ def main():
     if args.list_streams:
         streams = harness.list_streams()
         print(json.dumps(streams, indent=2))
+    elif args.list_functions:
+        funcs = harness.engine.get_query_functions()
+        print(json.dumps(funcs, indent=2))
+    elif args.get_tools:
+        tools = harness.get_callable_tools()
+        print(json.dumps(tools, indent=2))
     elif args.get_schema:
         schema = harness.get_schema(args.get_schema)
         print(json.dumps(schema, indent=2))
