@@ -310,7 +310,7 @@ class InspectorMixin:
         except Exception:
             pass
 
-    def _on_node_selected(self, node_item: Optional[NodeItem]):
+    def _on_node_selected(self, node_item: Optional[NodeItem], switch_tab: bool = True):
         self.selected_node_item = node_item
         self.selected_edge_item = None
         for item in self.scene.items():
@@ -326,7 +326,8 @@ class InspectorMixin:
         self.lbl_no_selection.setVisible(False)
         self.inspector_node_tabs.setVisible(True)
         self.group_edge_editor.setVisible(False)
-        self.right_panel.setCurrentIndex(0)
+        if switch_tab and hasattr(self, "right_panel"):
+            self.right_panel.setCurrentIndex(0)
 
         self.lbl_node_display_title.setText(node_item.name)
         self.edit_node_id.setText(node_item.node_id)
@@ -455,7 +456,7 @@ class InspectorMixin:
             if added:
                 self._on_node_selected(self.selected_node_item)
 
-    def _on_edge_selected(self, edge_item: Optional[EdgeItem]):
+    def _on_edge_selected(self, edge_item: Optional[EdgeItem], switch_tab: bool = True):
         self.selected_edge_item = edge_item
         self.selected_node_item = None
         for item in self.scene.items():
@@ -471,7 +472,8 @@ class InspectorMixin:
         self.lbl_no_selection.setVisible(False)
         self.group_edge_editor.setVisible(True)
         self.inspector_node_tabs.setVisible(False)
-        self.right_panel.setCurrentIndex(0)
+        if switch_tab and hasattr(self, "right_panel"):
+            self.right_panel.setCurrentIndex(0)
 
         if edge_item.source_node == edge_item.target_node:
             self.lbl_edge_endpoints.setText(f"[{edge_item.source_node.name}] ➰ (Self Loop)")
@@ -775,6 +777,21 @@ class InspectorMixin:
     def _on_neighbor_selection_changed(self):
         items = self.list_neighbors.selectedItems()
         self.btn_del_neighbor.setEnabled(len(items) > 0)
+        if not items:
+            return
+        item = items[0]
+        other_id = item.data(Qt.UserRole)
+        edge_id = item.data(Qt.UserRole + 1)
+        rel = item.data(Qt.UserRole + 2)
+        src_id = item.data(Qt.UserRole + 3)
+        tgt_id = item.data(Qt.UserRole + 4)
+
+        if hasattr(self, "reveal_edge_on_canvas"):
+            edge = self.reveal_edge_on_canvas(
+                edge_id=edge_id, source_id=src_id, target_id=tgt_id, relation=rel, select=True, switch_tab=False
+            )
+            if not edge and hasattr(self, "reveal_node_on_canvas"):
+                self.reveal_node_on_canvas(other_id, select=True, switch_tab=False)
 
     def _on_delete_neighbor_clicked(self):
         items = self.list_neighbors.selectedItems()

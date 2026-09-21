@@ -45,13 +45,20 @@ from .cypher_studio import CypherStudioMixin
 from .dialogs import DialogsMixin
 from .inspector import InspectorMixin
 from .items import EdgeItem, NodeItem
+from .search import SearchMixin
 from .spreading import SpreadingActivationMixin
 from .topology import TopologyMixin
 from .view import GraphView
 
 
 class GraphExplorerApp(
-    QMainWindow, InspectorMixin, CypherStudioMixin, SpreadingActivationMixin, DialogsMixin, TopologyMixin
+    QMainWindow,
+    InspectorMixin,
+    CypherStudioMixin,
+    SpreadingActivationMixin,
+    DialogsMixin,
+    TopologyMixin,
+    SearchMixin,
 ):
     """Main Application Window with Interactive Graph Editing."""
 
@@ -396,7 +403,11 @@ class GraphExplorerApp(
         self.tab_inspector = self._build_inspector_tab()
         self.right_panel.addTab(self.tab_inspector, "Inspector")
 
-        # Tab 2: Spreading Activation
+        # Tab 2: Search
+        self.tab_search = self._build_search_tab()
+        self.right_panel.addTab(self.tab_search, "Search")
+
+        # Tab 3: Spreading Activation
         self.tab_activation = self._build_activation_tab()
         self.right_panel.addTab(self.tab_activation, "Spreading Activation")
 
@@ -1112,11 +1123,11 @@ class GraphExplorerApp(
             if isinstance(item, EdgeItem):
                 item.update()
 
-    def _select_and_center_node(self, node: NodeItem) -> bool:
+    def _select_and_center_node(self, node: NodeItem, switch_tab: bool = True) -> bool:
         """Selects, inspects, and centers viewport on the given node."""
         self.scene.clearSelection()
         node.setSelected(True)
-        self._on_node_selected(node)
+        self._on_node_selected(node, switch_tab=switch_tab)
         self.view.centerOn(node)
         return True
 
@@ -1124,34 +1135,9 @@ class GraphExplorerApp(
         query = self.search_input.text().strip()
         if not query:
             return
-        results = self.engine.search_fts(query, limit=10)
-        if results:
-            for r in results:
-                target_id = r["id"]
-                node = self.node_items_map.get(target_id)
-                if node:
-                    return self._select_and_center_node(node)
-                # If target is collapsed inside a hub cluster, expand it!
-                for hub_id, cids in list(self.collapsed_clusters.items()):
-                    if target_id in cids:
-                        self.expand_node(hub_id)
-                        node = self.node_items_map.get(target_id)
-                        if node:
-                            return self._select_and_center_node(node)
-                # If target exists in DB but not in current stream, switch to All Streams
-                if self.stream_combo.currentIndex() != 0:
-                    self.stream_combo.setCurrentIndex(0)
-                    node = self.node_items_map.get(target_id)
-                    if node:
-                        return self._select_and_center_node(node)
-                    for hub_id, cids in list(self.collapsed_clusters.items()):
-                        if target_id in cids:
-                            self.expand_node(hub_id)
-                            node = self.node_items_map.get(target_id)
-                            if node:
-                                return self._select_and_center_node(node)
-        if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
-            QMessageBox.information(self, "Search", f"No matching node found for: '{query}'")
+        if hasattr(self, "right_panel") and hasattr(self, "tab_search"):
+            self.right_panel.setCurrentWidget(self.tab_search)
+            self._run_search(query)
 
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()

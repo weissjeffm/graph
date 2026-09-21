@@ -3803,6 +3803,98 @@ Here are the revised hitchhiker guide sections.
 
         win.close()
 
+    def test_66_search_tab_and_canvas_selection(self):
+        """Verifies dedicated Search tab, exact-match ranking, and universal canvas selection/pull-in."""
+        from PySide6.QtWidgets import QApplication
+
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        # 1. Verify dedicated Search Tab in right panel
+        self.assertTrue(hasattr(win, "tab_search"), "GraphExplorerApp must have tab_search")
+        search_tab_idx = -1
+        for i in range(win.right_panel.count()):
+            if win.right_panel.tabText(i) == "Search":
+                search_tab_idx = i
+                break
+        self.assertGreaterEqual(search_tab_idx, 0, "Right panel must contain 'Search' tab")
+
+        # 2. Test search execution with exact-match prioritization
+        win.right_panel.setCurrentWidget(win.tab_search)
+        win._run_search("Jeff")
+        self.assertIsNotNone(win._last_search_result)
+        self.assertGreater(len(win._last_search_result.rows), 0, "Search for 'Jeff' should return results")
+        first_row = win._last_search_result.rows[0]["n"]
+        # Exact match (name='Jeff' or id='Jeff') should be at the top
+        self.assertTrue(
+            first_row["name"].lower() == "jeff" or first_row["id"].lower() == "jeff",
+            f"First match should be exact match, got: {first_row}",
+        )
+
+        # 3. Test universal canvas pull-in for unrendered node
+        # Find a node in DB that is not currently rendered on canvas
+        unrendered_id = None
+        db_node_ids = [r[0] for r in win.engine.conn.execute("SELECT id FROM nodes LIMIT 200;").fetchall()]
+        for nid in db_node_ids:
+            if nid not in win.node_items_map:
+                unrendered_id = nid
+                break
+
+        if unrendered_id:
+            revealed = win.reveal_node_on_canvas(unrendered_id, select=True, switch_tab=False)
+            self.assertIsNotNone(revealed, f"Should reveal unrendered node {unrendered_id}")
+            self.assertIn(unrendered_id, win.node_items_map)
+            self.assertTrue(revealed.isSelected())
+            # Active tab should remain on Search tab (index 1), not forcibly changed to Inspector (index 0)
+            self.assertEqual(win.right_panel.currentIndex(), search_tab_idx)
+
+        # 4. Test selecting row in Search results table updates canvas selection
+        if win.table_search_results.rowCount() > 1:
+            win.table_search_results.selectRow(1)
+            selected_node = win.selected_node_item
+            expected_id = win._last_search_result.rows[1]["n"]["id"]
+            self.assertIsNotNone(selected_node)
+            self.assertEqual(selected_node.node_id, expected_id)
+
+        # 5. Test top toolbar search routing
+        win.search_input.setText("Serena")
+        win._on_search()
+        self.assertEqual(win.right_panel.currentWidget(), win.tab_search)
+        self.assertGreater(win.table_search_results.rowCount(), 0)
+
+        # 6. Test Inspector Neighbors tab selection canvas reveal
+        # Select a node that has neighbors
+        node_with_nbrs = None
+        for nid, n_item in win.node_items_map.items():
+            db_cnt = win.engine.conn.execute(
+                "SELECT COUNT(*) FROM edges WHERE source_id = ? OR target_id = ?;", (nid, nid)
+            ).fetchone()[0]
+            if db_cnt > 0:
+                node_with_nbrs = n_item
+                break
+
+        if node_with_nbrs:
+            win._on_node_selected(node_with_nbrs, switch_tab=True)
+            self.assertGreater(win.list_neighbors.count(), 0)
+            win.list_neighbors.setCurrentRow(0)
+            # Neighbor selection should highlight/select without closing Inspector
+            self.assertEqual(win.right_panel.currentIndex(), 0)
+
+        # 7. Test Cypher Studio results selection canvas reveal
+        win.right_panel.setCurrentWidget(win.tab_cypher)
+        win.txt_cypher_input.setText("MATCH (n:Person) RETURN n LIMIT 3")
+        win._on_run_cypher()
+        self.assertGreater(win.table_cypher_results.rowCount(), 0)
+        win.table_cypher_results.selectRow(0)
+        studio_selected_id = win._last_cypher_result.rows[0]["n"]["id"]
+        self.assertIn(studio_selected_id, win.node_items_map)
+        self.assertTrue(win.node_items_map[studio_selected_id].isSelected())
+
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

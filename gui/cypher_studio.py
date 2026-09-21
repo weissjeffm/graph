@@ -7,7 +7,7 @@ import re
 from typing import Any, Dict, List, Optional, Set
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor, QPalette
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSplitter,
     QTableWidget,
-    QTableWidgetItem,
     QTabWidget,
     QTextEdit,
     QVBoxLayout,
@@ -734,27 +733,8 @@ class CypherStudioMixin:
                 f"-- Expanded Cypher:\n// {res.expanded_cypher}\n\n-- Compiled SQLite SQL:\n{res.compiled_sql}"
             )
 
-            # Populate Results Table
-            cols = res.columns
-            self.table_cypher_results.clear()
-            self.table_cypher_results.setColumnCount(len(cols))
-            self.table_cypher_results.setHorizontalHeaderLabels(cols)
-            self.table_cypher_results.setRowCount(len(res.rows))
-
-            for row_idx, row in enumerate(res.rows):
-                for col_idx, col_name in enumerate(cols):
-                    val = row.get(col_name)
-                    if isinstance(val, dict):
-                        display_str = f"[{val.get('type', '')}] {val.get('name', val.get('id', ''))}"
-                    elif val is None:
-                        display_str = "null"
-                    else:
-                        display_str = str(val)
-                    item = QTableWidgetItem(display_str)
-                    item.setForeground(QBrush(QColor("#F8FAFC")))
-                    self.table_cypher_results.setItem(row_idx, col_idx, item)
-
-            self.table_cypher_results.resizeColumnsToContents()
+            # Populate Results Table (shared helper)
+            self._populate_results_table(self.table_cypher_results, res)
             self.lbl_cypher_status.setText(f"✓ {len(res.rows)} rows returned in {res.execution_time_ms:.2f}ms")
             self.lbl_cypher_status.setStyleSheet("color: #34D399; font-weight: bold; font-size: 11px;")
             self.tabs_cypher_out.setCurrentIndex(0)  # switch to Results table
@@ -829,27 +809,7 @@ class CypherStudioMixin:
         self.lbl_cypher_status.setStyleSheet("color: #34D399; font-weight: bold; font-size: 11px;")
 
     def _on_cypher_row_selected(self):
-        selected_rows = self.table_cypher_results.selectionModel().selectedRows()
-        if not selected_rows or not self._last_cypher_result:
-            return
-        row_idx = selected_rows[0].row()
-        if row_idx < len(self._last_cypher_result.rows):
-            row_data = self._last_cypher_result.rows[row_idx]
-            focus_item = None
-            for col_val in row_data.values():
-                if isinstance(col_val, dict) and "id" in col_val:
-                    nitem = self.node_items_map.get(col_val["id"])
-                    if nitem:
-                        focus_item = nitem
-                        break
-            if not focus_item:
-                for col_val in row_data.values():
-                    if isinstance(col_val, str) and col_val in self.node_items_map:
-                        focus_item = self.node_items_map[col_val]
-                        break
-            if focus_item:
-                self.view.centerOn(focus_item)
-                focus_item.setSelected(True)
+        self._on_entity_row_selected(self.table_cypher_results, self._last_cypher_result)
 
     def _on_expand_cypher(self):
         query = self.txt_cypher_input.toPlainText().strip()
