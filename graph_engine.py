@@ -83,20 +83,35 @@ class GraphEngine:
     def migrate_named_queries_to_functions(self):
         """Unifies legacy NamedQuery nodes and defines_query edges into QueryFunction in SQLite."""
         try:
-            self.conn.execute("UPDATE nodes SET type = 'QueryFunction' WHERE type = 'NamedQuery';")
-            self.conn.execute("UPDATE edges SET relation = 'defines_function' WHERE relation = 'defines_query';")
+            legacy_nodes = self.conn.execute("SELECT 1 FROM nodes WHERE type = 'NamedQuery' LIMIT 1;").fetchone()
+            has_idx = self.conn.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='uidx_edges';").fetchone()
+
+            if not legacy_nodes and has_idx:
+                return
+
+            if legacy_nodes:
+                self.conn.execute("UPDATE nodes SET type = 'QueryFunction' WHERE type = 'NamedQuery';")
+
             self.conn.execute("""
-                DELETE FROM edges
-                WHERE id NOT IN (
-                    SELECT min(id)
-                    FROM edges
-                    GROUP BY source_id, target_id, relation, properties
-                );
+                INSERT OR IGNORE INTO edges (source_id, target_id, relation, properties)
+                SELECT source_id, target_id, 'defines_function', properties
+                FROM edges
+                WHERE relation = 'defines_query';
             """)
-            self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uidx_edges ON edges(source_id, target_id, relation, properties);")
+
+            if not has_idx:
+                self.conn.execute("""
+                    DELETE FROM edges
+                    WHERE id NOT IN (
+                        SELECT min(id)
+                        FROM edges
+                        GROUP BY source_id, target_id, relation, properties
+                    );
+                """)
+                self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uidx_edges ON edges(source_id, target_id, relation, properties);")
             self.conn.commit()
         except Exception:
-            pass
+            self.conn.rollback()
 
     def init_schema(self, schema_file: Optional[str] = None):
         """Initializes database schema from schema.sql."""
@@ -148,10 +163,10 @@ class GraphEngine:
 
             old_nodes = self.conn.execute(
                 """
-                SELECT id FROM nodes 
+                SELECT id FROM nodes
                 WHERE json_extract(properties, '$.stream_id') = ?
                    OR id IN (
-                       SELECT target_id FROM edges 
+                       SELECT target_id FROM edges
                        WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary')
                    );
                 """,
@@ -298,13 +313,6 @@ class GraphEngine:
                     properties={"stream_id": stream_id},
                 )
                 edges_count += 1
-                self.upsert_edge(
-                    source_id=stream_id,
-                    target_id=qid,
-                    relation="defines_query",
-                    properties={"stream_id": stream_id},
-                )
-                edges_count += 1
 
             for func in data.get("functions", []):
                 f_name = func.get("name")
@@ -419,10 +427,10 @@ class GraphEngine:
 
             old_nodes = self.conn.execute(
                 """
-                SELECT id FROM nodes 
+                SELECT id FROM nodes
                 WHERE json_extract(properties, '$.stream_id') = ?
                    OR id IN (
-                       SELECT target_id FROM edges 
+                       SELECT target_id FROM edges
                        WHERE source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary')
                    );
                 """,
@@ -843,8 +851,8 @@ class GraphEngine:
         """
         try:
             node_row = self.conn.execute(
-                """SELECT id, name, properties FROM nodes 
-                   WHERE (name = ? OR id = ? OR id = ('node_' || lower(?)) OR id = ('val_' || lower(?)) OR id = ('val_' || replace(lower(?), ' ', '_'))) 
+                """SELECT id, name, properties FROM nodes
+                   WHERE (name = ? OR id = ? OR id = ('node_' || lower(?)) OR id = ('val_' || lower(?)) OR id = ('val_' || replace(lower(?), ' ', '_')))
                      AND type IN ('NodeType', 'Type', 'ValueType') LIMIT 1;""",
                 (type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id, type_name_or_id),
             ).fetchone()
@@ -897,8 +905,8 @@ class GraphEngine:
                             token_snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token_snake).lower().strip("_")
 
                             matched_node = self.conn.execute(
-                                """SELECT name, properties FROM nodes 
-                                   WHERE id = ? OR id = ('val_' || ?) OR id = ('node_' || ?) 
+                                """SELECT name, properties FROM nodes
+                                   WHERE id = ? OR id = ('val_' || ?) OR id = ('node_' || ?)
                                       OR (type IN ('ValueType', 'NodeType', 'Type') AND lower(name) = lower(?)) LIMIT 1;""",
                                 (token_raw, token_snake, token_snake, token_raw),
                             ).fetchone()
@@ -1203,8 +1211,8 @@ class GraphEngine:
                     token_snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token_snake).lower().strip("_")
 
                     matched_node = self.conn.execute(
-                        """SELECT id FROM nodes 
-                           WHERE id = ? OR id = ('val_' || ?) OR id = ('node_' || ?) 
+                        """SELECT id FROM nodes
+                           WHERE id = ? OR id = ('val_' || ?) OR id = ('node_' || ?)
                               OR (type IN ('ValueType', 'NodeType', 'Type') AND lower(name) = lower(?)) LIMIT 1;""",
                         (token_raw, token_snake, token_snake, token_raw),
                     ).fetchone()

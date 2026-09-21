@@ -6,6 +6,7 @@ Usage: python3 init_db.py [db_file]
 
 import os
 import sys
+
 from graph_engine import GraphEngine
 
 DB_FILE = sys.argv[1] if len(sys.argv) > 1 else "graph.db"
@@ -19,7 +20,7 @@ def main():
     engine = GraphEngine(DB_FILE)
     engine.init_schema()
     print("✓ Schema initialized (tables: nodes, edges, nodes_fts).")
-    
+
     print("Loading bootstrap ontology & seed types from schemas/...")
     engine.load_bootstrap_ontology()
     print("✓ Bootstrap ontology loaded.")

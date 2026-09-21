@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from cypher_engine import substitute_cypher_params
+
 from .items import EdgeItem
 
 
@@ -1181,39 +1182,24 @@ class CypherStudioMixin:
         if not q:
             return
 
-        if q.get("is_function"):
-            resp = QMessageBox.question(
-                self,
-                "Delete Function",
-                f"Are you sure you want to delete QueryFunction node '{q.get('name')}' ({q.get('id')}) from SQLite?",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            )
-            if resp == QMessageBox.Yes:
-                self.engine.delete_query_function(q["id"])
-                self._current_selected_query = None
-                self.txt_cypher_input.clear()
-                self._populate_schema_queries()
-                self.lbl_cypher_status.setText(f"✓ Deleted QueryFunction node '{q.get('name')}'.")
-                self.lbl_cypher_status.setStyleSheet("color: #EF4444; font-size: 11px;")
-                if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
-                    self.load_graph_data(mode="schema")
-            return
-
+        name = q.get("name", "query")
+        qid = q.get("id")
         resp = QMessageBox.question(
             self,
-            "Delete Query",
-            f"Are you sure you want to delete query '{q.get('name')}' ({q.get('id')}) from SQLite?",
+            "Delete Query / Function",
+            f"Are you sure you want to delete '{name}' ({qid}) from SQLite?",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
         if resp == QMessageBox.Yes:
-            self.engine.delete_named_query(q["id"])
+            self.engine.delete_query_function(qid)
             self._current_selected_query = None
             self.txt_cypher_input.clear()
             self._populate_schema_queries()
-            self.lbl_cypher_status.setText(f"✓ Deleted query node '{q.get('name')}'.")
+            self.lbl_cypher_status.setText(f"✓ Deleted query/function '{name}'.")
             self.lbl_cypher_status.setStyleSheet("color: #EF4444; font-size: 11px;")
+            if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
+                self.load_graph_data(mode="schema")
 
     def _refresh_macros_list(self):
         self.list_macros.clear()

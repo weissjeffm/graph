@@ -9,6 +9,8 @@ from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsLineItem
 
+from cypher_engine import derive_output_type, get_output_type_icon
+
 from .constants import get_node_type_color
 
 
@@ -61,7 +63,6 @@ class NodeItem(QGraphicsItem):
         prefix = "[External Boundary] " if getattr(self, "is_external_boundary", False) else ""
         if self.node_type == "QueryFunction":
             try:
-                from cypher_engine import derive_output_type, get_output_type_icon
                 ot = derive_output_type(self.properties)
                 icon = get_output_type_icon(ot)
                 tt = f"{prefix}[QueryFunction - {icon} {ot.capitalize()}] {self.name}\nID: {self.node_id}"

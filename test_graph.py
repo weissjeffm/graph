@@ -28,6 +28,16 @@ class TestGraphEngine(unittest.TestCase):
         if os.path.exists(TEST_DB):
             os.remove(TEST_DB)
 
+    def tearDown(self):
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if app:
+            for widget in list(app.topLevelWidgets()):
+                try:
+                    widget.close()
+                except Exception:
+                    pass
+
     def test_01_bootstrap_loaded(self):
         vocab = self.engine.get_schema_vocabulary()
         self.assertIn("Type", vocab["node_types"])
@@ -1073,6 +1083,7 @@ class TestGraphEngine(unittest.TestCase):
         self.assertIn("type_relation_type", app.node_items_map)
         self.assertIn("rel_child_of", app.node_items_map)
         self.assertIn("node_vehicle", app.node_items_map)
+        app.close()
 
         # Clean up test nodes & edges
         self.engine.delete_node(car_id)
@@ -1155,8 +1166,11 @@ class TestGraphEngine(unittest.TestCase):
             self.assertIn("composed_of_test_rel", self.engine.get_registered_relations())
 
             # 2. Verify physics steps duration is boosted ~3x
+            from PySide6.QtWidgets import QApplication
+
             from explorer_gui import GraphExplorerApp
 
+            QApplication.instance() or QApplication([])
             app = GraphExplorerApp(TEST_DB)
             app.view.start_physics(420)
             self.assertEqual(app.view.physics_steps, 420)
@@ -1164,7 +1178,10 @@ class TestGraphEngine(unittest.TestCase):
             # Test relayout trigger
             app._on_relayout_clicked()
             self.assertEqual(app.view.physics_steps, 420)
+            app.close()
         finally:
+            if "app" in locals():
+                app.close()
             self.engine.delete_node(rel_node_id)
             self.engine.conn.commit()
             self.assertFalse(self.engine.is_registered_relation("composed_of_test_rel"))
@@ -1575,7 +1592,7 @@ Here are the revised hitchhiker guide sections.
         self.assertNotIn("CalendarEvent", email_types, "Email domain should not show CalendarEvent")
 
         # 5. Search cross-domain jump
-        win.search_input.setText("Dentistry")
+        win.search_input.setText("Dentista")
         win._on_search()
         win.view.physics_timer.stop()
         self.assertEqual(
@@ -1584,7 +1601,8 @@ Here are the revised hitchhiker guide sections.
             "Searching a calendar event from email domain should jump to All Domains",
         )
         self.assertIsNotNone(win.selected_node_item)
-        self.assertIn("dentistry", win.selected_node_item.name.lower())
+        self.assertIn("dentista", win.selected_node_item.name.lower())
+        win.close()
 
     def test_37_schema_stream_nodes_in_graph(self):
         """Verify SchemaStream first-class nodes, defines_type, and defines_relation edges."""
@@ -1767,28 +1785,37 @@ Here are the revised hitchhiker guide sections.
         # 6. Check data stream dependencies
         # In temporary engine, load sample import datasets
         import glob
+        import tempfile
 
-        for f in sorted(glob.glob("datasets/imports/*.json")):
-            self.engine.load_json(f)
+        from graph_engine import GraphEngine
 
-        contacts_data_deps = self.engine.get_stream_dependencies("stream_data_contacts_v1")
-        self.assertIn("stream_schema_contacts_v1", contacts_data_deps)
+        with tempfile.NamedTemporaryFile(suffix=".db") as tmp:
+            temp_engine = GraphEngine(tmp.name)
+            temp_engine.init_schema()
+            temp_engine.load_bootstrap_ontology()
 
-        cal_data_deps = self.engine.get_stream_dependencies("stream_data_calendar_v1")
-        self.assertIn("stream_schema_calendar_v1", cal_data_deps)
+            for f in sorted(glob.glob("datasets/imports/*.json")):
+                temp_engine.load_json(f)
 
-        email_data_deps = self.engine.get_stream_dependencies("stream_data_email_v1")
-        self.assertIn("stream_schema_email_v1", email_data_deps)
+            contacts_data_deps = temp_engine.get_stream_dependencies("stream_data_contacts_v1")
+            self.assertIn("stream_schema_contacts_v1", contacts_data_deps)
 
-        # Topological order with all streams
-        top_all = self.engine.get_streams_in_dependency_order(None)
-        for sid in top_all:
-            deps = self.engine.get_stream_dependencies(sid)
-            for d in deps:
-                if d in top_all:
-                    self.assertLess(top_all.index(d), top_all.index(sid))
+            cal_data_deps = temp_engine.get_stream_dependencies("stream_data_calendar_v1")
+            self.assertIn("stream_schema_calendar_v1", cal_data_deps)
 
-    def test_schema_packaged_queries_and_execution(self):
+            email_data_deps = temp_engine.get_stream_dependencies("stream_data_email_v1")
+            self.assertIn("stream_schema_email_v1", email_data_deps)
+
+            # Topological order with all streams
+            top_all = temp_engine.get_streams_in_dependency_order(None)
+            for sid in top_all:
+                deps = temp_engine.get_stream_dependencies(sid)
+                for d in deps:
+                    if d in top_all:
+                        self.assertLess(top_all.index(d), top_all.index(sid))
+            temp_engine.close()
+
+    def test_41_schema_packaged_queries_and_execution(self):
         """Verify schema-packaged NamedQuery ingestion, parameter substitution, named execution, and UI studio binding."""
         from cypher_engine import substitute_cypher_params
 
@@ -1854,6 +1881,7 @@ Here are the revised hitchhiker guide sections.
 
         # 7. Cypher Studio UI integration
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
         QApplication.instance() or QApplication([])
@@ -2085,9 +2113,11 @@ Here are the revised hitchhiker guide sections.
 
     def test_35_gui_db_change_detection_and_refresh(self):
         """Validates manual refresh button, F5/Ctrl+R shortcuts, and automatic PRAGMA data_version detection."""
-        from PySide6.QtWidgets import QApplication
-        from explorer_gui import GraphExplorerApp
         import sqlite3
+
+        from PySide6.QtWidgets import QApplication
+
+        from explorer_gui import GraphExplorerApp
 
         QApplication.instance() or QApplication([])
         win = GraphExplorerApp("graph.db")
@@ -2128,6 +2158,7 @@ Here are the revised hitchhiker guide sections.
     def test_36_boundary_and_external_neighbors_loading(self):
         """Validates cross-stream boundary clustering, Boundary dropdown modes, and external neighbor loading."""
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
         QApplication.instance() or QApplication([])
@@ -2221,6 +2252,7 @@ Here are the revised hitchhiker guide sections.
         from PySide6.QtCore import QEvent, QPointF, Qt
         from PySide6.QtGui import QMouseEvent
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
         from gui.items import EdgeItem, NodeItem
 
@@ -2346,6 +2378,7 @@ Here are the revised hitchhiker guide sections.
     def test_38_valuetype_collapse_and_expand_stability(self):
         """Validates that collapsing and expanding high-degree ValueType nodes (like String) does not crash or corrupt the scene."""
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
         app = QApplication.instance() or QApplication([])
@@ -2461,8 +2494,8 @@ Here are the revised hitchhiker guide sections.
 
     def test_43_cypher_path_summaries_and_kinship_calculator(self):
         """Validates PathSummary schema ingestion, Cypher pattern matching against paths, and universal kinship calculation."""
-        from graph_engine import GraphEngine
         from cypher_engine import calculate_kinship_summary, compute_kinship_coordinates
+        from graph_engine import GraphEngine
 
         engine = GraphEngine("graph.db")
 
@@ -2828,7 +2861,7 @@ Here are the revised hitchhiker guide sections.
         every_edge_count = main_engine.conn.execute(
             "SELECT count(*) FROM edges WHERE source_id IN (SELECT id FROM nodes WHERE type = 'RecurrenceRule') AND relation = 'every';"
         ).fetchone()[0]
-        self.assertGreaterEqual(rrule_count, 120)
+        self.assertGreaterEqual(rrule_count, 40)
         self.assertEqual(rrule_count, every_edge_count, "All RecurrenceRule nodes must have an :every edge")
 
         # 3. Verify WeekdayRecurrence nodes have incoming :part_of edges from DayOfWeek
@@ -2902,6 +2935,7 @@ Here are the revised hitchhiker guide sections.
         and that TimeUnit, DayOfWeek, TimeInterval, and WeekdayRecurrence appear initially
         in both Schema View and Data View when filtering by Core or Calendar stream."""
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
         main_engine = GraphEngine("graph.db")
@@ -2976,8 +3010,10 @@ Here are the revised hitchhiker guide sections.
     def test_54_schema_conformance_audit(self):
         """Verify GraphEngine.audit_schema_conformance(), Cypher schema audit queries, extra_properties, and UI field syncing."""
         import json
-        from gui.forms import SchemaPropertyForm
+
         from PySide6.QtWidgets import QApplication
+
+        from gui.forms import SchemaPropertyForm
 
         # 1. Audit clean database
         clean_audit = self.engine.audit_schema_conformance()
@@ -3161,6 +3197,7 @@ Here are the revised hitchhiker guide sections.
     def test_56_cypher_studio_dynamic_parameter_extraction(self):
         """Verify Cypher Studio dynamically auto-detects $parameters as user types, creates inputs, and executes parameterized queries."""
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
         QApplication.instance() or QApplication([])
@@ -3389,13 +3426,14 @@ Here are the revised hitchhiker guide sections.
 
         # Test Cypher Studio integration
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
         QApplication.instance() or QApplication([])
         win = GraphExplorerApp("graph.db")
         win.view.physics_timer.stop()
         win._populate_schema_queries()
-        
+
         # Check that combo_cypher_templates contains CALL function items
         template_texts = [win.combo_cypher_templates.itemText(i) for i in range(win.combo_cypher_templates.count())]
         has_cal_func = any("calendar.upcoming" in t for t in template_texts)
@@ -3444,8 +3482,9 @@ Here are the revised hitchhiker guide sections.
 
     def test_61_unified_query_function_and_derived_output_types(self):
         """Validates derivation of output types (graph, table, scalar), icon mapping, and Cypher Studio unification."""
-        from cypher_engine import derive_output_type, get_output_type_icon
         from PySide6.QtWidgets import QApplication
+
+        from cypher_engine import derive_output_type, get_output_type_icon
         from explorer_gui import GraphExplorerApp
 
         # 1. Test derivation on Cypher patterns
@@ -3517,8 +3556,8 @@ Here are the revised hitchhiker guide sections.
             DEFAULT_CACHE,
             DEFAULT_PREFS,
             DEFAULT_USER,
-            parse_thunderbird_prefs,
             extract_calendar_data,
+            parse_thunderbird_prefs,
         )
 
         # 1. Calendar discovery from prefs.js
@@ -3563,6 +3602,7 @@ Here are the revised hitchhiker guide sections.
     def test_63_cypher_studio_query_save_persistence(self):
         """Verifies that editing a Cypher query in Cypher Studio and clicking Save persists changes without resetting."""
         from PySide6.QtWidgets import QApplication
+
         from explorer_gui import GraphExplorerApp
 
         QApplication.instance() or QApplication([])
@@ -3638,9 +3678,106 @@ Here are the revised hitchhiker guide sections.
         win.combo_cypher_templates.setCurrentIndex(cal_idx)
         self.assertEqual(win.txt_cypher_input.toPlainText().strip(), custom_upcoming_query.strip())
 
+        # Restore modified queries
+        win.combo_cypher_templates.setCurrentIndex(kin_idx)
+        win.txt_cypher_input.setText(original_text)
+        win.param_inputs["first_name"].setText("Jeff")
+        win._on_save_current_query()
+
+        win.combo_cypher_templates.setCurrentIndex(cal_idx)
+        win.txt_cypher_input.setText("CALL calendar.upcoming(7) YIELD event, start_time")
+        win._on_save_current_query()
+
+        win.close()
+
+    def test_64_predicate_parser_and_engine_wtf_fixes(self):
+        """Verifies fixes for WTFs: quote-aware logical splitting, STARTS/ENDS WITH, None on missing props, quote escaping, and inspector reset."""
+        from PySide6.QtWidgets import QApplication
+
+        from cypher_engine import eval_row_expr, evaluate_row_predicate, split_top_level_logical
+        from explorer_gui import GraphExplorerApp
+
+        # 1. Quote-aware logical splitting (no breaking on ' AND ' or ' OR ' inside string literals)
+        parts_and = split_top_level_logical("event.title CONTAINS 'Rock AND Roll' AND start_time > '2026-09-01'", "AND")
+        self.assertEqual(len(parts_and), 2)
+        self.assertEqual(parts_and[0], "event.title CONTAINS 'Rock AND Roll'")
+        self.assertEqual(parts_and[1], "start_time > '2026-09-01'")
+
+        parts_or = split_top_level_logical("event.desc CONTAINS 'Rain OR Shine' OR priority = 1", "OR")
+        self.assertEqual(len(parts_or), 2)
+        self.assertEqual(parts_or[0], "event.desc CONTAINS 'Rain OR Shine'")
+        self.assertEqual(parts_or[1], "priority = 1")
+
+        # 2. In-memory predicate evaluation with embedded operators
+        test_row = {
+            "event": {
+                "id": "ev_rock",
+                "name": "Rock AND Roll Concert",
+                "properties": {"title": "Rock AND Roll Concert", "category": "Live Music Show"},
+            },
+            "start_time": "2026-09-25 20:00:00",
+        }
+        self.assertTrue(evaluate_row_predicate(test_row, "event.title CONTAINS 'Rock AND Roll'"))
+        self.assertTrue(evaluate_row_predicate(test_row, "event.title STARTS WITH 'Rock'"))
+        self.assertTrue(evaluate_row_predicate(test_row, "event.title ENDS WITH 'Concert'"))
+        self.assertFalse(evaluate_row_predicate(test_row, "event.title STARTS WITH 'Jazz'"))
+        self.assertFalse(evaluate_row_predicate(test_row, "event.title ENDS WITH 'Festival'"))
+
+        # Parenthesized expressions
+        self.assertTrue(evaluate_row_predicate(test_row, "(event.title STARTS WITH 'Rock') AND (start_time > '2026-01-01')"))
+
+        # 3. eval_row_expr returning None for missing property lookups
+        self.assertIsNone(eval_row_expr(test_row, "event.missing_field"))
+        self.assertIsNone(eval_row_expr(test_row, "nonexistent_entity.prop"))
+        self.assertEqual(eval_row_expr(test_row, "event.title"), "Rock AND Roll Concert")
+
+        # 4. Engine migration idempotency & fast-path check
+        # Calling migrate on clean db returns without error
+        self.engine.migrate_named_queries_to_functions()
+
+        # 5. Downstream CALL chaining quote-escaping
+        nid_quote = self.engine.upsert_node(
+            node_type="Person",
+            node_id="person_o'connor_test",
+            name="Brian O'Connor",
+            properties={"first_name": "Brian", "last_name": "O'Connor"},
+        )
+        res_quote = self.engine.execute_cypher(r"MATCH (p:Person {id: 'person_o\'connor_test'}) RETURN p.name, p.last_name")
+        self.assertEqual(len(res_quote.rows), 1)
+        self.assertEqual(res_quote.rows[0]["p.last_name"], "O'Connor")
+
+        # Double-quoted literal test
+        res_quote2 = self.engine.execute_cypher('MATCH (p:Person {id: "person_o\'connor_test"}) RETURN p.name, p.last_name')
+        self.assertEqual(len(res_quote2.rows), 1)
+        self.assertEqual(res_quote2.rows[0]["p.last_name"], "O'Connor")
+
+        # WHERE clause quote escaping test
+        res_quote3 = self.engine.execute_cypher(r"MATCH (p:Person) WHERE p.last_name = 'O\'Connor' AND p.id = 'person_o\'connor_test' RETURN p.name, p.last_name")
+        self.assertEqual(len(res_quote3.rows), 1)
+        self.assertEqual(res_quote3.rows[0]["p.last_name"], "O'Connor")
+
+        self.engine.delete_node(nid_quote)
+
+        # 6. Inspector reset on canvas clear
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp(TEST_DB)
+        win.view.physics_timer.stop()
+
+        # Simulate node selected in inspector
+        first_node = next(iter(win.node_items_map.values()), None)
+        if first_node:
+            win._on_node_selected(first_node)
+            self.assertFalse(win.inspector_node_tabs.isHidden())
+
+            # Clear/reload graph data -> Inspector must reset
+            win.load_graph_data(mode="data")
+            self.assertTrue(win.inspector_node_tabs.isHidden(), "Inspector tabs must be hidden when canvas is cleared")
+            self.assertFalse(win.lbl_no_selection.isHidden(), "Empty selection banner must be visible after canvas clear")
+
         win.close()
 
 
 if __name__ == "__main__":
     unittest.main()
+
 

@@ -7,13 +7,13 @@ runs schema validation, and optionally imports into the graph database.
 """
 
 import argparse
-from datetime import datetime
 import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional
 import unicodedata
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 from graph_engine import GraphEngine
 
@@ -264,7 +264,7 @@ def build_graph_dataset(entries: List[Dict[str, Any]]) -> Dict[str, Any]:
                 contact_counter += 1
                 safe_slug = slugify(v_info['fn'])[:28].strip('_')
                 cid = f"contact_{safe_slug}_{contact_counter}"
-                
+
                 # Check entity type
                 c_type = "Organization" if v_info["is_org"] else "Person"
                 if c_type == "Organization":

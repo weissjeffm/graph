@@ -19,8 +19,8 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QGraphicsScene,
-    QHeaderView,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QListWidgetItem,
@@ -493,6 +493,18 @@ class GraphExplorerApp(
             self._check_db_data_version()
         super().changeEvent(event)
 
+    def closeEvent(self, event):
+        """Cleans up background timers, watchers, and database connections on window close."""
+        if hasattr(self, "_db_poll_timer") and self._db_poll_timer.isActive():
+            self._db_poll_timer.stop()
+        if hasattr(self, "_debounce_refresh_timer") and self._debounce_refresh_timer.isActive():
+            self._debounce_refresh_timer.stop()
+        if hasattr(self, "view") and hasattr(self.view, "physics_timer") and self.view.physics_timer.isActive():
+            self.view.physics_timer.stop()
+        if hasattr(self, "engine") and hasattr(self.engine, "conn") and self.engine.conn:
+            self.engine.close()
+        super().closeEvent(event)
+
     def _refresh_inspector_types(self):
         """Refreshes the node type selector in the Inspector dock."""
         if hasattr(self, "edit_node_type") and self.edit_node_type:
@@ -605,6 +617,8 @@ class GraphExplorerApp(
             self.view.physics_timer.stop()
         self.selected_node_item = None
         self.selected_edge_item = None
+        if hasattr(self, "_on_node_selected"):
+            self._on_node_selected(None)
         self.scene.clearSelection()
         self.scene.clear()
         self.node_items_map.clear()
@@ -1096,6 +1110,14 @@ class GraphExplorerApp(
             if isinstance(item, EdgeItem):
                 item.update()
 
+    def _select_and_center_node(self, node: NodeItem) -> bool:
+        """Selects, inspects, and centers viewport on the given node."""
+        self.scene.clearSelection()
+        node.setSelected(True)
+        self._on_node_selected(node)
+        self.view.centerOn(node)
+        return True
+
     def _on_search(self):
         query = self.search_input.text().strip()
         if not query:
@@ -1106,44 +1128,28 @@ class GraphExplorerApp(
                 target_id = r["id"]
                 node = self.node_items_map.get(target_id)
                 if node:
-                    self.scene.clearSelection()
-                    node.setSelected(True)
-                    self._on_node_selected(node)
-                    self.view.centerOn(node)
-                    return
+                    return self._select_and_center_node(node)
                 # If target is collapsed inside a hub cluster, expand it!
                 for hub_id, cids in list(self.collapsed_clusters.items()):
                     if target_id in cids:
                         self.expand_node(hub_id)
                         node = self.node_items_map.get(target_id)
                         if node:
-                            self.scene.clearSelection()
-                            node.setSelected(True)
-                            self._on_node_selected(node)
-                            self.view.centerOn(node)
-                            return
+                            return self._select_and_center_node(node)
                 # If target exists in DB but not in current stream, switch to All Streams
-                combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
-                if combo and combo.currentIndex() != 0:
-                    combo.setCurrentIndex(0)
+                if self.stream_combo.currentIndex() != 0:
+                    self.stream_combo.setCurrentIndex(0)
                     node = self.node_items_map.get(target_id)
                     if node:
-                        self.scene.clearSelection()
-                        node.setSelected(True)
-                        self._on_node_selected(node)
-                        self.view.centerOn(node)
-                        return
+                        return self._select_and_center_node(node)
                     for hub_id, cids in list(self.collapsed_clusters.items()):
                         if target_id in cids:
                             self.expand_node(hub_id)
                             node = self.node_items_map.get(target_id)
                             if node:
-                                self.scene.clearSelection()
-                                node.setSelected(True)
-                                self._on_node_selected(node)
-                                self.view.centerOn(node)
-                                return
-        QMessageBox.information(self, "Search", f"No matching node found for: '{query}'")
+                                return self._select_and_center_node(node)
+        if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+            QMessageBox.information(self, "Search", f"No matching node found for: '{query}'")
 
     def _fit_in_view(self):
         items_rect = self.scene.itemsBoundingRect()
@@ -1161,14 +1167,15 @@ class GraphExplorerApp(
         total_violations = len(unrecognized) + len(unexpected) + len(disallowed)
 
         if total_violations == 0:
-            QMessageBox.information(
-                self,
-                "Schema Conformance Audit",
-                "✅ All nodes and edges conform to registered schemas!\n\n"
-                "• Unrecognized node types: 0\n"
-                "• Unexpected top-level properties: 0\n"
-                "• Disallowed edges: 0",
-            )
+            if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                QMessageBox.information(
+                    self,
+                    "Schema Conformance Audit",
+                    "✅ All nodes and edges conform to registered schemas!\n\n"
+                    "• Unrecognized node types: 0\n"
+                    "• Unexpected top-level properties: 0\n"
+                    "• Disallowed edges: 0",
+                )
             return
 
         dialog = QDialog(self)

@@ -156,10 +156,9 @@ class TopologyMixin:
 
         hx, hy = hub_item.x(), hub_item.y()
         sorted_expand = sorted(list(to_expand), key=sort_key)
-        n_expand = len(sorted_expand)
 
         stream_id = None
-        combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
+        combo = getattr(self, "stream_combo", None)
         if combo:
             stream_id = combo.currentData()
 

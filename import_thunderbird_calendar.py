@@ -15,9 +15,9 @@ import re
 import sqlite3
 import sys
 import unicodedata
+import zoneinfo
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
-import zoneinfo
 
 from icalendar import Calendar, Event, vRecur
 
@@ -135,8 +135,8 @@ def extract_calendar_data(
 
     # 1. Events
     c.execute(f"""
-        SELECT cal_id, id, title, event_start, event_end, event_start_tz, event_end_tz, flags, recurrence_id 
-        FROM cal_events 
+        SELECT cal_id, id, title, event_start, event_end, event_start_tz, event_end_tz, flags, recurrence_id
+        FROM cal_events
         WHERE cal_id IN ({placeholders})
         ORDER BY event_start ASC
     """, cal_ids)
@@ -144,8 +144,8 @@ def extract_calendar_data(
 
     # 2. Properties
     c.execute(f"""
-        SELECT cal_id, item_id, recurrence_id, key, value 
-        FROM cal_properties 
+        SELECT cal_id, item_id, recurrence_id, key, value
+        FROM cal_properties
         WHERE cal_id IN ({placeholders})
     """, cal_ids)
     props_raw = c.fetchall()
@@ -155,8 +155,8 @@ def extract_calendar_data(
 
     # 3. Recurrences
     c.execute(f"""
-        SELECT cal_id, item_id, icalString 
-        FROM cal_recurrence 
+        SELECT cal_id, item_id, icalString
+        FROM cal_recurrence
         WHERE cal_id IN ({placeholders})
     """, cal_ids)
     rec_raw = c.fetchall()
@@ -166,8 +166,8 @@ def extract_calendar_data(
 
     # 4. Alarms
     c.execute(f"""
-        SELECT cal_id, item_id, recurrence_id, icalString 
-        FROM cal_alarms 
+        SELECT cal_id, item_id, recurrence_id, icalString
+        FROM cal_alarms
         WHERE cal_id IN ({placeholders})
     """, cal_ids)
     alarms_raw = c.fetchall()
@@ -177,8 +177,8 @@ def extract_calendar_data(
 
     # 5. Attendees
     c.execute(f"""
-        SELECT cal_id, item_id, recurrence_id, icalString 
-        FROM cal_attendees 
+        SELECT cal_id, item_id, recurrence_id, icalString
+        FROM cal_attendees
         WHERE cal_id IN ({placeholders})
     """, cal_ids)
     attendees_raw = c.fetchall()
@@ -386,7 +386,7 @@ def extract_calendar_data(
                                 "id": int_id,
                                 "type": "TimeInterval",
                                 "name": int_name,
-                                "properties": {"step": interval, "name": int_name},
+                                "properties": {"amount": interval, "unit": unit_name},
                             })
                             add_edge(int_id, unit_id, "has_unit")
                             cadence_target = int_id
@@ -467,7 +467,7 @@ def extract_calendar_data(
                             parts = name.split(None, 1)
                             first = parts[0] if parts else name
                             last = parts[1] if len(parts) > 1 else ""
-                        
+
                         # Preserve contact stream for known contacts
                         is_core = person_id in CANONICAL_PERSON_NAMES
                         person_props = {"name": full_name, "first_name": first, "last_name": last}
@@ -507,6 +507,7 @@ def extract_calendar_data(
         "name": "Fastmail Family Calendars (Thunderbird Cache)",
         "description": "Up-to-date calendar events extracted from Thunderbird cache for Fastmail accounts",
         "stream_id": STREAM_ID,
+        "dependencies": ["stream_schema_calendar_v1"],
         "nodes": nodes,
         "edges": edges,
     }

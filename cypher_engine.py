@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-import re
 import json
+import re
 import sqlite3
 import time
-from datetime import datetime, date, timedelta
+from datetime import date, datetime, timedelta
+from typing import Any, Dict, List, Optional, Set, Tuple
+
 from dateutil import rrule
-from typing import Dict, List, Any, Optional, Tuple, Set
+
 
 class CypherParseError(Exception):
     pass
@@ -44,14 +46,16 @@ def parse_props_dict(props_str: str) -> Dict[str, Any]:
         props_str = props_str[1:-1].strip()
     if not props_str:
         return {}
-    
+
     props = {}
-    pattern = r"([a-zA-Z_][a-zA-Z0-9_]*|'[^']*'|\"[^\"]*\")\s*:\s*('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|-?\d+(?:\.\d+)?|true|false|null)"
+    pattern = r"([a-zA-Z_][a-zA-Z0-9_]*|'[^']*'|\"[^\"]*\")\s*:\s*('(?:\\.|''|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|-?\d+(?:\.\d+)?|true|false|null)"
     for m in re.finditer(pattern, props_str):
         k = m.group(1).strip("'\"")
         raw_val = m.group(2)
-        if raw_val.startswith("'") or raw_val.startswith('"'):
-            val = raw_val[1:-1]
+        if raw_val.startswith("'"):
+            val = raw_val[1:-1].replace(r"\'", "'").replace("''", "'").replace(r"\\", "\\")
+        elif raw_val.startswith('"'):
+            val = raw_val[1:-1].replace(r'\"', '"').replace(r"\\", "\\")
         elif raw_val == "true":
             val = True
         elif raw_val == "false":
@@ -69,13 +73,13 @@ def parse_node_pattern(chunk: str) -> NodePattern:
     chunk = chunk.strip()
     if chunk.startswith("(") and chunk.endswith(")"):
         chunk = chunk[1:-1].strip()
-    
+
     props = {}
     props_match = re.search(r"\{([^}]*)\}", chunk)
     if props_match:
         props = parse_props_dict(props_match.group(0))
         chunk = chunk[:props_match.start()].strip()
-    
+
     var = None
     label = None
     if ":" in chunk:
@@ -94,18 +98,18 @@ def parse_edge_pattern(chunk: str) -> EdgePattern:
         direction = "->"
     elif chunk.startswith("-") and chunk.endswith("-"):
         direction = "-"
-    
+
     inner_match = re.search(r"\[([^\]]*)\]", chunk)
     if not inner_match:
         return EdgePattern(None, None, direction, {})
-    
+
     inner = inner_match.group(1).strip()
     props = {}
     props_match = re.search(r"\{([^}]*)\}", inner)
     if props_match:
         props = parse_props_dict(props_match.group(0))
         inner = inner[:props_match.start()].strip()
-    
+
     # Parse variable-length quantifier e.g. *1..4, *..5, *2, *
     is_var_length = False
     min_hops = 1
@@ -162,7 +166,7 @@ def expand_pattern_macro(query: str, rel_name: str, pattern_str: str, symmetric:
         return query
 
     macro_edge_pat = rf'(?P<src>\([^\)]*\))\s*(?P<arrow1><-|-)\s*\[(?:\s*[a-zA-Z0-9_]*\s*:)?\s*{re.escape(rel_name)}\s*\]\s*(?P<arrow2>->|-)\s*(?P<tgt>\([^\)]*\))'
-    
+
     counter = 0
     def repl(m):
         nonlocal counter
@@ -171,25 +175,25 @@ def expand_pattern_macro(query: str, rel_name: str, pattern_str: str, symmetric:
         arr1 = m.group('arrow1')
         arr2 = m.group('arrow2')
         tgt_str = m.group('tgt').strip()
-        
+
         is_incoming = (arr1 == '<-' and arr2 == '-')
         is_outgoing = (arr1 == '-' and arr2 == '->')
-        
+
         if is_incoming:
             first_pat = np[-1]
             last_pat = np[0]
         else:
             first_pat = np[0]
             last_pat = np[-1]
-            
+
         def merge_node(n_str: str, pat: NodePattern) -> str:
             match = re.match(r'\((?P<v>[a-zA-Z0-9_]*)(?::(?P<l>[a-zA-Z0-9_]+))?(?:\s*\{(?P<p>[^}]*)\})?\)', n_str)
             if not match:
                 return n_str
             v = match.group('v') or ''
-            l = match.group('l') or (pat.label or '')
+            lbl = match.group('l') or (pat.label or '')
             p_str = match.group('p') or ''
-            
+
             merged_props = {}
             if p_str:
                 for part in p_str.split(','):
@@ -200,8 +204,8 @@ def expand_pattern_macro(query: str, rel_name: str, pattern_str: str, symmetric:
                 for k, val in pat.props.items():
                     if k not in merged_props:
                         merged_props[k] = repr(val) if isinstance(val, str) else str(val)
-            
-            label_part = f':{l}' if l else ''
+
+            label_part = f':{lbl}' if lbl else ''
             props_part = ''
             if merged_props:
                 props_part = ' {' + ', '.join(f'{k}: {v}' for k, v in merged_props.items()) + '}'
@@ -209,7 +213,7 @@ def expand_pattern_macro(query: str, rel_name: str, pattern_str: str, symmetric:
 
         new_src = merge_node(src_str, first_pat)
         new_tgt = merge_node(tgt_str, last_pat)
-        
+
         if len(ep) == 1:
             edge = ep[0]
             if is_incoming:
@@ -229,7 +233,7 @@ def expand_pattern_macro(query: str, rel_name: str, pattern_str: str, symmetric:
             else:
                 arr = f'-[:{edge.relation}]-'
             return f'{new_src}{arr}{new_tgt}'
-        
+
         mid_elems = elems[1:-1]
         if is_incoming:
             rev_mid = []
@@ -278,8 +282,19 @@ def split_top_level_commas(text: str) -> List[str]:
     depth_brace = 0
     in_single_quote = False
     in_double_quote = False
-    
-    for ch in text:
+    i = 0
+    n = len(text)
+
+    while i < n:
+        ch = text[i]
+        if (in_single_quote or in_double_quote) and ch == '\\':
+            current.append(text[i:i+2])
+            i += 2
+            continue
+        if in_single_quote and ch == "'" and i + 1 < n and text[i+1] == "'":
+            current.append("''")
+            i += 2
+            continue
         if ch == "'" and not in_double_quote:
             in_single_quote = not in_single_quote
             current.append(ch)
@@ -311,6 +326,7 @@ def split_top_level_commas(text: str) -> List[str]:
             current = []
         else:
             current.append(ch)
+        i += 1
     if current:
         items.append("".join(current).strip())
     return [item for item in items if item]
@@ -330,7 +346,7 @@ class CypherQuery:
 def parse_cypher(cypher_query: str) -> CypherQuery:
     query = CypherQuery()
     q = cypher_query.strip()
-    
+
     clause_kw = ['MATCH', 'UNWIND', 'WHERE', 'RETURN', 'ORDER BY', 'LIMIT', 'SKIP', 'OFFSET']
     in_quote = None
     depth = 0
@@ -344,6 +360,9 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
                 i += 2
                 continue
             elif ch == in_quote:
+                if i + 1 < n and q[i+1] == in_quote:
+                    i += 2
+                    continue
                 in_quote = None
         else:
             if ch in ('"', "'"):
@@ -371,7 +390,7 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
         next_start = matches[idx+1][1] if idx + 1 < len(matches) else len(q)
         content = q[end:next_start].strip()
         sections.append((kw, content))
-    
+
     for kw, content in sections:
         if kw == "MATCH":
             paths_raw = split_top_level_commas(content)
@@ -423,7 +442,7 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
             query.limit = int(content.strip().rstrip(";").strip())
         elif kw in ("SKIP", "OFFSET"):
             query.skip = int(content.strip().rstrip(";").strip())
-            
+
     if not query.paths:
         raise CypherParseError("MATCH clause missing or empty")
     if not query.return_items:
@@ -524,7 +543,7 @@ class CypherCompiler:
     def compile(self, query: CypherQuery) -> Tuple[str, Dict[str, Any]]:
         node_map: Dict[str, NodePattern] = {}
         edge_map: Dict[str, EdgePattern] = {}
-        
+
         # 1. Assign variables and register patterns
         for path in query.paths:
             for elem in path:
@@ -540,18 +559,18 @@ class CypherCompiler:
                         elem.var = f"_e{self.edge_var_count}"
                     if elem.var not in edge_map:
                         edge_map[elem.var] = elem
-        
+
         # 2. Build FROM and JOIN clauses
         from_clause = ""
         join_clauses = []
         joined_nodes = set()
         ctes = []
-        
+
         # Start with the first node in the first path
         first_node = query.paths[0][0]
         from_clause = f"FROM nodes AS n_{first_node.var}"
         joined_nodes.add(first_node.var)
-        
+
         for path in query.paths:
             # path is [Node, Edge, Node, Edge, Node, ...]
             # If path has only 1 node, it is handled by from_clause or cross-join
@@ -561,17 +580,17 @@ class CypherCompiler:
                     join_clauses.append(f"JOIN nodes AS n_{single_n.var}")
                     joined_nodes.add(single_n.var)
                 continue
-                
+
             for i in range(1, len(path), 2):
                 curr_node: NodePattern = path[i - 1]
                 edge: EdgePattern = path[i]
                 next_node: NodePattern = path[i + 1]
-                
+
                 # Check if curr_node is joined
                 if curr_node.var not in joined_nodes:
                     join_clauses.append(f"JOIN nodes AS n_{curr_node.var}")
                     joined_nodes.add(curr_node.var)
-                
+
                 # Check for inverse relation alias
                 edge_rel = edge.relation
                 edge_dir = edge.direction
@@ -744,7 +763,7 @@ class CypherCompiler:
                             edge_conds.append(
                                 f"((e_{edge.var}.source_id = n_{curr_node.var}.id) OR (e_{edge.var}.target_id = n_{curr_node.var}.id))"
                             )
-                    
+
                     if edge_rel:
                         if "|" in edge_rel:
                             rels = [r.strip() for r in edge_rel.split("|") if r.strip()]
@@ -753,10 +772,10 @@ class CypherCompiler:
                             edge_conds.append(f"e_{edge.var}.relation IN ({in_list})")
                         else:
                             edge_conds.append(f"e_{edge.var}.relation = '{edge_rel}'")
-                    
+
                     # Join edge table
                     join_clauses.append(f"JOIN edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")
-                    
+
                     # Join next node table if not yet joined
                     if next_node.var not in joined_nodes:
                         if edge_dir == "->":
@@ -790,26 +809,26 @@ class CypherCompiler:
 
         # 3. Build WHERE conditions
         where_conds = []
-        
+
         # Inline node labels and properties
         for var, node in node_map.items():
             if node.label:
                 where_conds.append(f"n_{var}.type = '{node.label}'")
             for prop_k, prop_v in node.props.items():
                 where_conds.append(f"{self._format_node_prop(var, prop_k)} = {self._format_literal(prop_v)}")
-        
+
         # Inline edge properties
         for var, edge in edge_map.items():
             if not edge.is_var_length:
                 for prop_k, prop_v in edge.props.items():
                     where_conds.append(f"{self._format_edge_prop(var, prop_k, edge)} = {self._format_literal(prop_v)}")
-                
+
         # Explicit WHERE clause
         if query.where_clause:
             translated_where = self._translate_where(query.where_clause, node_map, edge_map, unwind_map)
             if translated_where:
                 where_conds.append(f"({translated_where})")
-                
+
         where_clause = ""
         if where_conds:
             where_clause = "WHERE " + " AND ".join(where_conds)
@@ -817,7 +836,7 @@ class CypherCompiler:
         # 4. Build SELECT expressions
         select_exprs = []
         return_meta = []
-        
+
         # Build path variable lookup map: path_var -> edge_var
         path_var_map = {}
         for pv, p_elems in query.path_vars.items():
@@ -830,7 +849,7 @@ class CypherCompiler:
             as_parts = re.split(r"\s+AS\s+", item, flags=re.IGNORECASE)
             expr = as_parts[0].strip()
             alias = as_parts[1].strip() if len(as_parts) > 1 else expr
-            
+
             # Check if expr is a whole path variable (e.g. RETURN p)
             if expr in query.path_vars:
                 p_var = expr
@@ -918,13 +937,13 @@ class CypherCompiler:
 
         distinct_kw = "DISTINCT " if query.distinct else ""
         select_clause = f"SELECT {distinct_kw}" + ", ".join(select_exprs)
-        
+
         # 5. Order By, Limit, Skip
         order_clause = ""
         if query.order_by:
             translated_order = self._translate_order_by(query.order_by, node_map, edge_map, unwind_map)
             order_clause = f"ORDER BY {translated_order}"
-            
+
         limit_clause = ""
         if query.limit is not None:
             limit_clause = f"LIMIT {query.limit}"
@@ -947,7 +966,7 @@ class CypherCompiler:
             sql_parts.append(order_clause)
         if limit_clause:
             sql_parts.append(limit_clause)
-            
+
         compiled_sql = "\n".join(sql_parts) + ";"
         meta = {
             "node_map": node_map,
@@ -1151,7 +1170,7 @@ class CypherCompiler:
                 return match.group(0)
             sub_var, sub_label, sub_where = m_match.group(1), m_match.group(2), m_match.group(3).strip()
             tbl_alias = f"_sub_{sub_var}"
-            
+
             def repl_sub_node_prop(v, p):
                 if v == sub_var:
                     if p == "type":
@@ -1172,7 +1191,18 @@ class CypherCompiler:
             return f"EXISTS (SELECT 1 FROM nodes AS {tbl_alias} WHERE {label_cond}{trans_sub_where})"
 
         s = re.sub(r"\bEXISTS\s*\{\s*(.*?)\s*\}", repl_exists, s, flags=re.IGNORECASE | re.DOTALL)
-        
+
+        # Convert Cypher string literals ('...' or "...") to SQLite format (single quotes, doubled apostrophes)
+        pattern_str_lit = r"('(?:\\.|''|[^'\\])*'|\"(?:\\.|[^\"\\])*\")"
+        def repl_str_lit(m):
+            token = m.group(0)
+            if token.startswith("'"):
+                inner = token[1:-1].replace(r"\'", "'").replace("''", "'").replace(r"\\", "\\")
+            else:
+                inner = token[1:-1].replace(r'\"', '"').replace(r"\\", "\\")
+            return "'" + inner.replace("'", "''") + "'"
+        s = re.sub(pattern_str_lit, repl_str_lit, s)
+
         # Replace CONTAINS: a.b CONTAINS 'foo' or a.b CONTAINS c.d
         def repl_contains(match):
             left = match.group(1).strip()
@@ -1197,7 +1227,7 @@ class CypherCompiler:
         # Replace boolean literals true/false
         s = re.sub(r"\btrue\b", "1", s, flags=re.IGNORECASE)
         s = re.sub(r"\bfalse\b", "0", s, flags=re.IGNORECASE)
-        
+
         # Replace variable property lookups
         return self._translate_expr(s, node_map, edge_map, unwind_map)
 
@@ -1793,27 +1823,138 @@ def eval_row_expr(row: Dict[str, Any], expr: str) -> Any:
         prop = prop.strip()
         if var in row:
             return extract_entity_property(row[var], prop)
+        return None
     if expr in row:
         return row[expr]
     return expr
+
+def split_top_level_logical(text: str, operator: str) -> List[str]:
+    """Splits expression text by a logical operator ('AND' or 'OR') only at the top level
+    outside of quotes, parentheses, brackets, and braces.
+    """
+    op = operator.upper()
+    op_len = len(op)
+    parts = []
+    current = []
+    depth_paren = 0
+    depth_bracket = 0
+    depth_brace = 0
+    in_single_quote = False
+    in_double_quote = False
+    i = 0
+    n = len(text)
+
+    while i < n:
+        ch = text[i]
+        if (in_single_quote or in_double_quote) and ch == '\\':
+            current.append(text[i:i+2])
+            i += 2
+            continue
+        if in_single_quote and ch == "'" and i + 1 < n and text[i+1] == "'":
+            current.append("''")
+            i += 2
+            continue
+        if ch == "'" and not in_double_quote:
+            in_single_quote = not in_single_quote
+            current.append(ch)
+            i += 1
+        elif ch == '"' and not in_single_quote:
+            in_double_quote = not in_double_quote
+            current.append(ch)
+            i += 1
+        elif in_single_quote or in_double_quote:
+            current.append(ch)
+            i += 1
+        elif ch == '(':
+            depth_paren += 1
+            current.append(ch)
+            i += 1
+        elif ch == ')':
+            depth_paren -= 1
+            current.append(ch)
+            i += 1
+        elif ch == '[':
+            depth_bracket += 1
+            current.append(ch)
+            i += 1
+        elif ch == ']':
+            depth_bracket -= 1
+            current.append(ch)
+            i += 1
+        elif ch == '{':
+            depth_brace += 1
+            current.append(ch)
+            i += 1
+        elif ch == '}':
+            depth_brace -= 1
+            current.append(ch)
+            i += 1
+        elif (
+            depth_paren == 0
+            and depth_bracket == 0
+            and depth_brace == 0
+            and text[i : i + op_len].upper() == op
+            and (i == 0 or text[i - 1].isspace())
+            and (i + op_len == n or text[i + op_len].isspace())
+        ):
+            parts.append("".join(current).strip())
+            current = []
+            i += op_len
+        else:
+            current.append(ch)
+            i += 1
+
+    if current:
+        parts.append("".join(current).strip())
+    return [p for p in parts if p]
 
 def evaluate_row_predicate(row: Dict[str, Any], predicate_str: str) -> bool:
     if not predicate_str or not predicate_str.strip():
         return True
     pred = predicate_str.strip()
 
-    if " AND " in pred.upper():
-        sub_preds = re.split(r"\s+AND\s+", pred, flags=re.IGNORECASE)
-        return all(evaluate_row_predicate(row, sp) for sp in sub_preds)
-    if " OR " in pred.upper():
-        sub_preds = re.split(r"\s+OR\s+", pred, flags=re.IGNORECASE)
-        return any(evaluate_row_predicate(row, sp) for sp in sub_preds)
+    # Strip matching outer parentheses if whole expression is enclosed
+    while pred.startswith("(") and pred.endswith(")"):
+        depth = 0
+        matches_outer = True
+        for c in pred[:-1]:
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+                if depth == 0:
+                    matches_outer = False
+                    break
+        if matches_outer and depth == 1:
+            pred = pred[1:-1].strip()
+        else:
+            break
+
+    or_parts = split_top_level_logical(pred, "OR")
+    if len(or_parts) > 1:
+        return any(evaluate_row_predicate(row, sp) for sp in or_parts)
+
+    and_parts = split_top_level_logical(pred, "AND")
+    if len(and_parts) > 1:
+        return all(evaluate_row_predicate(row, sp) for sp in and_parts)
 
     m_contains = re.match(r"^(.*?)\s+CONTAINS\s+(.*)$", pred, re.IGNORECASE)
     if m_contains:
         left_val = str(eval_row_expr(row, m_contains.group(1)) or "")
         right_val = str(parse_literal_value(m_contains.group(2)) or "")
         return right_val.lower() in left_val.lower()
+
+    m_starts = re.match(r"^(.*?)\s+STARTS\s+WITH\s+(.*)$", pred, re.IGNORECASE)
+    if m_starts:
+        left_val = str(eval_row_expr(row, m_starts.group(1)) or "")
+        right_val = str(parse_literal_value(m_starts.group(2)) or "")
+        return left_val.lower().startswith(right_val.lower())
+
+    m_ends = re.match(r"^(.*?)\s+ENDS\s+WITH\s+(.*)$", pred, re.IGNORECASE)
+    if m_ends:
+        left_val = str(eval_row_expr(row, m_ends.group(1)) or "")
+        right_val = str(parse_literal_value(m_ends.group(2)) or "")
+        return left_val.lower().endswith(right_val.lower())
 
     ops = [
         ("<=", lambda a, b: a <= b),
@@ -1988,7 +2129,8 @@ def execute_cypher(
                 for y_var, y_val in y_row.items():
                     if isinstance(y_val, dict) and "id" in y_val:
                         if re.search(rf"\(\s*{re.escape(y_var)}\b", cleaned_downstream_cypher):
-                            extra_wheres.append(f"{y_var}.id = '{y_val['id']}'")
+                            esc_id = str(y_val['id']).replace("'", "''")
+                            extra_wheres.append(f"{y_var}.id = '{esc_id}'")
 
                 if extra_wheres:
                     m_ds_where = re.search(r"\bWHERE\b", cleaned_downstream_cypher, re.IGNORECASE)
@@ -2355,7 +2497,7 @@ def execute_cypher(
                     row_dict[alias] = val
             else:
                 row_dict[alias] = r[alias]
-        
+
         # Collect matched nodes and edges
         for k in r.keys():
             if k.startswith("__nid_") and r[k]:
@@ -2380,9 +2522,9 @@ def execute_cypher(
             if row_key in seen_distinct_rows:
                 continue
             seen_distinct_rows.add(row_key)
-                
+
         formatted_rows.append(row_dict)
-        
+
     return CypherResult(
         columns=columns,
         rows=formatted_rows,

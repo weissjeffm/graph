@@ -2,6 +2,9 @@
   "name": "Fastmail Family Calendars (Thunderbird Cache)",
   "description": "Up-to-date calendar events extracted from Thunderbird cache for Fastmail accounts",
   "stream_id": "stream_data_calendar_v1",
+  "dependencies": [
+    "stream_schema_calendar_v1"
+  ],
   "nodes": [
     {
       "id": "calendar_serena",
@@ -79,8 +82,8 @@
       "type": "TimeInterval",
       "name": "1 week",
       "properties": {
-        "step": 1,
-        "name": "1 week",
+        "amount": 1,
+        "unit": "week",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -288,8 +291,8 @@
       "type": "TimeInterval",
       "name": "1 day",
       "properties": {
-        "step": 1,
-        "name": "1 day",
+        "amount": 1,
+        "unit": "day",
         "stream_id": "stream_data_calendar_v1"
       }
     },
