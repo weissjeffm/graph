@@ -847,11 +847,19 @@ class GraphExplorerApp(
                 "SELECT id, source_id, target_id, relation, properties FROM edges;"
             ).fetchall()
 
-        # Cache complete graph in memory
+        # Cache complete graph in memory (deduplicating any identical edge records)
         self.all_node_rows = {r["id"]: dict(r) for r in node_rows}
         for bid, b_data in b_nodes_dict.items():
             self.all_node_rows[bid] = b_data
-        self.all_edge_rows = [dict(r) for r in edge_rows]
+
+        seen_edges = set()
+        deduped_edge_rows = []
+        for r in edge_rows:
+            edge_key = (r["source_id"], r["target_id"], r["relation"], str(r["properties"]))
+            if edge_key not in seen_edges:
+                seen_edges.add(edge_key)
+                deduped_edge_rows.append(dict(r))
+        self.all_edge_rows = deduped_edge_rows
 
         # 3. Adjacency & Degree mapping for active nodes
         node_id_set = set(self.all_node_rows.keys())

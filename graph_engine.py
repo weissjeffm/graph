@@ -83,12 +83,16 @@ class GraphEngine:
         """Unifies legacy NamedQuery nodes and defines_query edges into QueryFunction in SQLite."""
         try:
             self.conn.execute("UPDATE nodes SET type = 'QueryFunction' WHERE type = 'NamedQuery';")
+            self.conn.execute("UPDATE edges SET relation = 'defines_function' WHERE relation = 'defines_query';")
             self.conn.execute("""
-                INSERT OR IGNORE INTO edges (source_id, target_id, relation, properties)
-                SELECT source_id, target_id, 'defines_function', properties
-                FROM edges
-                WHERE relation = 'defines_query';
+                DELETE FROM edges
+                WHERE id NOT IN (
+                    SELECT min(id)
+                    FROM edges
+                    GROUP BY source_id, target_id, relation, properties
+                );
             """)
+            self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uidx_edges ON edges(source_id, target_id, relation, properties);")
             self.conn.commit()
         except Exception:
             pass

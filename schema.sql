@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS edges (
 -- Fast bidirectional graph traversal indexes
 CREATE INDEX IF NOT EXISTS idx_edges_source ON edges(source_id, relation);
 CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(target_id, relation);
+CREATE UNIQUE INDEX IF NOT EXISTS uidx_edges ON edges(source_id, target_id, relation, properties);
 CREATE INDEX IF NOT EXISTS idx_nodes_type ON nodes(type);
 CREATE INDEX IF NOT EXISTS idx_nodes_name ON nodes(name);
 
