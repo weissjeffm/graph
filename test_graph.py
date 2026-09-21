@@ -3952,6 +3952,97 @@ Here are the revised hitchhiker guide sections.
 
         win.close()
 
+    def test_68_calendar_location_and_address_import(self):
+        """Verifies calendar location parsing into Place, PostalAddress, and geographic decomposition."""
+        from location_parser import build_location_graph, parse_address_components, parse_calendar_location
+
+        # 1. Test location string classifier
+        parsed_venue = parse_calendar_location("Triangle Volleyball Club")
+        self.assertEqual(parsed_venue["place_name"], "Triangle Volleyball Club")
+        self.assertIsNone(parsed_venue["address_str"])
+        self.assertFalse(parsed_venue["is_virtual"])
+
+        parsed_addr = parse_calendar_location("8520 Glenwood Ave, Raleigh, NC 27612")
+        self.assertIsNone(parsed_addr["place_name"])
+        self.assertEqual(parsed_addr["address_str"], "8520 Glenwood Ave, Raleigh, NC 27612")
+
+        parsed_both = parse_calendar_location("Orange County Sportsplex, 101 Meadowlands Dr, Hillsborough, NC 27278, USA")
+        self.assertEqual(parsed_both["place_name"], "Orange County Sportsplex")
+        self.assertEqual(parsed_both["address_str"], "101 Meadowlands Dr, Hillsborough, NC 27278, USA")
+
+        parsed_url = parse_calendar_location("https://zoom.us/j/987654321")
+        self.assertTrue(parsed_url["is_virtual"])
+        self.assertEqual(parsed_url["url"], "https://zoom.us/j/987654321")
+
+        # 2. Test address decomposition
+        comp_us = parse_address_components("101 Meadowlands Dr, Hillsborough, NC 27278, USA")
+        self.assertEqual(comp_us["street_line1"], "101 Meadowlands Dr")
+        self.assertEqual(comp_us["city"], "Hillsborough")
+        self.assertEqual(comp_us["state"], "NC")
+        self.assertEqual(comp_us["postal_code"], "27278")
+        self.assertEqual(comp_us["country"], "United States")
+
+        comp_br = parse_address_components("Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040")
+        self.assertEqual(comp_br["street_line1"], "Engenheiro Serafim Voloschen, 346")
+        self.assertEqual(comp_br["city"], "Curitiba")
+        self.assertEqual(comp_br["state"], "PR")
+        self.assertEqual(comp_br["postal_code"], "80740-040")
+        self.assertEqual(comp_br["country"], "Brazil")
+
+        # 3. Test graph building
+        url, nodes, edges = build_location_graph(
+            "Orange County Sportsplex, 101 Meadowlands Dr, Hillsborough, NC 27278, USA",
+            event_id="ev_test_1"
+        )
+        self.assertIsNone(url)
+        node_types = {n["type"] for n in nodes}
+        self.assertIn("Place", node_types)
+        self.assertIn("PostalAddress", node_types)
+        self.assertIn("Street", node_types)
+        self.assertIn("City", node_types)
+        self.assertIn("StateOrProvince", node_types)
+        self.assertIn("Country", node_types)
+        self.assertIn("PostalCode", node_types)
+
+        relations = {e["relation"] for e in edges}
+        self.assertIn("located_at", relations)
+        self.assertIn("has_address", relations)
+        self.assertIn("composed_of", relations)
+        self.assertIn("part_of", relations)
+
+        # 4. Verify canonical place reconciliation (International School of Curitiba)
+        _, isc_nodes, _ = build_location_graph("International School of Curitiba", event_id="ev_test_isc")
+        isc_place = next(n for n in isc_nodes if n["type"] == "Place")
+        self.assertEqual(isc_place["id"], "place_733f35eb")
+
+        # 5. Verify database Cypher queries on ingested calendar data
+        with open("datasets/imports/calendar_sample.json", encoding="utf-8") as f:
+            cal_data = json.load(f)
+        self.engine.load_json(cal_data)
+
+        res_place = self.engine.execute_cypher(
+            "MATCH (ev:CalendarEvent)-[:located_at]->(p:Place) "
+            "WHERE p.name = 'Triangle Volleyball Club' "
+            "RETURN ev.title, p.name"
+        )
+        self.assertGreater(len(res_place.rows), 0)
+
+        res_addr = self.engine.execute_cypher(
+            "MATCH (ev:CalendarEvent)-[:has_address]->(a:PostalAddress)-[:composed_of]->(c:City) "
+            "WHERE c.name = 'Raleigh' "
+            "RETURN ev.title, a.name, c.name"
+        )
+        self.assertGreater(len(res_addr.rows), 0)
+
+        # 6. Verify schema: Place has no address field spoke
+        schema_place_fields = self.engine.conn.execute(
+            "SELECT json_extract(e.properties, '$.name') FROM edges e "
+            "WHERE e.source_id = 'node_place' AND e.relation = 'has_field';"
+        ).fetchall()
+        field_names = [r[0] for r in schema_place_fields]
+        self.assertNotIn("address", field_names, "Place should not have address field spoke")
+        self.assertIn("name", field_names)
+
 
 if __name__ == "__main__":
     unittest.main()

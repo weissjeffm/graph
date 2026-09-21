@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from icalendar import Calendar, Event, vRecur
 
 from graph_engine import GraphEngine
+from location_parser import build_location_graph
 
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")
 DEFAULT_CACHE = os.path.expanduser("~/.thunderbird/rglwsdyf.default/calendar-data/cache.sqlite")
@@ -273,6 +274,7 @@ def extract_calendar_data(
 
         desc = item_props.get("DESCRIPTION")
         location = item_props.get("LOCATION")
+        url_prop = item_props.get("URL")
         status = item_props.get("STATUS") or "CONFIRMED"
 
         event_props: Dict[str, Any] = {
@@ -282,6 +284,8 @@ def extract_calendar_data(
         }
         if desc:
             event_props["description"] = desc
+        if url_prop:
+            event_props["url"] = url_prop
         if start_iso:
             event_props["start_time"] = start_iso
             event_props["time_range"] = {
@@ -405,16 +409,15 @@ def extract_calendar_data(
                     except Exception as e:
                         print(f"⚠️  Error parsing recurrence rule for {uid}: {e}", file=sys.stderr)
 
-        # Location
-        if location and not location.startswith("http"):
-            loc_id = f"place_{slugify(location)[:30].strip('_')}"
-            add_node({
-                "id": loc_id,
-                "type": "Place",
-                "name": location,
-                "properties": {"name": location},
-            })
-            add_edge(event_id, loc_id, "located_at")
+        # Location & Place & PostalAddress decomposition
+        if location:
+            loc_url, loc_nodes, loc_edges = build_location_graph(location, event_id, stream_id=STREAM_ID)
+            if loc_url and "url" not in event_props:
+                event_props["url"] = loc_url
+            for ln in loc_nodes:
+                add_node(ln)
+            for le in loc_edges:
+                add_edge(le["source_id"], le["target_id"], le["relation"], le.get("properties"))
 
         # Alarms
         alarm_lines = alarms_by_item.get((cid, uid, rec_id), []) or alarms_by_item.get((cid, uid, None), [])
@@ -507,7 +510,7 @@ def extract_calendar_data(
         "name": "Fastmail Family Calendars (Thunderbird Cache)",
         "description": "Up-to-date calendar events extracted from Thunderbird cache for Fastmail accounts",
         "stream_id": STREAM_ID,
-        "dependencies": ["stream_schema_calendar_v1"],
+        "dependencies": ["stream_schema_calendar_v1", "stream_schema_contacts_v1"],
         "nodes": nodes,
         "edges": edges,
     }

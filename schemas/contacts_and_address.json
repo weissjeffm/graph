@@ -188,9 +188,7 @@
         "format_string": "$name",
         "fields": {
           "name": "string (required)",
-          "address": "string (optional)",
           "type": "string (optional)",
-          "country": "string (optional)",
           "coordinates": "GeoPoint (optional)"
         },
         "is_core": true,
@@ -356,6 +354,15 @@
       "relation": "has_address",
       "properties": {
         "description": "Schema template: Organization has_address PostalAddress",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_place",
+      "target_id": "node_postal_address",
+      "relation": "has_address",
+      "properties": {
+        "description": "Schema template: Place has_address PostalAddress",
         "stream_id": "stream_schema_contacts_v1"
       }
     },
@@ -563,16 +570,6 @@
       "properties": {
         "name": "name",
         "required": true,
-        "stream_id": "stream_schema_contacts_v1"
-      }
-    },
-    {
-      "source_id": "node_place",
-      "target_id": "val_string",
-      "relation": "has_field",
-      "properties": {
-        "name": "address",
-        "required": false,
         "stream_id": "stream_schema_contacts_v1"
       }
     },

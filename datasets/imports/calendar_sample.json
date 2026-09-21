@@ -3,7 +3,8 @@
   "description": "Up-to-date calendar events extracted from Thunderbird cache for Fastmail accounts",
   "stream_id": "stream_data_calendar_v1",
   "dependencies": [
-    "stream_schema_calendar_v1"
+    "stream_schema_calendar_v1",
+    "stream_schema_contacts_v1"
   ],
   "nodes": [
     {
@@ -241,8 +242,18 @@
       }
     },
     {
-      "id": "place_1908_pendelton_dr",
-      "type": "Place",
+      "id": "addr_1908_pendelton_dr",
+      "type": "PostalAddress",
+      "name": "1908 Pendelton Dr",
+      "properties": {
+        "street_line1": "1908 Pendelton Dr",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_1908_pendelton_dr",
+      "type": "Street",
       "name": "1908 Pendelton Dr",
       "properties": {
         "name": "1908 Pendelton Dr",
@@ -352,11 +363,58 @@
       }
     },
     {
-      "id": "place_8520_glenwood_ave_raleigh_nc_2",
-      "type": "Place",
-      "name": "8520 Glenwood Ave, Raleigh, NC 27612",
+      "id": "addr_8520_glenwood_ave_raleigh",
+      "type": "PostalAddress",
+      "name": "8520 Glenwood Ave, Raleigh",
       "properties": {
-        "name": "8520 Glenwood Ave, Raleigh, NC 27612",
+        "street_line1": "8520 Glenwood Ave",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_8520_glenwood_ave",
+      "type": "Street",
+      "name": "8520 Glenwood Ave",
+      "properties": {
+        "name": "8520 Glenwood Ave",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "city_raleigh",
+      "type": "City",
+      "name": "Raleigh",
+      "properties": {
+        "name": "Raleigh",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "state_nc",
+      "type": "StateOrProvince",
+      "name": "NC",
+      "properties": {
+        "name": "NC",
+        "code": "NC",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "country_united_states",
+      "type": "Country",
+      "name": "United States",
+      "properties": {
+        "name": "United States",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_27612",
+      "type": "PostalCode",
+      "name": "27612",
+      "properties": {
+        "code": "27612",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -953,11 +1011,22 @@
       }
     },
     {
-      "id": "place_av_rep_argentina_310_sala_906",
-      "type": "Place",
-      "name": "Av. Rep. Argentina, 310 - sala 906",
+      "id": "addr_av_rep_argentina_310",
+      "type": "PostalAddress",
+      "name": "Av. Rep. Argentina, 310",
       "properties": {
-        "name": "Av. Rep. Argentina, 310 - sala 906",
+        "street_line1": "Av. Rep. Argentina, 310",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "sala 906"
+      }
+    },
+    {
+      "id": "street_av_rep_argentina_310",
+      "type": "Street",
+      "name": "Av. Rep. Argentina, 310",
+      "properties": {
+        "name": "Av. Rep. Argentina, 310",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1024,11 +1093,22 @@
       }
     },
     {
-      "id": "place_rua_emiliano_perneta_174_2_and",
-      "type": "Place",
-      "name": "Rua Emiliano Perneta 174 - 2 andar - Centro",
+      "id": "addr_rua_emiliano_perneta_174",
+      "type": "PostalAddress",
+      "name": "Rua Emiliano Perneta 174",
       "properties": {
-        "name": "Rua Emiliano Perneta 174 - 2 andar - Centro",
+        "street_line1": "Rua Emiliano Perneta 174",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "2 andar, Centro"
+      }
+    },
+    {
+      "id": "street_rua_emiliano_perneta_174",
+      "type": "Street",
+      "name": "Rua Emiliano Perneta 174",
+      "properties": {
+        "name": "Rua Emiliano Perneta 174",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1169,11 +1249,31 @@
       }
     },
     {
-      "id": "place_avenida_sete_de_setembro_4476",
+      "id": "place_edificio_business_tower",
       "type": "Place",
-      "name": "Avenida Sete de Setembro, 4476 – sala 1104 BATEL - Edifício Business Tower.",
+      "name": "Edifício Business Tower",
       "properties": {
-        "name": "Avenida Sete de Setembro, 4476 – sala 1104 BATEL - Edifício Business Tower.",
+        "name": "Edifício Business Tower",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_avenida_sete_de_setembro_4476",
+      "type": "PostalAddress",
+      "name": "Avenida Sete de Setembro, 4476",
+      "properties": {
+        "street_line1": "Avenida Sete de Setembro, 4476",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "sala 1104 BATEL"
+      }
+    },
+    {
+      "id": "street_avenida_sete_de_setembro_4476",
+      "type": "Street",
+      "name": "Avenida Sete de Setembro, 4476",
+      "properties": {
+        "name": "Avenida Sete de Setembro, 4476",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1214,11 +1314,59 @@
       }
     },
     {
-      "id": "place_engenheiro_serafim_voloschen_3",
-      "type": "Place",
-      "name": "Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040",
+      "id": "addr_engenheiro_serafim_volosc_curitiba",
+      "type": "PostalAddress",
+      "name": "Engenheiro Serafim Voloschen, 346, Curitiba",
       "properties": {
-        "name": "Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040",
+        "street_line1": "Engenheiro Serafim Voloschen, 346",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "sala 1 e 2, Campina do Siqueira"
+      }
+    },
+    {
+      "id": "street_engenheiro_serafim_voloschen_346",
+      "type": "Street",
+      "name": "Engenheiro Serafim Voloschen, 346",
+      "properties": {
+        "name": "Engenheiro Serafim Voloschen, 346",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "city_curitiba",
+      "type": "City",
+      "name": "Curitiba",
+      "properties": {
+        "name": "Curitiba",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "state_pr",
+      "type": "StateOrProvince",
+      "name": "PR",
+      "properties": {
+        "name": "PR",
+        "code": "PR",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "country_brazil",
+      "type": "Country",
+      "name": "Brazil",
+      "properties": {
+        "name": "Brazil",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_80740_040",
+      "type": "PostalCode",
+      "name": "80740-040",
+      "properties": {
+        "code": "80740-040",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1491,11 +1639,31 @@
       }
     },
     {
-      "id": "place_rua_francisco_dallalibera_910",
-      "type": "Place",
-      "name": "Rua Francisco Dallalibera, 910, Rua Francisco Dallalibera, 910 - Santa Felicidade, Curitiba - PR, 82030-290, Brazil",
+      "id": "addr_rua_francisco_dallalibera_curitiba",
+      "type": "PostalAddress",
+      "name": "Rua Francisco Dallalibera, 910, Curitiba",
       "properties": {
-        "name": "Rua Francisco Dallalibera, 910, Rua Francisco Dallalibera, 910 - Santa Felicidade, Curitiba - PR, 82030-290, Brazil",
+        "street_line1": "Rua Francisco Dallalibera, 910",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "Rua Francisco Dallalibera, 910, Santa Felicidade"
+      }
+    },
+    {
+      "id": "street_rua_francisco_dallalibera_910",
+      "type": "Street",
+      "name": "Rua Francisco Dallalibera, 910",
+      "properties": {
+        "name": "Rua Francisco Dallalibera, 910",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_82030_290",
+      "type": "PostalCode",
+      "name": "82030-290",
+      "properties": {
+        "code": "82030-290",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1544,11 +1712,30 @@
       }
     },
     {
-      "id": "place_rua_general_mario_tourinho_217",
-      "type": "Place",
-      "name": "rua general mario tourinho 2173 campo comprido 80740000",
+      "id": "addr_rua_general_mario_tourinho_2173_cam",
+      "type": "PostalAddress",
+      "name": "rua general mario tourinho 2173 campo comprido",
       "properties": {
-        "name": "rua general mario tourinho 2173 campo comprido 80740000",
+        "street_line1": "rua general mario tourinho 2173 campo comprido",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_rua_general_mario_tourinho_2173_cam",
+      "type": "Street",
+      "name": "rua general mario tourinho 2173 campo comprido",
+      "properties": {
+        "name": "rua general mario tourinho 2173 campo comprido",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_80740_000",
+      "type": "PostalCode",
+      "name": "80740-000",
+      "properties": {
+        "code": "80740-000",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2039,8 +2226,18 @@
       }
     },
     {
-      "id": "place_av_manoel_ribas_3490",
-      "type": "Place",
+      "id": "addr_av_manoel_ribas_3490",
+      "type": "PostalAddress",
+      "name": "Av. Manoel Ribas, 3490",
+      "properties": {
+        "street_line1": "Av. Manoel Ribas, 3490",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_av_manoel_ribas_3490",
+      "type": "Street",
       "name": "Av. Manoel Ribas, 3490",
       "properties": {
         "name": "Av. Manoel Ribas, 3490",
@@ -2093,11 +2290,22 @@
       }
     },
     {
-      "id": "place_rua_24_de_maio_988_reboucas",
-      "type": "Place",
-      "name": "Rua 24 de Maio, 988 – Rebouças",
+      "id": "addr_rua_24_de_maio",
+      "type": "PostalAddress",
+      "name": "Rua 24 de Maio",
       "properties": {
-        "name": "Rua 24 de Maio, 988 – Rebouças",
+        "street_line1": "Rua 24 de Maio",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "988, Rebouças"
+      }
+    },
+    {
+      "id": "street_rua_24_de_maio",
+      "type": "Street",
+      "name": "Rua 24 de Maio",
+      "properties": {
+        "name": "Rua 24 de Maio",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2550,11 +2758,22 @@
       }
     },
     {
-      "id": "place_r_vagner_luis_boscardin_140_ag",
-      "type": "Place",
-      "name": "R. Vagner Luis Boscardin, 140 - Águas Claras",
+      "id": "addr_r_vagner_luis_boscardin_140",
+      "type": "PostalAddress",
+      "name": "R. Vagner Luis Boscardin, 140",
       "properties": {
-        "name": "R. Vagner Luis Boscardin, 140 - Águas Claras",
+        "street_line1": "R. Vagner Luis Boscardin, 140",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "Águas Claras"
+      }
+    },
+    {
+      "id": "street_r_vagner_luis_boscardin_140",
+      "type": "Street",
+      "name": "R. Vagner Luis Boscardin, 140",
+      "properties": {
+        "name": "R. Vagner Luis Boscardin, 140",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2603,7 +2822,7 @@
       }
     },
     {
-      "id": "place_international_school_of_curiti",
+      "id": "place_733f35eb",
       "type": "Place",
       "name": "International School of Curitiba",
       "properties": {
@@ -2727,11 +2946,31 @@
       }
     },
     {
-      "id": "place_r_prof_francisco_zardo_790_san",
-      "type": "Place",
-      "name": "R. Prof. Francisco Zardo, 790 - Santa Felicidade, Curitiba - PR, 82320-000",
+      "id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "type": "PostalAddress",
+      "name": "R. Prof. Francisco Zardo, 790, Curitiba",
       "properties": {
-        "name": "R. Prof. Francisco Zardo, 790 - Santa Felicidade, Curitiba - PR, 82320-000",
+        "street_line1": "R. Prof. Francisco Zardo, 790",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "Santa Felicidade"
+      }
+    },
+    {
+      "id": "street_r_prof_francisco_zardo_790",
+      "type": "Street",
+      "name": "R. Prof. Francisco Zardo, 790",
+      "properties": {
+        "name": "R. Prof. Francisco Zardo, 790",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_82320_000",
+      "type": "PostalCode",
+      "name": "82320-000",
+      "properties": {
+        "code": "82320-000",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2754,8 +2993,18 @@
       }
     },
     {
-      "id": "place_r_eduardo_sprada_3439",
-      "type": "Place",
+      "id": "addr_r_eduardo_sprada_3439",
+      "type": "PostalAddress",
+      "name": "R. Eduardo Sprada, 3439",
+      "properties": {
+        "street_line1": "R. Eduardo Sprada, 3439",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_r_eduardo_sprada_3439",
+      "type": "Street",
       "name": "R. Eduardo Sprada, 3439",
       "properties": {
         "name": "R. Eduardo Sprada, 3439",
@@ -3022,11 +3271,31 @@
       }
     },
     {
-      "id": "place_r_via_veneto_1074_santa_felici",
-      "type": "Place",
-      "name": "R. Via Veneto, 1074 - Santa Felicidade, Curitiba - PR, 82020-470",
+      "id": "addr_r_via_veneto_1074_curitiba",
+      "type": "PostalAddress",
+      "name": "R. Via Veneto, 1074, Curitiba",
       "properties": {
-        "name": "R. Via Veneto, 1074 - Santa Felicidade, Curitiba - PR, 82020-470",
+        "street_line1": "R. Via Veneto, 1074",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "Santa Felicidade"
+      }
+    },
+    {
+      "id": "street_r_via_veneto_1074",
+      "type": "Street",
+      "name": "R. Via Veneto, 1074",
+      "properties": {
+        "name": "R. Via Veneto, 1074",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_82020_470",
+      "type": "PostalCode",
+      "name": "82020-470",
+      "properties": {
+        "code": "82020-470",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -3049,11 +3318,22 @@
       }
     },
     {
-      "id": "place_rua_marcos_mocellin_574_santa",
-      "type": "Place",
-      "name": "Rua Marcos Mocellin, 574 - Santa Felicidade, Curitiba - PR",
+      "id": "addr_rua_marcos_mocellin_574_curitiba",
+      "type": "PostalAddress",
+      "name": "Rua Marcos Mocellin, 574, Curitiba",
       "properties": {
-        "name": "Rua Marcos Mocellin, 574 - Santa Felicidade, Curitiba - PR",
+        "street_line1": "Rua Marcos Mocellin, 574",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "Santa Felicidade"
+      }
+    },
+    {
+      "id": "street_rua_marcos_mocellin_574",
+      "type": "Street",
+      "name": "Rua Marcos Mocellin, 574",
+      "properties": {
+        "name": "Rua Marcos Mocellin, 574",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -3230,11 +3510,31 @@
       }
     },
     {
-      "id": "place_rua_eduardo_sprada_3439_casa_n",
-      "type": "Place",
-      "name": "Rua Eduardo Sprada, 3439\ncasa Nº 19\nCampo Comprido, Curitiba \nPR, 81210-370",
+      "id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "type": "PostalAddress",
+      "name": "Rua Eduardo Sprada, 3439, Curitiba",
       "properties": {
-        "name": "Rua Eduardo Sprada, 3439\ncasa Nº 19\nCampo Comprido, Curitiba \nPR, 81210-370",
+        "street_line1": "Rua Eduardo Sprada, 3439",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "casa Nº 19, Campo Comprido"
+      }
+    },
+    {
+      "id": "street_rua_eduardo_sprada_3439",
+      "type": "Street",
+      "name": "Rua Eduardo Sprada, 3439",
+      "properties": {
+        "name": "Rua Eduardo Sprada, 3439",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_81210_370",
+      "type": "PostalCode",
+      "name": "81210-370",
+      "properties": {
+        "code": "81210-370",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -3692,8 +3992,18 @@
       }
     },
     {
-      "id": "place_r_profa_sandalia_monzon_210",
-      "type": "Place",
+      "id": "addr_r_profa_sandalia_monzon_210",
+      "type": "PostalAddress",
+      "name": "R. Profa. Sandália Monzon, 210",
+      "properties": {
+        "street_line1": "R. Profa. Sandália Monzon, 210",
+        "address_type": "event",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_r_profa_sandalia_monzon_210",
+      "type": "Street",
       "name": "R. Profa. Sandália Monzon, 210",
       "properties": {
         "name": "R. Profa. Sandália Monzon, 210",
@@ -3914,8 +4224,16 @@
     },
     {
       "source_id": "cal_event_c91aa177c2a8",
-      "target_id": "place_1908_pendelton_dr",
-      "relation": "located_at",
+      "target_id": "addr_1908_pendelton_dr",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_1908_pendelton_dr",
+      "target_id": "street_1908_pendelton_dr",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -3994,8 +4312,48 @@
     },
     {
       "source_id": "cal_event_99e179c9591d",
-      "target_id": "place_8520_glenwood_ave_raleigh_nc_2",
-      "relation": "located_at",
+      "target_id": "addr_8520_glenwood_ave_raleigh",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_8520_glenwood_ave_raleigh",
+      "target_id": "street_8520_glenwood_ave",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_8520_glenwood_ave_raleigh",
+      "target_id": "city_raleigh",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "city_raleigh",
+      "target_id": "state_nc",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "state_nc",
+      "target_id": "country_united_states",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_8520_glenwood_ave_raleigh",
+      "target_id": "postal_code_27612",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -4010,8 +4368,8 @@
     },
     {
       "source_id": "cal_event_9dbf39ce0057",
-      "target_id": "place_8520_glenwood_ave_raleigh_nc_2",
-      "relation": "located_at",
+      "target_id": "addr_8520_glenwood_ave_raleigh",
+      "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -4562,8 +4920,16 @@
     },
     {
       "source_id": "cal_event_b68279f78d42",
-      "target_id": "place_av_rep_argentina_310_sala_906",
-      "relation": "located_at",
+      "target_id": "addr_av_rep_argentina_310",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_av_rep_argentina_310",
+      "target_id": "street_av_rep_argentina_310",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -4658,8 +5024,16 @@
     },
     {
       "source_id": "cal_event_ceed8a3fa19e",
-      "target_id": "place_rua_emiliano_perneta_174_2_and",
-      "relation": "located_at",
+      "target_id": "addr_rua_emiliano_perneta_174",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_emiliano_perneta_174",
+      "target_id": "street_rua_emiliano_perneta_174",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -4818,8 +5192,32 @@
     },
     {
       "source_id": "cal_event_a08ffe8fe41a",
-      "target_id": "place_avenida_sete_de_setembro_4476",
+      "target_id": "place_edificio_business_tower",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_a08ffe8fe41a",
+      "target_id": "addr_avenida_sete_de_setembro_4476",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_edificio_business_tower",
+      "target_id": "addr_avenida_sete_de_setembro_4476",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_avenida_sete_de_setembro_4476",
+      "target_id": "street_avenida_sete_de_setembro_4476",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -4874,8 +5272,48 @@
     },
     {
       "source_id": "cal_event_af4ad47b32c7",
-      "target_id": "place_engenheiro_serafim_voloschen_3",
-      "relation": "located_at",
+      "target_id": "addr_engenheiro_serafim_volosc_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_engenheiro_serafim_volosc_curitiba",
+      "target_id": "street_engenheiro_serafim_voloschen_346",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_engenheiro_serafim_volosc_curitiba",
+      "target_id": "city_curitiba",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "city_curitiba",
+      "target_id": "state_pr",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "state_pr",
+      "target_id": "country_brazil",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_engenheiro_serafim_volosc_curitiba",
+      "target_id": "postal_code_80740_040",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -5258,8 +5696,32 @@
     },
     {
       "source_id": "cal_event_315da35d032f",
-      "target_id": "place_rua_francisco_dallalibera_910",
-      "relation": "located_at",
+      "target_id": "addr_rua_francisco_dallalibera_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_francisco_dallalibera_curitiba",
+      "target_id": "street_rua_francisco_dallalibera_910",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_francisco_dallalibera_curitiba",
+      "target_id": "city_curitiba",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_francisco_dallalibera_curitiba",
+      "target_id": "postal_code_82030_290",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -5330,8 +5792,24 @@
     },
     {
       "source_id": "cal_event_f566d8e13ab5",
-      "target_id": "place_rua_general_mario_tourinho_217",
-      "relation": "located_at",
+      "target_id": "addr_rua_general_mario_tourinho_2173_cam",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_general_mario_tourinho_2173_cam",
+      "target_id": "street_rua_general_mario_tourinho_2173_cam",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_general_mario_tourinho_2173_cam",
+      "target_id": "postal_code_80740_000",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -5946,8 +6424,16 @@
     },
     {
       "source_id": "cal_event_66c7acbbf6a4",
-      "target_id": "place_av_manoel_ribas_3490",
-      "relation": "located_at",
+      "target_id": "addr_av_manoel_ribas_3490",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_av_manoel_ribas_3490",
+      "target_id": "street_av_manoel_ribas_3490",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -6018,8 +6504,16 @@
     },
     {
       "source_id": "cal_event_866c24232ca3",
-      "target_id": "place_rua_24_de_maio_988_reboucas",
-      "relation": "located_at",
+      "target_id": "addr_rua_24_de_maio",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_24_de_maio",
+      "target_id": "street_rua_24_de_maio",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -6530,8 +7024,16 @@
     },
     {
       "source_id": "cal_event_970db76c8f4f",
-      "target_id": "place_r_vagner_luis_boscardin_140_ag",
-      "relation": "located_at",
+      "target_id": "addr_r_vagner_luis_boscardin_140",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_vagner_luis_boscardin_140",
+      "target_id": "street_r_vagner_luis_boscardin_140",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -6602,7 +7104,7 @@
     },
     {
       "source_id": "cal_event_c0711ede950b",
-      "target_id": "place_international_school_of_curiti",
+      "target_id": "place_733f35eb",
       "relation": "located_at",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -6754,8 +7256,32 @@
     },
     {
       "source_id": "cal_event_5c2291055892",
-      "target_id": "place_r_prof_francisco_zardo_790_san",
-      "relation": "located_at",
+      "target_id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "target_id": "street_r_prof_francisco_zardo_790",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "target_id": "city_curitiba",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "target_id": "postal_code_82320_000",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -6770,8 +7296,16 @@
     },
     {
       "source_id": "cal_event_379caca18b83",
-      "target_id": "place_r_eduardo_sprada_3439",
-      "relation": "located_at",
+      "target_id": "addr_r_eduardo_sprada_3439",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_eduardo_sprada_3439",
+      "target_id": "street_r_eduardo_sprada_3439",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7098,8 +7632,32 @@
     },
     {
       "source_id": "cal_event_78ccaa7f6654",
-      "target_id": "place_r_via_veneto_1074_santa_felici",
-      "relation": "located_at",
+      "target_id": "addr_r_via_veneto_1074_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_via_veneto_1074_curitiba",
+      "target_id": "street_r_via_veneto_1074",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_via_veneto_1074_curitiba",
+      "target_id": "city_curitiba",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_via_veneto_1074_curitiba",
+      "target_id": "postal_code_82020_470",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7114,8 +7672,24 @@
     },
     {
       "source_id": "cal_event_e9df5f7ada09",
-      "target_id": "place_rua_marcos_mocellin_574_santa",
-      "relation": "located_at",
+      "target_id": "addr_rua_marcos_mocellin_574_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_marcos_mocellin_574_curitiba",
+      "target_id": "street_rua_marcos_mocellin_574",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_marcos_mocellin_574_curitiba",
+      "target_id": "city_curitiba",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7138,8 +7712,8 @@
     },
     {
       "source_id": "cal_event_0d2217d829af",
-      "target_id": "place_r_prof_francisco_zardo_790_san",
-      "relation": "located_at",
+      "target_id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7314,8 +7888,32 @@
     },
     {
       "source_id": "cal_event_11724e7db54a",
-      "target_id": "place_rua_eduardo_sprada_3439_casa_n",
-      "relation": "located_at",
+      "target_id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "target_id": "street_rua_eduardo_sprada_3439",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "target_id": "city_curitiba",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "target_id": "postal_code_81210_370",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7450,7 +8048,7 @@
     },
     {
       "source_id": "cal_event_86df5344e814",
-      "target_id": "place_international_school_of_curiti",
+      "target_id": "place_733f35eb",
       "relation": "located_at",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -7538,8 +8136,8 @@
     },
     {
       "source_id": "cal_event_3c39a6227910",
-      "target_id": "place_rua_eduardo_sprada_3439_casa_n",
-      "relation": "located_at",
+      "target_id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7850,8 +8448,16 @@
     },
     {
       "source_id": "cal_event_f009d9788449",
-      "target_id": "place_r_profa_sandalia_monzon_210",
-      "relation": "located_at",
+      "target_id": "addr_r_profa_sandalia_monzon_210",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_profa_sandalia_monzon_210",
+      "target_id": "street_r_profa_sandalia_monzon_210",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }

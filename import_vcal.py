@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import icalendar
 
 from graph_engine import GraphEngine
+from location_parser import build_location_graph
 
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")
 DEFAULT_OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets", "imports", "calendar_sample.json")
@@ -410,13 +411,16 @@ def build_calendar_graph(
             )
             add_edge(event_id, rem_id, "has_reminder")
 
-        # 3. Location / Place
+        # 3. Location / Place / PostalAddress decomposition
         if ev.get("location"):
             loc_str = ev["location"]
-            if not loc_str.startswith("http"):
-                loc_id = f"place_{slugify(loc_str)[:30].strip('_')}"
-                add_node({"id": loc_id, "type": "Place", "name": loc_str, "properties": {"name": loc_str}})
-                add_edge(event_id, loc_id, "located_at")
+            loc_url, loc_nodes, loc_edges = build_location_graph(loc_str, event_id, stream_id=STREAM_ID)
+            if loc_url and "url" not in ev:
+                ev["url"] = loc_url
+            for ln in loc_nodes:
+                add_node(ln)
+            for le in loc_edges:
+                add_edge(le["source_id"], le["target_id"], le["relation"], le.get("properties"))
 
         # Helper for linking a participant (organizer / attendee)
         def link_participant(p_data: Dict[str, Any], edge_rel: str):
@@ -486,7 +490,7 @@ def build_calendar_graph(
         "name": f"{cal_name} Events",
         "description": f"Imported calendar schedule ({len(events)} events) with time ranges, recurrence rules, reminders, and attendees.",
         "stream_id": STREAM_ID,
-        "dependencies": ["stream_schema_calendar_v1"],
+        "dependencies": ["stream_schema_calendar_v1", "stream_schema_contacts_v1"],
         "nodes": nodes,
         "edges": edges,
     }
