@@ -3561,6 +3561,51 @@ Here are the revised hitchhiker guide sections.
         self.assertEqual(p_me["p.name"], "Jeff Weiss")
         self.assertEqual(p_me["p.stream_id"], "stream_data_contacts_v1")
 
+    def test_63_cypher_studio_query_save_persistence(self):
+        """Verifies that editing a Cypher query in Cypher Studio and clicking Save persists changes without resetting."""
+        from PySide6.QtWidgets import QApplication
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp(TEST_DB)
+        win.view.physics_timer.stop()
+
+        # Find a query template in combo
+        kin_idx = -1
+        for i in range(win.combo_cypher_templates.count()):
+            qdata = win.combo_cypher_templates.itemData(i)
+            if qdata and qdata.get("id") == "query_family_immediate_kin":
+                kin_idx = i
+                break
+        self.assertNotEqual(kin_idx, -1)
+        win.combo_cypher_templates.setCurrentIndex(kin_idx)
+
+        # 1. Edit query text directly in editor
+        original_text = win.txt_cypher_input.toPlainText()
+        modified_text = original_text + " // Modified for test 63"
+        win.txt_cypher_input.setText(modified_text)
+
+        # Save query
+        win._on_save_current_query()
+
+        # Verify that editor retains modified text instead of resetting
+        self.assertIn("// Modified for test 63", win.txt_cypher_input.toPlainText())
+
+        # Verify persisted in database
+        saved_q = win.engine.get_query_function_by_name("Immediate Kinship")
+        self.assertIsNotNone(saved_q)
+        self.assertIn("// Modified for test 63", saved_q["cypher"])
+
+        # 2. Update parameter default without editing query text
+        win.param_inputs["first_name"].setText("Danielle")
+        win._on_save_current_query()
+
+        saved_q2 = win.engine.get_query_function_by_name("Immediate Kinship")
+        self.assertEqual(saved_q2["params"]["first_name"]["default"], "Danielle")
+        self.assertIn("// Modified for test 63", win.txt_cypher_input.toPlainText())
+
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

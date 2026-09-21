@@ -866,51 +866,49 @@ class CypherStudioMixin:
             else:
                 params[p_name] = {"default": val, "type": "string"}
 
-        if q.get("is_function"):
-            try:
-                self.engine.save_query_function(
-                    func_id=qid,
-                    name=name,
-                    description=desc,
-                    implementation_type=q.get("implementation_type", "cypher"),
-                    cypher=q.get("definition_cypher", ""),
-                    python_handler=q.get("python_handler", ""),
-                    params=params,
-                    returns=q.get("returns", {}),
-                    operates_on=q.get("operates_on"),
-                    returns_type=q.get("returns_type"),
-                    stream_id=stream_id,
-                )
-                self._populate_schema_queries(default_stream=stream_id)
-                for i in range(self.combo_cypher_templates.count()):
-                    qdata = self.combo_cypher_templates.itemData(i)
-                    if qdata and qdata.get("id") == qid:
-                        self.combo_cypher_templates.setCurrentIndex(i)
-                        break
-                self.lbl_cypher_status.setText(f"✓ Saved function parameter defaults for '{name}'.")
-                self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
-                return
-            except Exception as e:
-                QMessageBox.warning(self, "Save Error", f"Failed to save function: {e}")
-                return
+        is_call_proc = q.get("implementation_type") == "python" or bool(q.get("returns"))
+        raw_cypher = q.get("definition_cypher") or q.get("cypher", "")
+        current_params = self._get_current_params()
+        expected_text = substitute_cypher_params(raw_cypher, current_params) if current_params else raw_cypher
+
+        if is_call_proc:
+            save_cypher = q.get("definition_cypher", "")
+        elif cypher_text and cypher_text != expected_text:
+            # User manually edited the Cypher query text in the editor
+            save_cypher = cypher_text
+        else:
+            # User only modified parameter defaults or left query unchanged
+            save_cypher = raw_cypher
 
         try:
-            self.engine.save_named_query(
-                query_id=qid,
+            self.engine.save_query_function(
+                func_id=qid,
                 name=name,
                 description=desc,
-                cypher=cypher_text,
+                implementation_type=q.get("implementation_type", "cypher"),
+                cypher=save_cypher,
+                python_handler=q.get("python_handler", ""),
                 params=params,
+                returns=q.get("returns", {}),
+                operates_on=q.get("operates_on"),
+                returns_type=q.get("returns_type"),
                 stream_id=stream_id,
             )
             self._populate_schema_queries(default_stream=stream_id)
+            target_idx = None
             for i in range(self.combo_cypher_templates.count()):
                 qdata = self.combo_cypher_templates.itemData(i)
                 if qdata and qdata.get("id") == qid:
-                    self.combo_cypher_templates.setCurrentIndex(i)
+                    target_idx = i
                     break
-            self.lbl_cypher_status.setText(f"✓ Saved query node '{name}' to stream {stream_id}.")
+            if target_idx is not None:
+                self.combo_cypher_templates.setCurrentIndex(target_idx)
+                self._on_template_selected(target_idx)
+
+            self.lbl_cypher_status.setText(f"✓ Saved query '{name}' to stream {stream_id}.")
             self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
+            if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
+                self.load_graph_data(mode="schema")
         except Exception as e:
             QMessageBox.warning(self, "Save Error", f"Failed to save query: {e}")
 
@@ -1073,7 +1071,11 @@ class CypherStudioMixin:
         combo_impl.setCurrentIndex(0 if curr_impl == "cypher" else 1)
         f.addRow("Implementation Type:", combo_impl)
 
-        txt_cypher = QTextEdit(q.get("definition_cypher", ""))
+        is_call_proc = q.get("implementation_type") == "python" or bool(q.get("returns"))
+        current_editor_text = self.txt_cypher_input.toPlainText().strip() if not is_call_proc else ""
+        initial_cypher = current_editor_text or q.get("definition_cypher", "")
+
+        txt_cypher = QTextEdit(initial_cypher)
         txt_cypher.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;")
         txt_cypher.setMaximumHeight(100)
         f.addRow("Cypher Definition:", txt_cypher)
@@ -1139,11 +1141,15 @@ class CypherStudioMixin:
                     stream_id=target_stream,
                 )
                 self._populate_schema_queries(default_stream=target_stream)
+                target_idx = None
                 for i in range(self.combo_cypher_templates.count()):
                     qdata = self.combo_cypher_templates.itemData(i)
                     if qdata and qdata.get("id") == q["id"]:
-                        self.combo_cypher_templates.setCurrentIndex(i)
+                        target_idx = i
                         break
+                if target_idx is not None:
+                    self.combo_cypher_templates.setCurrentIndex(target_idx)
+                    self._on_template_selected(target_idx)
                 self.lbl_cypher_status.setText(f"✓ Updated QueryFunction '{name}'.")
                 self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
                 if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
