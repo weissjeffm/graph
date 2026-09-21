@@ -3604,6 +3604,41 @@ Here are the revised hitchhiker guide sections.
         self.assertEqual(saved_q2["params"]["first_name"]["default"], "Danielle")
         self.assertIn("// Modified for test 63", win.txt_cypher_input.toPlainText())
 
+        # 3. Test procedure function query customization (e.g. calendar.upcoming)
+        cal_idx = -1
+        for i in range(win.combo_cypher_templates.count()):
+            qdata = win.combo_cypher_templates.itemData(i)
+            if qdata and qdata.get("name") == "calendar.upcoming":
+                cal_idx = i
+                break
+        self.assertNotEqual(cal_idx, -1)
+        win.combo_cypher_templates.setCurrentIndex(cal_idx)
+
+        custom_upcoming_query = (
+            "CALL calendar.upcoming(7) YIELD event, start_time\n"
+            "MATCH (event)-[:part-of]->(c:Calendar)\n"
+            "RETURN c.name as Calendar, event.name as Event, start_time as Time"
+        )
+        win.txt_cypher_input.setText(custom_upcoming_query)
+
+        # Save query
+        win._on_save_current_query()
+
+        # Verify that editor retains custom query text instead of resetting
+        self.assertEqual(win.txt_cypher_input.toPlainText().strip(), custom_upcoming_query.strip())
+
+        # Verify persisted in database
+        saved_cal = win.engine.get_query_function_by_name("calendar.upcoming")
+        self.assertIsNotNone(saved_cal)
+        self.assertIn("MATCH (event)-[:part-of]->(c:Calendar)", saved_cal["cypher"])
+
+        # Switch away and switch back to verify reload persistence
+        win.combo_cypher_templates.setCurrentIndex(kin_idx)
+        self.assertIn("// Modified for test 63", win.txt_cypher_input.toPlainText())
+
+        win.combo_cypher_templates.setCurrentIndex(cal_idx)
+        self.assertEqual(win.txt_cypher_input.toPlainText().strip(), custom_upcoming_query.strip())
+
         win.close()
 
 

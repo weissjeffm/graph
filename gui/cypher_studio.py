@@ -429,14 +429,23 @@ class CypherStudioMixin:
                 param_badge = f" [${param_count} param{'s' if param_count != 1 else ''}]" if param_count > 0 else ""
 
                 is_call_proc = f.get("implementation_type") == "python" or bool(f.get("returns"))
+                saved_cypher = f.get("cypher", "")
                 if is_call_proc:
                     param_names = [f"${p}" for p in f.get("params", {}).keys()]
                     yield_names = list(f.get("returns", {}).keys())
                     call_preview = f"CALL {f['name']}({', '.join(param_names)}) YIELD {', '.join(yield_names) or '*'}"
-                    runnable_cypher = call_preview
                     call_badge = " (CALL)"
+
+                    if f.get("implementation_type") == "python":
+                        runnable_cypher = saved_cypher if saved_cypher else call_preview
+                        def_cypher = saved_cypher or call_preview
+                    else:
+                        custom_q = f.get("custom_query") or (saved_cypher if saved_cypher.upper().startswith("CALL ") else None)
+                        runnable_cypher = custom_q if custom_q else call_preview
+                        def_cypher = saved_cypher
                 else:
-                    runnable_cypher = f.get("cypher", "")
+                    runnable_cypher = saved_cypher
+                    def_cypher = saved_cypher
                     call_badge = ""
 
                 f_item = {
@@ -445,7 +454,7 @@ class CypherStudioMixin:
                     "description": f.get("description", ""),
                     "params": f.get("params", {}),
                     "cypher": runnable_cypher,
-                    "definition_cypher": f.get("cypher", ""),
+                    "definition_cypher": def_cypher,
                     "implementation_type": f.get("implementation_type", "cypher"),
                     "python_handler": f.get("python_handler", ""),
                     "returns": f.get("returns", {}),
@@ -555,7 +564,35 @@ class CypherStudioMixin:
                 lbl.setStyleSheet("color: #93C5FD; font-family: monospace; font-size: 11px; font-weight: bold;")
                 self.layout_params.addRow(lbl, line_edit)
 
+    def _update_func_def_display(self, query_def: Optional[Dict[str, Any]]):
+        if not hasattr(self, "box_func_def"):
+            return
+        if query_def:
+            self.box_func_def.setVisible(True)
+            output_type = query_def.get("output_type", "table")
+            output_icon = query_def.get("output_icon", "📊")
+            output_label = f"Output: {output_icon} {output_type.capitalize()}"
+
+            impl = str(query_def.get("implementation_type") or "cypher").lower()
+            if impl == "cypher":
+                self.lbl_func_type.setText(f"{output_label} | Pure Cypher Snippet")
+                self.txt_func_body.setText(query_def.get("definition_cypher") or query_def.get("cypher", ""))
+            else:
+                py_handler = query_def.get("python_handler", "")
+                self.lbl_func_type.setText(f"{output_label} | Python Handler ({py_handler})")
+                returns_str = ", ".join(
+                    f"{k}: {v.get('type') if isinstance(v, dict) else v}"
+                    for k, v in query_def.get("returns", {}).items()
+                )
+                self.txt_func_body.setText(f"Handler: {py_handler}()\nYields: {returns_str}")
+            operates = ", ".join(query_def.get("operates_on", []))
+            self.lbl_func_operates.setText(f"Operates on: {operates}" if operates else "")
+        else:
+            self.box_func_def.setVisible(False)
+
     def _on_template_selected(self, index):
+        if getattr(self, "_is_saving", False):
+            return
         query_def = self.combo_cypher_templates.itemData(index)
         self._current_selected_query = query_def
 
@@ -567,6 +604,7 @@ class CypherStudioMixin:
         if not query_def:
             self.lbl_query_desc.setText("")
             self.box_params.setVisible(False)
+            self._update_func_def_display(None)
             return
 
         desc = query_def.get("description", "")
@@ -598,33 +636,11 @@ class CypherStudioMixin:
         else:
             self.box_params.setVisible(False)
 
-        if query_def:
-            self.box_func_def.setVisible(True)
-            output_type = query_def.get("output_type", "table")
-            output_icon = query_def.get("output_icon", "📊")
-            output_label = f"Output: {output_icon} {output_type.capitalize()}"
-
-            impl = str(query_def.get("implementation_type") or "cypher").lower()
-            if impl == "cypher":
-                self.lbl_func_type.setText(f"{output_label} | Pure Cypher Snippet")
-                self.txt_func_body.setText(query_def.get("definition_cypher") or query_def.get("cypher", ""))
-            else:
-                py_handler = query_def.get("python_handler", "")
-                self.lbl_func_type.setText(f"{output_label} | Python Handler ({py_handler})")
-                returns_str = ", ".join(
-                    f"{k}: {v.get('type') if isinstance(v, dict) else v}"
-                    for k, v in query_def.get("returns", {}).items()
-                )
-                self.txt_func_body.setText(f"Handler: {py_handler}()\nYields: {returns_str}")
-            operates = ", ".join(query_def.get("operates_on", []))
-            self.lbl_func_operates.setText(f"Operates on: {operates}" if operates else "")
-        else:
-            self.box_func_def.setVisible(False)
-
+        self._update_func_def_display(query_def)
         self._update_cypher_from_params()
 
     def _on_param_changed(self):
-        if getattr(self, "_current_selected_query", None):
+        if getattr(self, "_current_selected_query", None) and not getattr(self, "_is_saving", False):
             self._update_cypher_from_params()
 
     def _get_current_params(self) -> Dict[str, Any]:
@@ -681,6 +697,8 @@ class CypherStudioMixin:
 
     def _update_cypher_from_params(self):
         if not hasattr(self, "_current_selected_query") or not self._current_selected_query:
+            return
+        if getattr(self, "_is_saving", False):
             return
         raw_cypher = self._current_selected_query.get("cypher", "")
         params = self._get_current_params()
@@ -866,19 +884,16 @@ class CypherStudioMixin:
             else:
                 params[p_name] = {"default": val, "type": "string"}
 
-        is_call_proc = q.get("implementation_type") == "python" or bool(q.get("returns"))
         raw_cypher = q.get("definition_cypher") or q.get("cypher", "")
         current_params = self._get_current_params()
         expected_text = substitute_cypher_params(raw_cypher, current_params) if current_params else raw_cypher
 
-        if is_call_proc:
-            save_cypher = q.get("definition_cypher", "")
-        elif cypher_text and cypher_text != expected_text:
+        if cypher_text and cypher_text != expected_text:
             # User manually edited the Cypher query text in the editor
             save_cypher = cypher_text
         else:
             # User only modified parameter defaults or left query unchanged
-            save_cypher = raw_cypher
+            save_cypher = raw_cypher or cypher_text
 
         try:
             self.engine.save_query_function(
@@ -894,16 +909,34 @@ class CypherStudioMixin:
                 returns_type=q.get("returns_type"),
                 stream_id=stream_id,
             )
-            self._populate_schema_queries(default_stream=stream_id)
-            target_idx = None
-            for i in range(self.combo_cypher_templates.count()):
-                qdata = self.combo_cypher_templates.itemData(i)
-                if qdata and qdata.get("id") == qid:
-                    target_idx = i
-                    break
-            if target_idx is not None:
-                self.combo_cypher_templates.setCurrentIndex(target_idx)
-                self._on_template_selected(target_idx)
+
+            # Preserve editor text and cursor exactly
+            saved_text = self.txt_cypher_input.toPlainText()
+            saved_cursor_pos = self.txt_cypher_input.textCursor().position()
+            self._is_saving = True
+            try:
+                active_filter = self.combo_query_stream.currentData() if hasattr(self, "combo_query_stream") else None
+                populate_stream = "all" if active_filter == "all" else stream_id
+                self._populate_schema_queries(default_stream=populate_stream)
+
+                target_idx = None
+                for i in range(self.combo_cypher_templates.count()):
+                    qdata = self.combo_cypher_templates.itemData(i)
+                    if qdata and qdata.get("id") == qid:
+                        target_idx = i
+                        break
+                if target_idx is not None:
+                    self.combo_cypher_templates.blockSignals(True)
+                    self.combo_cypher_templates.setCurrentIndex(target_idx)
+                    self.combo_cypher_templates.blockSignals(False)
+                    self._current_selected_query = self.combo_cypher_templates.itemData(target_idx)
+                    self._update_func_def_display(self._current_selected_query)
+            finally:
+                self._is_saving = False
+                self.txt_cypher_input.setPlainText(saved_text)
+                cursor = self.txt_cypher_input.textCursor()
+                cursor.setPosition(min(saved_cursor_pos, len(saved_text)))
+                self.txt_cypher_input.setTextCursor(cursor)
 
             self.lbl_cypher_status.setText(f"✓ Saved query '{name}' to stream {stream_id}.")
             self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
@@ -953,6 +986,10 @@ class CypherStudioMixin:
             for p_name, input_widget in self.param_inputs.items():
                 val = input_widget.text().strip()
                 params[p_name] = {"default": val, "type": "string"}
+
+            saved_text = self.txt_cypher_input.toPlainText()
+            saved_cursor_pos = self.txt_cypher_input.textCursor().position()
+            self._is_saving = True
             try:
                 qid = self.engine.save_named_query(
                     query_id=None,
@@ -963,15 +1000,28 @@ class CypherStudioMixin:
                     stream_id=target_stream,
                 )
                 self._populate_schema_queries(default_stream=target_stream)
+                target_idx = None
                 for i in range(self.combo_cypher_templates.count()):
                     qdata = self.combo_cypher_templates.itemData(i)
                     if qdata and qdata.get("id") == qid:
-                        self.combo_cypher_templates.setCurrentIndex(i)
+                        target_idx = i
                         break
+                if target_idx is not None:
+                    self.combo_cypher_templates.blockSignals(True)
+                    self.combo_cypher_templates.setCurrentIndex(target_idx)
+                    self.combo_cypher_templates.blockSignals(False)
+                    self._current_selected_query = self.combo_cypher_templates.itemData(target_idx)
+                    self._update_func_def_display(self._current_selected_query)
                 self.lbl_cypher_status.setText(f"✓ Created NamedQuery node '{name}' in {target_stream}.")
                 self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
             except Exception as e:
                 QMessageBox.warning(self, "Error", f"Failed to create query: {e}")
+            finally:
+                self._is_saving = False
+                self.txt_cypher_input.setPlainText(saved_text)
+                cursor = self.txt_cypher_input.textCursor()
+                cursor.setPosition(min(saved_cursor_pos, len(saved_text)))
+                self.txt_cypher_input.setTextCursor(cursor)
 
     def _on_edit_query_details(self):
         q = getattr(self, "_current_selected_query", None)
@@ -1071,9 +1121,8 @@ class CypherStudioMixin:
         combo_impl.setCurrentIndex(0 if curr_impl == "cypher" else 1)
         f.addRow("Implementation Type:", combo_impl)
 
-        is_call_proc = q.get("implementation_type") == "python" or bool(q.get("returns"))
-        current_editor_text = self.txt_cypher_input.toPlainText().strip() if not is_call_proc else ""
-        initial_cypher = current_editor_text or q.get("definition_cypher", "")
+        current_editor_text = self.txt_cypher_input.toPlainText().strip()
+        initial_cypher = current_editor_text or q.get("cypher") or q.get("definition_cypher", "")
 
         txt_cypher = QTextEdit(initial_cypher)
         txt_cypher.setStyleSheet("font-family: monospace; font-size: 11px; background-color: #111827; color: #E5E7EB;")
@@ -1126,6 +1175,9 @@ class CypherStudioMixin:
                 QMessageBox.warning(self, "JSON Error", f"Invalid returns JSON: {re_err}")
                 return
 
+            saved_text = self.txt_cypher_input.toPlainText()
+            saved_cursor_pos = self.txt_cypher_input.textCursor().position()
+            self._is_saving = True
             try:
                 self.engine.save_query_function(
                     func_id=q["id"],
@@ -1148,14 +1200,23 @@ class CypherStudioMixin:
                         target_idx = i
                         break
                 if target_idx is not None:
+                    self.combo_cypher_templates.blockSignals(True)
                     self.combo_cypher_templates.setCurrentIndex(target_idx)
-                    self._on_template_selected(target_idx)
+                    self.combo_cypher_templates.blockSignals(False)
+                    self._current_selected_query = self.combo_cypher_templates.itemData(target_idx)
+                    self._update_func_def_display(self._current_selected_query)
                 self.lbl_cypher_status.setText(f"✓ Updated QueryFunction '{name}'.")
                 self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
                 if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
                     self.load_graph_data(mode="schema")
             except Exception as e:
                 QMessageBox.warning(self, "Error", f"Failed to update function: {e}")
+            finally:
+                self._is_saving = False
+                self.txt_cypher_input.setPlainText(saved_text)
+                cursor = self.txt_cypher_input.textCursor()
+                cursor.setPosition(min(saved_cursor_pos, len(saved_text)))
+                self.txt_cypher_input.setTextCursor(cursor)
 
     def _on_delete_query(self):
         q = getattr(self, "_current_selected_query", None)
