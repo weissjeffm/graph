@@ -794,18 +794,20 @@ class GraphExplorerApp(
                     self.boundary_clusters[hub_id].add(bid)
 
             elif mode == "all":
-                core_ids = [r["id"] for r in node_rows]
-                core_ph = ",".join("?" for _ in core_ids)
-                sql_b = f"""
+                sql_b = """
+                    WITH core AS (
+                        SELECT value AS id FROM json_each(?)
+                    )
                     SELECT DISTINCT
                         e.id as edge_id, e.source_id, e.target_id, e.relation, e.properties as edge_props,
                         n.id as node_id, n.type as node_type, n.name as node_name, n.properties as node_props
                     FROM edges e
-                    JOIN nodes n ON (n.id = CASE WHEN e.source_id IN ({core_ph}) THEN e.target_id ELSE e.source_id END)
-                    WHERE (e.source_id IN ({core_ph}) OR e.target_id IN ({core_ph}))
-                      AND n.id NOT IN ({core_ph});
+                    JOIN nodes n ON (n.id = CASE WHEN e.source_id IN (SELECT id FROM core) THEN e.target_id ELSE e.source_id END)
+                    WHERE (e.source_id IN (SELECT id FROM core) OR e.target_id IN (SELECT id FROM core))
+                      AND n.id NOT IN (SELECT id FROM core);
                 """
-                b_rows = self.engine.conn.execute(sql_b, core_ids + core_ids + core_ids).fetchall()
+                core_ids = [r["id"] for r in node_rows]
+                b_rows = self.engine.conn.execute(sql_b, (json.dumps(core_ids),)).fetchall()
                 for br in b_rows:
                     bid = br["node_id"]
                     self.boundary_node_ids.add(bid)

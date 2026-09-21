@@ -3776,6 +3776,33 @@ Here are the revised hitchhiker guide sections.
 
         win.close()
 
+    def test_65_all_nodes_mode_and_stream_boundary_loading(self):
+        """Verifies switching to All Nodes (Data + Schema) mode and stream filtering with boundary loading."""
+        from PySide6.QtWidgets import QApplication
+
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        all_idx = win.mode_combo.findText("All Nodes (Data + Schema)")
+        self.assertGreaterEqual(all_idx, 0, "Mode combo must contain 'All Nodes (Data + Schema)'")
+        win.mode_combo.setCurrentIndex(all_idx)
+        win.view.physics_timer.stop()
+        self.assertEqual(win.current_view_mode, "all")
+        self.assertGreater(len(win.node_items_map), 0, "All Nodes mode should load nodes onto canvas")
+
+        # Switch to Calendar stream in All mode (exercises boundary node SQL query)
+        cal_idx = [i for i in range(win.stream_combo.count()) if "calendar" in win.stream_combo.itemText(i).lower()]
+        if cal_idx:
+            win.stream_combo.setCurrentIndex(cal_idx[0])
+            win.view.physics_timer.stop()
+            self.assertGreater(len(win.node_items_map), 0)
+            self.assertGreater(len(win.boundary_node_ids), 0)
+
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()
