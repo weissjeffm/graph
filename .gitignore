@@ -6,3 +6,4 @@ __pycache__/
 *.db-shm
 graph.db
 test_graph.db
+*.bak
