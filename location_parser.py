@@ -449,3 +449,45 @@ def build_location_graph(
             })
 
     return None, nodes, edges
+
+
+def ingest_location_to_graph(
+    engine: Any,
+    raw_location: str,
+    attach_to_id: Optional[str] = None,
+    stream_id: str = "stream_data_contacts_v1",
+) -> Dict[str, Any]:
+    """
+    Parses an address or venue string and directly upserts all decomposed nodes
+    (Place, PostalAddress, Street, City, StateOrProvince, Country, PostalCode)
+    and edges into the given GraphEngine database.
+
+    If attach_to_id is provided:
+    - If a Place node is created, links (attach_to_id)-[:located_at]->(Place).
+    - If a PostalAddress node is created, links (attach_to_id)-[:has_address]->(PostalAddress).
+
+    Returns:
+        {"url": str or None, "nodes_added": int, "edges_added": int, "node_ids": List[str]}
+    """
+    temp_event_id = attach_to_id or "target_entity"
+    url, nodes, edges = build_location_graph(raw_location, event_id=temp_event_id, stream_id=stream_id)
+
+    node_ids: List[str] = []
+    for n in nodes:
+        engine.upsert_node(n["id"], n["type"], n["name"], n["properties"])
+        node_ids.append(n["id"])
+
+    edges_added = 0
+    for e in edges:
+        if not attach_to_id and (e["source_id"] == temp_event_id or e["target_id"] == temp_event_id):
+            continue
+        engine.upsert_edge(e["source_id"], e["target_id"], e["relation"], e.get("properties"))
+        edges_added += 1
+
+    return {
+        "url": url,
+        "nodes_added": len(nodes),
+        "edges_added": edges_added,
+        "node_ids": node_ids,
+    }
+
