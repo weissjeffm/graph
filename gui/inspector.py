@@ -227,12 +227,38 @@ class InspectorMixin:
         layout.addWidget(self.inspector_node_tabs)
 
         # --- Edge Editor Group ---
-        self.group_edge_editor = QGroupBox("Edge Properties")
+        self.group_edge_editor = QGroupBox("Edge Inspector")
         f_edge = QFormLayout(self.group_edge_editor)
+        f_edge.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+
+        row_src = QHBoxLayout()
+        self.lbl_edge_src = QLabel("")
+        self.lbl_edge_src.setStyleSheet("color: #38BDF8; font-weight: bold; font-size: 11px;")
+        self.lbl_edge_src.setWordWrap(True)
+        self.btn_jump_src = QPushButton("Inspect")
+        self.btn_jump_src.setObjectName("secondaryBtn")
+        self.btn_jump_src.setStyleSheet("padding: 2px 8px; font-size: 10px;")
+        self.btn_jump_src.clicked.connect(self._on_jump_to_edge_source)
+        row_src.addWidget(self.lbl_edge_src, 1)
+        row_src.addWidget(self.btn_jump_src)
+        f_edge.addRow("Source Node:", row_src)
+
+        row_tgt = QHBoxLayout()
+        self.lbl_edge_tgt = QLabel("")
+        self.lbl_edge_tgt.setStyleSheet("color: #38BDF8; font-weight: bold; font-size: 11px;")
+        self.lbl_edge_tgt.setWordWrap(True)
+        self.btn_jump_tgt = QPushButton("Inspect")
+        self.btn_jump_tgt.setObjectName("secondaryBtn")
+        self.btn_jump_tgt.setStyleSheet("padding: 2px 8px; font-size: 10px;")
+        self.btn_jump_tgt.clicked.connect(self._on_jump_to_edge_target)
+        row_tgt.addWidget(self.lbl_edge_tgt, 1)
+        row_tgt.addWidget(self.btn_jump_tgt)
+        f_edge.addRow("Target Node:", row_tgt)
 
         self.lbl_edge_endpoints = QLabel("Source ──► Target")
-        self.lbl_edge_endpoints.setStyleSheet("color: #60A5FA; font-weight: bold;")
-        f_edge.addRow("Connection:", self.lbl_edge_endpoints)
+        self.lbl_edge_endpoints.setStyleSheet("color: #94A3B8; font-size: 11px;")
+        self.lbl_edge_endpoints.setWordWrap(True)
+        f_edge.addRow("Traversal:", self.lbl_edge_endpoints)
 
         self.lbl_edge_status = QLabel("")
         f_edge.addRow("Schema Status:", self.lbl_edge_status)
@@ -475,11 +501,16 @@ class InspectorMixin:
         if switch_tab and hasattr(self, "right_panel"):
             self.right_panel.setCurrentIndex(0)
 
-        if edge_item.source_node == edge_item.target_node:
-            self.lbl_edge_endpoints.setText(f"[{edge_item.source_node.name}] ➰ (Self Loop)")
+        src = edge_item.source_node
+        tgt = edge_item.target_node
+        self.lbl_edge_src.setText(f"[{src.node_type}] {src.name}\n(ID: {src.node_id})")
+        self.lbl_edge_tgt.setText(f"[{tgt.node_type}] {tgt.name}\n(ID: {tgt.node_id})")
+
+        if src == tgt:
+            self.lbl_edge_endpoints.setText(f"[{src.name}] ➰ (Self Loop)")
         else:
-            arrow = "◄──►" if edge_item.is_symmetric else "──►"
-            self.lbl_edge_endpoints.setText(f"[{edge_item.source_node.name}] {arrow} [{edge_item.target_node.name}]")
+            arrow = "◄──► (Symmetric)" if edge_item.is_symmetric else "──► (Directed)"
+            self.lbl_edge_endpoints.setText(f"[{src.name}] {arrow} [{tgt.name}]")
         self.edit_edge_rel.setText(edge_item.relation)
         self.edit_edge_props.setText(json.dumps(edge_item.properties, indent=2))
 
@@ -499,6 +530,24 @@ class InspectorMixin:
             self.lbl_edge_status.setText("⚠️ Ad-hoc / Unregistered Relation")
             self.lbl_edge_status.setStyleSheet("color: #F87171; font-size: 11px; font-weight: bold;")
             self.btn_promote_edge.setVisible(True)
+
+    def _on_jump_to_edge_source(self):
+        if self.selected_edge_item and self.selected_edge_item.source_node:
+            node = self.selected_edge_item.source_node
+            self.scene.clearSelection()
+            node.setSelected(True)
+            self._on_node_selected(node, switch_tab=True)
+            if hasattr(self, "view"):
+                self.view.centerOn(node)
+
+    def _on_jump_to_edge_target(self):
+        if self.selected_edge_item and self.selected_edge_item.target_node:
+            node = self.selected_edge_item.target_node
+            self.scene.clearSelection()
+            node.setSelected(True)
+            self._on_node_selected(node, switch_tab=True)
+            if hasattr(self, "view"):
+                self.view.centerOn(node)
 
     def _promote_selected_edge(self):
         if not self.selected_edge_item:

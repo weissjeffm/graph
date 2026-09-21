@@ -3908,6 +3908,50 @@ Here are the revised hitchhiker guide sections.
 
         win.close()
 
+    def test_67_edge_inspector_endpoints_and_navigation(self):
+        """Verifies Edge Inspector displays source and target node details and allows jumping to them."""
+        from PySide6.QtWidgets import QApplication
+
+        from explorer_gui import GraphExplorerApp
+
+        QApplication.instance() or QApplication([])
+        win = GraphExplorerApp("graph.db")
+        win.view.physics_timer.stop()
+
+        edges = [item for item in win.scene.items() if hasattr(item, "source_node")]
+        self.assertGreater(len(edges), 0, "Graph must contain rendered edges")
+
+        test_edge = edges[0]
+        src_node = test_edge.source_node
+        tgt_node = test_edge.target_node
+
+        # Select edge
+        win._on_edge_selected(test_edge)
+
+        # 1. Verify source and target endpoint displays
+        self.assertIn(src_node.name, win.lbl_edge_src.text())
+        self.assertIn(src_node.node_type, win.lbl_edge_src.text())
+        self.assertIn(src_node.node_id, win.lbl_edge_src.text())
+
+        self.assertIn(tgt_node.name, win.lbl_edge_tgt.text())
+        self.assertIn(tgt_node.node_type, win.lbl_edge_tgt.text())
+        self.assertIn(tgt_node.node_id, win.lbl_edge_tgt.text())
+
+        # 2. Jump to Source Node
+        win._on_jump_to_edge_source()
+        self.assertEqual(win.selected_node_item, src_node)
+        self.assertTrue(src_node.isSelected())
+        self.assertEqual(win.right_panel.currentIndex(), 0, "Inspector tab must be active after jump")
+
+        # 3. Re-select edge and Jump to Target Node
+        win._on_edge_selected(test_edge)
+        win._on_jump_to_edge_target()
+        self.assertEqual(win.selected_node_item, tgt_node)
+        self.assertTrue(tgt_node.isSelected())
+        self.assertEqual(win.right_panel.currentIndex(), 0, "Inspector tab must be active after jump")
+
+        win.close()
+
 
 if __name__ == "__main__":
     unittest.main()
