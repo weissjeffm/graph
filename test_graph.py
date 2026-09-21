@@ -3071,7 +3071,7 @@ Here are the revised hitchhiker guide sections.
         self.engine.delete_node("test_rrule_sample")
 
         # 6. Test UI SchemaPropertyForm extra_properties integration
-        app = QApplication.instance() or QApplication([])
+        QApplication.instance() or QApplication([])
         form = SchemaPropertyForm(self.engine, show_extra_json=True)
         form.set_type_and_values("Person", {
             "first_name": "Ada",
@@ -3313,7 +3313,6 @@ Here are the revised hitchhiker guide sections.
     def test_59_python_function_execution_calendar_upcoming(self):
         """Verifies CALL execution for Python-backed QueryFunction calendar.upcoming with recurrence expansion and downstream chaining."""
         from datetime import date, timedelta
-        today_str = date.today().strftime("%Y-%m-%d")
         soon_str = (date.today() + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
         far_str = (date.today() + timedelta(days=45)).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -3341,7 +3340,7 @@ Here are the revised hitchhiker guide sections.
             self.assertNotIn(ev_far_id, event_ids, "Far event 45 days away should not appear in 7-day upcoming query")
 
             # 2. CALL with filter and projection
-            q2 = f"CALL calendar.upcoming(7) YIELD event, start_time WHERE event.title CONTAINS 'Soon' RETURN event.title, start_time"
+            q2 = "CALL calendar.upcoming(7) YIELD event, start_time WHERE event.title CONTAINS 'Soon' RETURN event.title, start_time"
             res2 = self.engine.execute_cypher(q2)
             self.assertEqual(res2.columns, ["event.title", "start_time"])
             self.assertEqual(len(res2.rows), 1)

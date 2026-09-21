@@ -43,11 +43,6 @@ class TopologyMixin:
         else:
             self.collapse_node(node_id)
 
-    def _on_inspector_toggle_collapse(self):
-        if not self.selected_node_item:
-            return
-        self._on_toggle_collapse(self.selected_node_item.node_id)
-
     def collapse_node(self, node_id: str):
         """Collapses neighbors (spokes) of node_id into a single cluster node.
         Hides all connected spokes and cleanly detaches their incident edges (including secondary edges).
@@ -426,11 +421,6 @@ class TopologyMixin:
         hx, hy = hub_item.x(), hub_item.y()
         n_expand = len(dedup_targets)
         added_node_ids = []
-
-        stream_id = None
-        combo = getattr(self, "stream_combo", None) or getattr(self, "domain_combo", None)
-        if combo:
-            stream_id = combo.currentData()
 
         for i, cid in enumerate(dedup_targets):
             r = self.all_node_rows.get(cid)

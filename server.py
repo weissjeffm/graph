@@ -8,7 +8,6 @@ Usage: python3 server.py [port] [db_path]
 import http.server
 import json
 import os
-import re
 import socketserver
 import sys
 import urllib.parse
@@ -194,10 +193,10 @@ def run_server():
     # Enable address reuse so restarting works without port conflicts
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(server_address, GraphServerHandler) as httpd:
-        print(f"==================================================")
-        print(f"  Graph Node Explorer UI is running at:")
+        print("==================================================")
+        print("  Graph Node Explorer UI is running at:")
         print(f"  http://localhost:{PORT}")
-        print(f"==================================================")
+        print("==================================================")
         print("Press Ctrl+C to stop.")
         try:
             httpd.serve_forever()

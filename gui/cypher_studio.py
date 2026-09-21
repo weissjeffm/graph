@@ -373,7 +373,6 @@ class CypherStudioMixin:
             self._all_query_functions = self.engine.get_query_functions()
         except Exception:
             self._all_query_functions = []
-        self._all_schema_queries = self._all_query_functions
 
         # Collect unique streams
         streams_map = {}

@@ -1090,9 +1090,6 @@ class GraphExplorerApp(
         if self.current_view_mode in ("data", "schema", "all"):
             self.load_graph_data(mode=self._current_mode())
 
-    def _on_domain_changed(self, index):
-        self._on_stream_changed(index)
-
     def _on_scene_selection_changed(self):
         """Updates all edge items to show/hide labels based on currently selected nodes/edges."""
         for item in self.scene.items():

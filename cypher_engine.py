@@ -174,7 +174,6 @@ def expand_pattern_macro(query: str, rel_name: str, pattern_str: str, symmetric:
         
         is_incoming = (arr1 == '<-' and arr2 == '-')
         is_outgoing = (arr1 == '-' and arr2 == '->')
-        is_undirected = (arr1 == '-' and arr2 == '-')
         
         if is_incoming:
             first_pat = np[-1]

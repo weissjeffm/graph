@@ -12,7 +12,7 @@ import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 import unicodedata
 
 from graph_engine import GraphEngine
@@ -211,7 +211,7 @@ def build_graph_dataset(entries: List[Dict[str, Any]]) -> Dict[str, Any]:
     add_edge(chat_id, "service_whatsapp", "hosted_by")
 
     # 3. Known Participants
-    for auth_name, profile in PARTICIPANT_PROFILES.items():
+    for profile in PARTICIPANT_PROFILES.values():
         add_node({
             "id": profile["id"],
             "type": profile["type"],

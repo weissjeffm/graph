@@ -30,7 +30,6 @@ class SchemaPropertyForm(QWidget):
         self.layout.setSpacing(6)
         self.layout.setLabelAlignment(Qt.AlignLeft)
         self.layout.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
-        self._fields = []
         self._widgets = {}
         self._extra_props = {}
         self._stream_id = None
@@ -73,7 +72,6 @@ class SchemaPropertyForm(QWidget):
             if not fields:
                 fields = [{"name": "name", "type": "String", "required": True}]
 
-        self._fields = fields
         declared_names = set()
 
         for f in fields:

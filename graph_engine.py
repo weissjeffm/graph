@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 class GraphEngine:
     def __init__(self, db_path: str = "graph.db", auto_init: bool = True):
         self.db_path = db_path
-        self.conn = sqlite3.connect(db_path)
+        self.conn = sqlite3.connect(db_path, timeout=30.0)
         self.conn.row_factory = sqlite3.Row
         self._configure_db()
         self._macro_cache: Dict[str, Dict[str, str]] = {}
@@ -37,6 +37,7 @@ class GraphEngine:
             self.ensure_initialized()
 
     def _configure_db(self):
+        self.conn.execute("PRAGMA busy_timeout = 30000;")
         self.conn.execute("PRAGMA foreign_keys = ON;")
         self.conn.execute("PRAGMA journal_mode = WAL;")
         self.conn.execute("PRAGMA synchronous = NORMAL;")
@@ -1801,10 +1802,6 @@ class GraphEngine:
         rows = self.conn.execute(query, (stream_id,)).fetchall()
         return [r["name"] for r in rows]
 
-    def get_stream_queries(self, stream_id: str) -> List[Dict[str, Any]]:
-        """Returns all NamedQuery objects declared by a given SchemaStream."""
-        return self.get_schema_queries(stream_id=stream_id)
-
     def get_query_functions(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """Returns all registered QueryFunction and NamedQuery definitions with their derived output types, icons, and relations."""
         from cypher_engine import derive_output_type, get_output_type_icon
@@ -1918,26 +1915,6 @@ class GraphEngine:
             call_cypher = f"CALL {q['name']}({param_str}) YIELD {yield_str}"
             return self.execute_cypher(call_cypher, params=merged_params)
         return self.execute_cypher(q["cypher"], params=merged_params)
-        if not row:
-            return None
-        props = json.loads(row["properties"] or "{}")
-        op_list = [x.strip() for x in (row["operates_on"] or "").split(",") if x.strip()]
-        ret_list = [x.strip() for x in (row["returns_type"] or "").split(",") if x.strip()]
-        return {
-            "id": row["id"],
-            "name": row["name"] or props.get("name", "unnamed_function"),
-            "description": props.get("description", ""),
-            "implementation_type": props.get("implementation_type", "cypher"),
-            "cypher": props.get("cypher", ""),
-            "python_handler": props.get("python_handler", ""),
-            "params": props.get("params", {}),
-            "returns": props.get("returns", {}),
-            "operates_on": op_list,
-            "returns_type": ret_list,
-            "stream_id": row["stream_id"] or props.get("stream_id", ""),
-            "stream_name": row["stream_name"] or "Global",
-            "stream_icon": row["stream_icon"] or "⚡",
-        }
 
     def get_callable_functions_schema(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
