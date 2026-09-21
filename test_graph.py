@@ -3512,6 +3512,55 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("🕸️ Graph", item.toolTip())
         win.close()
 
+    def test_62_thunderbird_fastmail_calendar_import(self):
+        """Verifies Thunderbird Fastmail calendar discovery, schema compliance, and graph ingestion."""
+        from import_thunderbird_calendar import (
+            DEFAULT_CACHE,
+            DEFAULT_PREFS,
+            DEFAULT_USER,
+            parse_thunderbird_prefs,
+            extract_calendar_data,
+        )
+
+        # 1. Calendar discovery from prefs.js
+        configs = parse_thunderbird_prefs(DEFAULT_PREFS, DEFAULT_USER)
+        self.assertEqual(len(configs), 4)
+        names = {c["name"] for c in configs.values()}
+        self.assertEqual(names, {"Jeff", "Dani", "Gus", "Serena"})
+
+        # Check colors
+        by_name = {c["name"]: c for c in configs.values()}
+        self.assertEqual(by_name["Jeff"]["color"], "#f57c00")
+        self.assertTrue(by_name["Jeff"]["is_primary"])
+        self.assertEqual(by_name["Dani"]["color"], "#b71c1c")
+        self.assertEqual(by_name["Gus"]["color"], "#388e3c")
+        self.assertEqual(by_name["Serena"]["color"], "#243959")
+
+        # 2. Extract and validate calendar dataset
+        dataset = extract_calendar_data(DEFAULT_CACHE, configs)
+        self.assertGreater(len(dataset["nodes"]), 200)
+        self.assertGreater(len(dataset["edges"]), 400)
+
+        is_valid, errors, warnings = self.engine.validate_dataset(dataset)
+        self.assertTrue(is_valid, f"Dataset validation failed: {errors}")
+        self.assertEqual(len(errors), 0)
+
+        # 3. Verify database state
+        self.engine.load_json(dataset)
+        cals = self.engine.execute_cypher("MATCH (c:Calendar) RETURN c.id, c.name, c.color ORDER BY c.name").rows
+        self.assertEqual(len(cals), 4)
+        cal_names = [c["c.name"] for c in cals]
+        self.assertEqual(cal_names, ["Dani Calendar", "Gus Calendar", "Jeff Calendar", "Serena Calendar"])
+
+        # Check upcoming events
+        res = self.engine.execute_cypher("CALL calendar.upcoming(7) YIELD event, start_time RETURN event.title, start_time")
+        self.assertGreater(len(res.rows), 0)
+
+        # Check core person preservation
+        p_me = self.engine.execute_cypher("MATCH (p:Person {id: 'person_me'}) RETURN p.stream_id, p.name").rows[0]
+        self.assertEqual(p_me["p.name"], "Jeff Weiss")
+        self.assertEqual(p_me["p.stream_id"], "stream_data_contacts_v1")
+
 
 if __name__ == "__main__":
     unittest.main()
