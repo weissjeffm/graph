@@ -864,6 +864,35 @@ class CypherStudioMixin:
         self.lbl_cypher_status.setText("✓ Cypher macros expanded & compiled.")
         self.lbl_cypher_status.setStyleSheet("color: #60A5FA; font-size: 11px;")
 
+    def _reload_templates_and_select(self, target_id: str, stream_id: Optional[str] = None):
+        """Reloads query templates from SQLite while preserving current editor text and cursor position."""
+        saved_text = self.txt_cypher_input.toPlainText()
+        saved_cursor_pos = self.txt_cypher_input.textCursor().position()
+        self._is_saving = True
+        try:
+            active_filter = self.combo_query_stream.currentData() if hasattr(self, "combo_query_stream") else None
+            populate_stream = "all" if active_filter == "all" else stream_id
+            self._populate_schema_queries(default_stream=populate_stream)
+
+            target_idx = None
+            for i in range(self.combo_cypher_templates.count()):
+                qdata = self.combo_cypher_templates.itemData(i)
+                if qdata and qdata.get("id") == target_id:
+                    target_idx = i
+                    break
+            if target_idx is not None:
+                self.combo_cypher_templates.blockSignals(True)
+                self.combo_cypher_templates.setCurrentIndex(target_idx)
+                self.combo_cypher_templates.blockSignals(False)
+                self._current_selected_query = self.combo_cypher_templates.itemData(target_idx)
+                self._update_func_def_display(self._current_selected_query)
+        finally:
+            self._is_saving = False
+            self.txt_cypher_input.setPlainText(saved_text)
+            cursor = self.txt_cypher_input.textCursor()
+            cursor.setPosition(min(saved_cursor_pos, len(saved_text)))
+            self.txt_cypher_input.setTextCursor(cursor)
+
     def _on_save_current_query(self):
         if not getattr(self, "_current_selected_query", None):
             self._on_new_query()
@@ -909,35 +938,7 @@ class CypherStudioMixin:
                 returns_type=q.get("returns_type"),
                 stream_id=stream_id,
             )
-
-            # Preserve editor text and cursor exactly
-            saved_text = self.txt_cypher_input.toPlainText()
-            saved_cursor_pos = self.txt_cypher_input.textCursor().position()
-            self._is_saving = True
-            try:
-                active_filter = self.combo_query_stream.currentData() if hasattr(self, "combo_query_stream") else None
-                populate_stream = "all" if active_filter == "all" else stream_id
-                self._populate_schema_queries(default_stream=populate_stream)
-
-                target_idx = None
-                for i in range(self.combo_cypher_templates.count()):
-                    qdata = self.combo_cypher_templates.itemData(i)
-                    if qdata and qdata.get("id") == qid:
-                        target_idx = i
-                        break
-                if target_idx is not None:
-                    self.combo_cypher_templates.blockSignals(True)
-                    self.combo_cypher_templates.setCurrentIndex(target_idx)
-                    self.combo_cypher_templates.blockSignals(False)
-                    self._current_selected_query = self.combo_cypher_templates.itemData(target_idx)
-                    self._update_func_def_display(self._current_selected_query)
-            finally:
-                self._is_saving = False
-                self.txt_cypher_input.setPlainText(saved_text)
-                cursor = self.txt_cypher_input.textCursor()
-                cursor.setPosition(min(saved_cursor_pos, len(saved_text)))
-                self.txt_cypher_input.setTextCursor(cursor)
-
+            self._reload_templates_and_select(qid, stream_id)
             self.lbl_cypher_status.setText(f"✓ Saved query '{name}' to stream {stream_id}.")
             self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
             if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
@@ -987,9 +988,6 @@ class CypherStudioMixin:
                 val = input_widget.text().strip()
                 params[p_name] = {"default": val, "type": "string"}
 
-            saved_text = self.txt_cypher_input.toPlainText()
-            saved_cursor_pos = self.txt_cypher_input.textCursor().position()
-            self._is_saving = True
             try:
                 qid = self.engine.save_named_query(
                     query_id=None,
@@ -999,29 +997,11 @@ class CypherStudioMixin:
                     params=params,
                     stream_id=target_stream,
                 )
-                self._populate_schema_queries(default_stream=target_stream)
-                target_idx = None
-                for i in range(self.combo_cypher_templates.count()):
-                    qdata = self.combo_cypher_templates.itemData(i)
-                    if qdata and qdata.get("id") == qid:
-                        target_idx = i
-                        break
-                if target_idx is not None:
-                    self.combo_cypher_templates.blockSignals(True)
-                    self.combo_cypher_templates.setCurrentIndex(target_idx)
-                    self.combo_cypher_templates.blockSignals(False)
-                    self._current_selected_query = self.combo_cypher_templates.itemData(target_idx)
-                    self._update_func_def_display(self._current_selected_query)
+                self._reload_templates_and_select(qid, target_stream)
                 self.lbl_cypher_status.setText(f"✓ Created NamedQuery node '{name}' in {target_stream}.")
                 self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
             except Exception as e:
                 QMessageBox.warning(self, "Error", f"Failed to create query: {e}")
-            finally:
-                self._is_saving = False
-                self.txt_cypher_input.setPlainText(saved_text)
-                cursor = self.txt_cypher_input.textCursor()
-                cursor.setPosition(min(saved_cursor_pos, len(saved_text)))
-                self.txt_cypher_input.setTextCursor(cursor)
 
     def _on_edit_query_details(self):
         q = getattr(self, "_current_selected_query", None)
@@ -1175,9 +1155,6 @@ class CypherStudioMixin:
                 QMessageBox.warning(self, "JSON Error", f"Invalid returns JSON: {re_err}")
                 return
 
-            saved_text = self.txt_cypher_input.toPlainText()
-            saved_cursor_pos = self.txt_cypher_input.textCursor().position()
-            self._is_saving = True
             try:
                 self.engine.save_query_function(
                     func_id=q["id"],
@@ -1192,31 +1169,13 @@ class CypherStudioMixin:
                     returns_type=q.get("returns_type"),
                     stream_id=target_stream,
                 )
-                self._populate_schema_queries(default_stream=target_stream)
-                target_idx = None
-                for i in range(self.combo_cypher_templates.count()):
-                    qdata = self.combo_cypher_templates.itemData(i)
-                    if qdata and qdata.get("id") == q["id"]:
-                        target_idx = i
-                        break
-                if target_idx is not None:
-                    self.combo_cypher_templates.blockSignals(True)
-                    self.combo_cypher_templates.setCurrentIndex(target_idx)
-                    self.combo_cypher_templates.blockSignals(False)
-                    self._current_selected_query = self.combo_cypher_templates.itemData(target_idx)
-                    self._update_func_def_display(self._current_selected_query)
+                self._reload_templates_and_select(q["id"], target_stream)
                 self.lbl_cypher_status.setText(f"✓ Updated QueryFunction '{name}'.")
                 self.lbl_cypher_status.setStyleSheet("color: #10B981; font-size: 11px;")
                 if hasattr(self, "load_graph_data") and getattr(self, "current_view_mode", None) == "schema":
                     self.load_graph_data(mode="schema")
             except Exception as e:
                 QMessageBox.warning(self, "Error", f"Failed to update function: {e}")
-            finally:
-                self._is_saving = False
-                self.txt_cypher_input.setPlainText(saved_text)
-                cursor = self.txt_cypher_input.textCursor()
-                cursor.setPosition(min(saved_cursor_pos, len(saved_text)))
-                self.txt_cypher_input.setTextCursor(cursor)
 
     def _on_delete_query(self):
         q = getattr(self, "_current_selected_query", None)
