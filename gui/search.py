@@ -75,15 +75,25 @@ class SearchMixin:
 
         table.resizeColumnsToContents()
 
-    def _on_entity_row_selected(self, table: QTableWidget, res: Any):
-        """Universal row selection handler that extracts entities and reveals them on canvas."""
+    def _handle_entity_row_selection(
+        self,
+        table: QTableWidget,
+        res: Any,
+        switch_tab: bool = False,
+        item: Optional[QTableWidgetItem] = None,
+    ):
+        """Extracts entities from the selected row and reveals them on canvas, optionally opening Inspector."""
         if not res or not hasattr(res, "rows"):
             return
-        selected_rows = table.selectionModel().selectedRows()
-        if not selected_rows:
-            return
-        row_idx = selected_rows[0].row()
-        if row_idx >= len(res.rows):
+        if item is not None:
+            row_idx = item.row()
+        else:
+            selected_rows = table.selectionModel().selectedRows()
+            if not selected_rows:
+                return
+            row_idx = selected_rows[0].row()
+
+        if row_idx < 0 or row_idx >= len(res.rows):
             return
         row_data = res.rows[row_idx]
 
@@ -96,14 +106,14 @@ class SearchMixin:
                     target_id=col_val.get("target_id"),
                     relation=col_val.get("relation"),
                     select=True,
-                    switch_tab=False,
+                    switch_tab=switch_tab,
                 )
                 return
 
         # 2. Look for explicit node dicts
         for col_val in row_data.values():
             if isinstance(col_val, dict) and "id" in col_val:
-                self.reveal_node_on_canvas(col_val["id"], select=True, switch_tab=False)
+                self.reveal_node_on_canvas(col_val["id"], select=True, switch_tab=switch_tab)
                 return
 
         # 3. Look for node ID strings matching nodes in canvas or database
@@ -111,17 +121,27 @@ class SearchMixin:
             if isinstance(col_val, str) and col_val.strip():
                 val = col_val.strip()
                 if val in self.node_items_map:
-                    self.reveal_node_on_canvas(val, select=True, switch_tab=False)
+                    self.reveal_node_on_canvas(val, select=True, switch_tab=switch_tab)
                     return
                 exists = self.engine.conn.execute("SELECT 1 FROM nodes WHERE id = ? LIMIT 1;", (val,)).fetchone()
                 if exists:
-                    self.reveal_node_on_canvas(val, select=True, switch_tab=False)
+                    self.reveal_node_on_canvas(val, select=True, switch_tab=switch_tab)
                     return
 
         # 4. Fallback to matched_node_ids
         if getattr(res, "matched_node_ids", None) and row_idx < len(res.matched_node_ids):
             nid = res.matched_node_ids[row_idx]
-            self.reveal_node_on_canvas(nid, select=True, switch_tab=False)
+            self.reveal_node_on_canvas(nid, select=True, switch_tab=switch_tab)
+
+    def _on_entity_row_selected(self, table: QTableWidget, res: Any):
+        """Single-click selection handler: reveals on canvas without switching tabs."""
+        self._handle_entity_row_selection(table, res, switch_tab=False)
+
+    def _on_entity_row_double_clicked(
+        self, table: QTableWidget, res: Any, item: Optional[QTableWidgetItem] = None
+    ):
+        """Double-click selection handler: reveals on canvas and switches to Inspector tab."""
+        self._handle_entity_row_selection(table, res, switch_tab=True, item=item)
 
     def reveal_node_on_canvas(
         self, node_id: str, select: bool = True, switch_tab: bool = False
@@ -318,6 +338,11 @@ class SearchMixin:
         self.table_search_results = self._create_entity_table()
         self.table_search_results.itemSelectionChanged.connect(
             lambda: self._on_entity_row_selected(self.table_search_results, self._last_search_result)
+        )
+        self.table_search_results.itemDoubleClicked.connect(
+            lambda item: self._on_entity_row_double_clicked(
+                self.table_search_results, self._last_search_result, item=item
+            )
         )
         layout.addWidget(self.table_search_results, 1)
 

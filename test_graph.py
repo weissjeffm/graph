@@ -3893,6 +3893,19 @@ Here are the revised hitchhiker guide sections.
         self.assertIn(studio_selected_id, win.node_items_map)
         self.assertTrue(win.node_items_map[studio_selected_id].isSelected())
 
+        # 8. Test double-click to open Inspector
+        # Double-clicking search result opens Inspector
+        win.right_panel.setCurrentWidget(win.tab_search)
+        first_search_item = win.table_search_results.item(0, 0)
+        win._on_entity_row_double_clicked(win.table_search_results, win._last_search_result, item=first_search_item)
+        self.assertEqual(win.right_panel.currentIndex(), 0, "Double-clicking search row must open Inspector tab")
+
+        # Double-clicking Cypher Studio result opens Inspector
+        win.right_panel.setCurrentWidget(win.tab_cypher)
+        first_studio_item = win.table_cypher_results.item(0, 0)
+        win._on_entity_row_double_clicked(win.table_cypher_results, win._last_cypher_result, item=first_studio_item)
+        self.assertEqual(win.right_panel.currentIndex(), 0, "Double-clicking Cypher row must open Inspector tab")
+
         win.close()
 
 

@@ -252,6 +252,11 @@ class CypherStudioMixin:
         palette_cypher.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
         self.table_cypher_results.setPalette(palette_cypher)
         self.table_cypher_results.itemSelectionChanged.connect(self._on_cypher_row_selected)
+        self.table_cypher_results.itemDoubleClicked.connect(
+            lambda item: self._on_entity_row_double_clicked(
+                self.table_cypher_results, self._last_cypher_result, item=item
+            )
+        )
         self.tabs_cypher_out.addTab(self.table_cypher_results, "Results")
 
         # Tab B: Compiled SQL & Expanded Cypher

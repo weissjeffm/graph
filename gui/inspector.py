@@ -739,35 +739,15 @@ class InspectorMixin:
 
     def _on_neighbor_double_clicked(self, item: QListWidgetItem):
         target_id = item.data(Qt.UserRole)
-        node = self.node_items_map.get(target_id)
-        if node:
-            self.scene.clearSelection()
-            node.setSelected(True)
-            self._on_node_selected(node)
-            self.view.centerOn(node)
+        if hasattr(self, "reveal_node_on_canvas"):
+            self.reveal_node_on_canvas(target_id, select=True, switch_tab=True)
         else:
-            # If the neighbor is currently collapsed inside a cluster, expand that cluster and select the node
-            expanded = False
-            for hub_id, cluster_ids in list(self.collapsed_clusters.items()):
-                if target_id in cluster_ids:
-                    self.expand_node(hub_id)
-                    expanded_node = self.node_items_map.get(target_id)
-                    if expanded_node:
-                        self.scene.clearSelection()
-                        expanded_node.setSelected(True)
-                        self._on_node_selected(expanded_node)
-                        self.view.centerOn(expanded_node)
-                    expanded = True
-                    break
-
-            if not expanded and hasattr(self, "expand_external_neighbors") and self.selected_node_item:
-                self.expand_external_neighbors(self.selected_node_item.node_id, candidate_ids=[target_id])
-                expanded_node = self.node_items_map.get(target_id)
-                if expanded_node:
-                    self.scene.clearSelection()
-                    expanded_node.setSelected(True)
-                    self._on_node_selected(expanded_node)
-                    self.view.centerOn(expanded_node)
+            node = self.node_items_map.get(target_id)
+            if node:
+                self.scene.clearSelection()
+                node.setSelected(True)
+                self._on_node_selected(node)
+                self.view.centerOn(node)
 
     def _on_add_connection_clicked(self):
         if not self.selected_node_item:
