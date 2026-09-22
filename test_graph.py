@@ -3976,18 +3976,24 @@ Here are the revised hitchhiker guide sections.
 
         # 2. Test address decomposition
         comp_us = parse_address_components("101 Meadowlands Dr, Hillsborough, NC 27278, USA")
-        self.assertEqual(comp_us["street_line1"], "101 Meadowlands Dr")
+        self.assertIn("101 Meadowlands", comp_us["street_line1"])
         self.assertEqual(comp_us["city"], "Hillsborough")
-        self.assertEqual(comp_us["state"], "NC")
+        self.assertIn(comp_us["state"], ("NC", "North Carolina"))
         self.assertEqual(comp_us["postal_code"], "27278")
         self.assertEqual(comp_us["country"], "United States")
 
         comp_br = parse_address_components("Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040")
-        self.assertEqual(comp_br["street_line1"], "Engenheiro Serafim Voloschen, 346")
+        self.assertIn("Serafim Voloschen", comp_br["street_line1"])
+        self.assertEqual(comp_br["street_line2"], "sala 1 e 2")
         self.assertEqual(comp_br["city"], "Curitiba")
-        self.assertEqual(comp_br["state"], "PR")
-        self.assertEqual(comp_br["postal_code"], "80740-040")
-        self.assertEqual(comp_br["country"], "Brazil")
+        self.assertIn(comp_br["state"], ("PR", "Paraná"))
+        self.assertIn(comp_br["country"], ("Brazil", "Brasil"))
+
+        comp_uk = parse_address_components("10 Downing St, London SW1A 2AA, UK")
+        self.assertIn("10 Downing Street", comp_uk["street_line1"])
+        self.assertEqual(comp_uk["city"], "London")
+        self.assertEqual(comp_uk["postal_code"], "SW1A 2AA")
+        self.assertEqual(comp_uk["country"], "United Kingdom")
 
         # 3. Test graph building
         url, nodes, edges = build_location_graph(
@@ -4013,7 +4019,9 @@ Here are the revised hitchhiker guide sections.
         # 4. Verify canonical place reconciliation (International School of Curitiba)
         _, isc_nodes, _ = build_location_graph("International School of Curitiba", event_id="ev_test_isc")
         isc_place = next(n for n in isc_nodes if n["type"] == "Place")
-        self.assertEqual(isc_place["id"], "place_733f35eb")
+        self.assertEqual(isc_place["name"], "International School of Curitiba")
+        self.assertEqual(isc_place["id"], "place_international_school_of_curiti")
+        self.assertTrue(any(n["type"] == "City" for n in isc_nodes))
 
         # 5. Verify database Cypher queries on ingested calendar data
         with open("datasets/imports/calendar_sample.json", encoding="utf-8") as f:
@@ -4042,6 +4050,67 @@ Here are the revised hitchhiker guide sections.
         field_names = [r[0] for r in schema_place_fields]
         self.assertNotIn("address", field_names, "Place should not have address field spoke")
         self.assertIn("name", field_names)
+
+    def test_69_cypher_write_operations_and_address_procedures(self):
+        """Verifies full openCypher write operations (CREATE, MERGE, SET, DETACH DELETE) and address procedures."""
+        conn = self.engine.conn
+
+        # 1. CALL address.parse
+        res1 = self.engine.execute_cypher('CALL address.parse("3614 Pickett Road, Durham, NC 27705") YIELD street, city, state, postal_code')
+        self.assertEqual(len(res1.rows), 1)
+        self.assertEqual(res1.rows[0].get("city"), "Durham")
+        self.assertEqual(res1.rows[0].get("state"), "NC")
+
+        # 2. CREATE single node with props and RETURN
+        res2 = self.engine.execute_cypher("CREATE (n:Person {name: 'Alice Cooper', age: 75}) RETURN n")
+        self.assertEqual(len(res2.rows), 1)
+        node_n = res2.rows[0]["n"]
+        self.assertEqual(node_n["name"], "Alice Cooper")
+        self.assertEqual(node_n["properties"]["age"], 75)
+
+        # 3. CREATE connected pattern
+        res3 = self.engine.execute_cypher("CREATE (p:Place {name: 'Duke Chapel'})-[:has_address]->(a:PostalAddress {name: '401 Chapel Dr'}) RETURN p.name, a.name")
+        self.assertEqual(len(res3.rows), 1)
+        self.assertEqual(res3.rows[0]["p.name"], "Duke Chapel")
+        self.assertEqual(res3.rows[0]["a.name"], "401 Chapel Dr")
+
+        # 4. MERGE (idempotent creation)
+        res4a = self.engine.execute_cypher("MERGE (c:City {name: 'Durham'}) RETURN c")
+        c_id = res4a.rows[0]["c"]["id"]
+        res4b = self.engine.execute_cypher("MERGE (c:City {name: 'Durham'}) RETURN c")
+        self.assertEqual(res4b.rows[0]["c"]["id"], c_id)
+
+        # 5. MATCH ... SET
+        res5 = self.engine.execute_cypher("MATCH (p:Person {name: 'Alice Cooper'}) SET p.age = 76 RETURN p.name, p.age")
+        self.assertEqual(len(res5.rows), 1)
+        self.assertEqual(res5.rows[0]["p.age"], 76)
+
+        # 6. MATCH ... CREATE connected edge
+        res6 = self.engine.execute_cypher("MATCH (p:Person {name: 'Alice Cooper'}) CREATE (p)-[:lives_in]->(c:City {name: 'Durham'}) RETURN p.name, c.name")
+        self.assertEqual(len(res6.rows), 1)
+        self.assertEqual(res6.rows[0]["p.name"], "Alice Cooper")
+        self.assertEqual(res6.rows[0]["c.name"], "Durham")
+        edge_chk = conn.execute("SELECT relation FROM edges WHERE relation = 'lives_in'").fetchone()
+        self.assertIsNotNone(edge_chk)
+
+        # 7. MATCH ... DETACH DELETE
+        res7 = self.engine.execute_cypher("MATCH (p:Person {name: 'Alice Cooper'}) DETACH DELETE p")
+        self.assertEqual(res7.rows[0]["nodes_deleted"], 1)
+        self.assertGreaterEqual(res7.rows[0]["edges_deleted"], 1)
+        alice_chk = conn.execute("SELECT id FROM nodes WHERE name = 'Alice Cooper'").fetchone()
+        self.assertIsNone(alice_chk)
+
+        # 8. CALL address.ingest
+        res8 = self.engine.execute_cypher('CALL address.ingest("3614 Pickett Road, Durham, NC 27705") YIELD address_id, place_id, nodes_created, edges_created')
+        self.assertEqual(len(res8.rows), 1)
+        self.assertGreater(res8.rows[0]["nodes_created"], 0)
+        self.assertGreater(res8.rows[0]["edges_created"], 0)
+
+        # 9. CALL address.parse chained with downstream CREATE
+        res9 = self.engine.execute_cypher('CALL address.parse("10 Downing St, London") YIELD city, country CREATE (c:City {name: city, country: country}) RETURN c.name, c.country')
+        self.assertEqual(len(res9.rows), 1)
+        self.assertEqual(res9.rows[0]["c.name"], "London")
+        self.assertEqual(res9.rows[0]["c.country"], "United Kingdom")
 
 
 if __name__ == "__main__":

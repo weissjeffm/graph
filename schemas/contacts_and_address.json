@@ -613,5 +613,95 @@
       "params": {},
       "cypher": "MATCH (p:Person)-[:employed_by]->(o:Organization)\nRETURN p.name AS person, o.name AS employer"
     }
+  ],
+  "functions": [
+    {
+      "id": "func_address_parse",
+      "name": "address.parse",
+      "description": "Parses an unstructured address or location string into structured components (street, city, state, postal code, country, coordinates, venue name).",
+      "implementation_type": "python",
+      "python_handler": "address_parse",
+      "params": {
+        "query": {
+          "type": "string",
+          "description": "Raw address or location string to parse"
+        }
+      },
+      "returns": {
+        "street": {
+          "type": "string",
+          "description": "Street name with house number"
+        },
+        "city": {
+          "type": "string",
+          "description": "City or town"
+        },
+        "state": {
+          "type": "string",
+          "description": "State or province code/name"
+        },
+        "postal_code": {
+          "type": "string",
+          "description": "Postal or ZIP code"
+        },
+        "country": {
+          "type": "string",
+          "description": "Country name"
+        },
+        "place_name": {
+          "type": "string",
+          "description": "Venue / place name if applicable"
+        },
+        "latitude": {
+          "type": "float",
+          "description": "Geographic latitude"
+        },
+        "longitude": {
+          "type": "float",
+          "description": "Geographic longitude"
+        }
+      }
+    },
+    {
+      "id": "func_address_ingest",
+      "name": "address.ingest",
+      "description": "Parses an address or venue string and directly upserts all decomposed nodes (Place, PostalAddress, Street, City, StateOrProvince, Country, PostalCode) and edges into the database, optionally linking to an existing entity.",
+      "implementation_type": "python",
+      "python_handler": "address_ingest",
+      "params": {
+        "query": {
+          "type": "string",
+          "description": "Raw address or location string to ingest"
+        },
+        "attach_to": {
+          "type": "string",
+          "default": null,
+          "description": "Optional entity ID (Place, Person, CalendarEvent) to link via :has_address or :located_at"
+        },
+        "stream_id": {
+          "type": "string",
+          "default": "stream_data_contacts_v1",
+          "description": "Target stream_id for ingested nodes"
+        }
+      },
+      "returns": {
+        "address_id": {
+          "type": "string",
+          "description": "ID of created/matched PostalAddress node"
+        },
+        "place_id": {
+          "type": "string",
+          "description": "ID of created/matched Place node if venue"
+        },
+        "nodes_created": {
+          "type": "integer",
+          "description": "Count of nodes added/updated"
+        },
+        "edges_created": {
+          "type": "integer",
+          "description": "Count of edges added/updated"
+        }
+      }
+    }
   ]
 }

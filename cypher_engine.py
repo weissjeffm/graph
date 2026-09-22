@@ -3,6 +3,8 @@ import json
 import re
 import sqlite3
 import time
+import unicodedata
+import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -48,7 +50,7 @@ def parse_props_dict(props_str: str) -> Dict[str, Any]:
         return {}
 
     props = {}
-    pattern = r"([a-zA-Z_][a-zA-Z0-9_]*|'[^']*'|\"[^\"]*\")\s*:\s*('(?:\\.|''|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|-?\d+(?:\.\d+)?|true|false|null)"
+    pattern = r"([a-zA-Z_][a-zA-Z0-9_]*|'[^']*'|\"[^\"]*\")\s*:\s*('(?:\\.|''|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|-?\d+(?:\.\d+)?|true|false|null|\$[a-zA-Z0-9_]+|[a-zA-Z_][a-zA-Z0-9_\.]*)"
     for m in re.finditer(pattern, props_str):
         k = m.group(1).strip("'\"")
         raw_val = m.group(2)
@@ -62,10 +64,12 @@ def parse_props_dict(props_str: str) -> Dict[str, Any]:
             val = False
         elif raw_val == "null":
             val = None
-        elif "." in raw_val:
+        elif "." in raw_val and re.match(r"^-?\d+\.\d+$", raw_val):
             val = float(raw_val)
-        else:
+        elif re.match(r"^-?\d+$", raw_val):
             val = int(raw_val)
+        else:
+            val = raw_val
         props[k] = val
     return props
 
@@ -337,6 +341,11 @@ class CypherQuery:
         self.path_vars: Dict[str, List[Any]] = {}
         self.unwinds: List[Tuple[str, str]] = []
         self.where_clause: Optional[str] = None
+        self.creates: List[List[Any]] = []
+        self.merges: List[List[Any]] = []
+        self.sets: List[Tuple[str, str, str]] = []
+        self.deletes: List[str] = []
+        self.detach_delete: bool = False
         self.return_items: List[str] = []
         self.distinct: bool = False
         self.order_by: Optional[str] = None
@@ -347,7 +356,12 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
     query = CypherQuery()
     q = cypher_query.strip()
 
-    clause_kw = ['MATCH', 'UNWIND', 'WHERE', 'RETURN', 'ORDER BY', 'LIMIT', 'SKIP', 'OFFSET']
+    clause_kw = [
+        'MATCH', 'UNWIND', 'WHERE',
+        'CREATE', 'MERGE', 'SET',
+        'DETACH DELETE', 'DELETE',
+        'RETURN', 'ORDER BY', 'LIMIT', 'SKIP', 'OFFSET'
+    ]
     in_quote = None
     depth = 0
     i = 0
@@ -383,7 +397,7 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
         i += 1
 
     if not matches:
-        raise CypherParseError("No valid Cypher clauses found (must contain at least MATCH and RETURN)")
+        raise CypherParseError("No valid Cypher clauses found")
 
     sections = []
     for idx, (kw, start, end) in enumerate(matches):
@@ -422,6 +436,37 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
                     query.paths.append(elems)
                     if path_var:
                         query.path_vars[path_var] = elems
+        elif kw == "CREATE":
+            paths_raw = split_top_level_commas(content)
+            for p_raw in paths_raw:
+                p_raw = p_raw.strip()
+                elems = parse_path_pattern(p_raw)
+                if elems:
+                    query.creates.append(elems)
+        elif kw == "MERGE":
+            paths_raw = split_top_level_commas(content)
+            for p_raw in paths_raw:
+                p_raw = p_raw.strip()
+                elems = parse_path_pattern(p_raw)
+                if elems:
+                    query.merges.append(elems)
+        elif kw == "SET":
+            set_items = split_top_level_commas(content)
+            for s_item in set_items:
+                s_item = s_item.strip()
+                m_set = re.match(r"^([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\s*=\s*(.*)$", s_item, re.DOTALL)
+                if m_set:
+                    var = m_set.group(1).strip()
+                    prop = m_set.group(2).strip()
+                    val_expr = m_set.group(3).strip()
+                    query.sets.append((var, prop, val_expr))
+        elif kw in ("DELETE", "DETACH DELETE"):
+            query.detach_delete = (kw == "DETACH DELETE")
+            vars_raw = split_top_level_commas(content)
+            for v_raw in vars_raw:
+                v = v_raw.strip()
+                if v:
+                    query.deletes.append(v)
         elif kw == "UNWIND":
             as_parts = re.split(r"\s+AS\s+", content, flags=re.IGNORECASE)
             if len(as_parts) == 2:
@@ -443,10 +488,12 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
         elif kw in ("SKIP", "OFFSET"):
             query.skip = int(content.strip().rstrip(";").strip())
 
-    if not query.paths:
-        raise CypherParseError("MATCH clause missing or empty")
-    if not query.return_items:
-        raise CypherParseError("RETURN clause missing or empty")
+    is_write = bool(query.creates or query.merges or query.sets or query.deletes)
+    if not is_write:
+        if not query.paths and not query.unwinds:
+            raise CypherParseError("MATCH or UNWIND clause missing or empty")
+        if not query.return_items:
+            raise CypherParseError("RETURN clause missing or empty")
     return query
 
 def derive_output_type(item_or_cypher: Any) -> str:
@@ -1720,12 +1767,59 @@ def calendar_upcoming_handler(conn: sqlite3.Connection, params: Dict[str, Any]) 
     results.sort(key=lambda x: x["start_time"])
     return results
 
+def address_parse_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> List[Dict[str, Any]]:
+    from location_parser import geocode_address
+
+    query = params.get("query")
+    if not query:
+        return []
+    res = geocode_address(query)
+    if not res:
+        return [{
+            "street": query,
+            "city": None,
+            "state": None,
+            "postal_code": None,
+            "country": None,
+            "place_name": None,
+            "latitude": None,
+            "longitude": None,
+        }]
+    return [{
+        "street": res.get("street_line1"),
+        "city": res.get("city"),
+        "state": res.get("state"),
+        "postal_code": res.get("postal_code"),
+        "country": res.get("country"),
+        "place_name": res.get("place_name"),
+        "latitude": res.get("latitude"),
+        "longitude": res.get("longitude"),
+    }]
+
+def address_ingest_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> List[Dict[str, Any]]:
+    from location_parser import ingest_location_to_graph
+
+    query = params.get("query")
+    if not query:
+        return []
+    attach_to = params.get("attach_to")
+    stream_id = params.get("stream_id") or "stream_data_contacts_v1"
+    res = ingest_location_to_graph(conn, query, attach_to_id=attach_to, stream_id=stream_id)
+    return [{
+        "address_id": res.get("address_id"),
+        "place_id": res.get("place_id"),
+        "nodes_created": res.get("nodes_added", 0),
+        "edges_created": res.get("edges_added", 0),
+    }]
+
 PYTHON_QUERY_HANDLERS = {
     "calendar_upcoming": calendar_upcoming_handler,
+    "address_parse": address_parse_handler,
+    "address_ingest": address_ingest_handler,
 }
 
 CALL_PATTERN = re.compile(
-    r"^\s*CALL\s+([a-zA-Z0-9_\.]+)(?:\s*\((.*?)\))?\s+YIELD\s+([a-zA-Z0-9_,\s\*]+?)(?=\s+(?:WHERE|MATCH|RETURN|WITH|ORDER\s+BY|LIMIT|SKIP)\b|$)(.*)$",
+    r"^\s*CALL\s+([a-zA-Z0-9_\.]+)(?:\s*\((.*?)\))?\s+YIELD\s+([a-zA-Z0-9_,\s\*]+?)(?=\s+(?:WHERE|MATCH|CREATE|MERGE|SET|DELETE|RETURN|WITH|ORDER\s+BY|LIMIT|SKIP)\b|$)(.*)$",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -2029,6 +2123,411 @@ def resolve_query_function(conn: sqlite3.Connection, name_or_id: str, function_r
         "returns": props.get("returns", {}),
     }
 
+def slugify(text: str) -> str:
+    """Creates a clean ASCII snake_case identifier."""
+    if not text:
+        return "unnamed"
+    norm = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode("ascii")
+    clean = re.sub(r"[^\w\s-]", "", norm).strip().lower()
+    slug = re.sub(r"[-\s]+", "_", clean)
+    return slug or "unnamed"
+
+def eval_write_expr(expr: Any, scope: Dict[str, Any]) -> Any:
+    if not isinstance(expr, str):
+        return expr
+    expr_str = expr.strip()
+    if expr_str.startswith("'") and expr_str.endswith("'"):
+        return expr_str[1:-1].replace(r"\'", "'").replace("''", "'").replace(r"\\", "\\")
+    if expr_str.startswith('"') and expr_str.endswith('"'):
+        return expr_str[1:-1].replace(r'\"', '"').replace(r"\\", "\\")
+    if expr_str.lower() == "true":
+        return True
+    if expr_str.lower() == "false":
+        return False
+    if expr_str.lower() == "null":
+        return None
+    if re.match(r"^-?\d+$", expr_str):
+        return int(expr_str)
+    if re.match(r"^-?\d+\.\d+$", expr_str):
+        return float(expr_str)
+    if "." in expr_str:
+        parts = expr_str.split(".", 1)
+        var_name, prop_name = parts[0].strip(), parts[1].strip()
+        if var_name in scope:
+            ent = scope[var_name]
+            if isinstance(ent, dict):
+                props = ent.get("properties", {})
+                if isinstance(props, dict) and prop_name in props:
+                    return props[prop_name]
+                return ent.get(prop_name)
+    if expr_str in scope:
+        ent = scope[expr_str]
+        if isinstance(ent, dict) and "id" in ent:
+            return ent["id"]
+        return ent
+    return expr_str
+
+def execute_cypher_write(
+    conn: sqlite3.Connection,
+    ast: CypherQuery,
+    expanded_cypher: str,
+    start_time: float,
+    initial_rows: Optional[List[Dict[str, Any]]] = None,
+    inverses_map: Optional[Dict[str, str]] = None,
+    path_summaries: Optional[List[Dict[str, Any]]] = None,
+    function_resolver=None,
+) -> CypherResult:
+    """
+    Executes openCypher write operations (CREATE, MERGE, SET, DETACH DELETE, DELETE)
+    against the SQLite nodes and edges tables.
+    """
+    created_node_ids: Set[str] = set()
+    created_edge_ids: Set[str] = set()
+    matched_node_ids: Set[str] = set()
+    matched_edge_ids: Set[str] = set()
+    modified_node_ids: Set[str] = set()
+    modified_edge_ids: Set[str] = set()
+    nodes_deleted = 0
+    edges_deleted = 0
+    properties_set = 0
+    final_output_rows: List[Dict[str, Any]] = []
+
+    # Assign internal synthetic variables to anonymous nodes in CREATE/MERGE patterns
+    for path in ast.merges + ast.creates:
+        for elem in path:
+            if isinstance(elem, NodePattern) and not elem.var:
+                elem.var = f"_anon_{uuid.uuid4().hex[:8]}"
+
+    working_rows: List[Dict[str, Any]] = []
+
+    # 1. If MATCH paths exist, execute the read query to get matched entity rows
+    if ast.paths:
+        read_ast = CypherQuery()
+        read_ast.paths = ast.paths
+        read_ast.path_vars = ast.path_vars
+        read_ast.unwinds = ast.unwinds
+        read_ast.where_clause = ast.where_clause
+        vars_in_paths = []
+        seen_vars = set()
+        for p in ast.paths:
+            for elem in p:
+                if elem.var and elem.var not in seen_vars:
+                    vars_in_paths.append(elem.var)
+                    seen_vars.add(elem.var)
+        for expr, alias in ast.unwinds:
+            if alias not in seen_vars:
+                vars_in_paths.append(alias)
+                seen_vars.add(alias)
+        read_ast.return_items = vars_in_paths
+        compiler = CypherCompiler(inverses_map=inverses_map)
+        read_sql, read_meta = compiler.compile(read_ast)
+        conn.row_factory = sqlite3.Row
+        cur = conn.execute(read_sql)
+        for r in cur.fetchall():
+            row_dict = {}
+            for rm in read_meta["return_meta"]:
+                alias = rm["alias"]
+                rtype = rm.get("type")
+                if rtype == "node_entity":
+                    nid = r[f"{alias}.__id"]
+                    if nid is not None:
+                        row_dict[alias] = {
+                            "id": nid,
+                            "type": r[f"{alias}.__type"],
+                            "name": r[f"{alias}.__name"],
+                            "properties": json.loads(r[f"{alias}.__properties"] or "{}"),
+                        }
+                        matched_node_ids.add(nid)
+                    else:
+                        row_dict[alias] = None
+                elif rtype == "edge_entity":
+                    eid = r[f"{alias}.__id"]
+                    if eid is not None:
+                        row_dict[alias] = {
+                            "id": str(eid),
+                            "source_id": r[f"{alias}.__source_id"],
+                            "target_id": r[f"{alias}.__target_id"],
+                            "relation": r[f"{alias}.__relation"],
+                            "properties": json.loads(r[f"{alias}.__properties"] or "{}"),
+                        }
+                        matched_edge_ids.add(str(eid))
+                    else:
+                        row_dict[alias] = None
+                elif rtype == "unwind_item":
+                    val = r[alias]
+                    if isinstance(val, str) and (val.startswith("{") or val.startswith("[")):
+                        try:
+                            row_dict[alias] = json.loads(val)
+                        except Exception:
+                            row_dict[alias] = val
+                    else:
+                        row_dict[alias] = val
+                else:
+                    row_dict[alias] = r[alias]
+            working_rows.append(row_dict)
+
+        if initial_rows:
+            combined = []
+            for y_row in initial_rows:
+                for w_row in working_rows:
+                    m = dict(y_row)
+                    m.update(w_row)
+                    combined.append(m)
+            working_rows = combined
+
+        if not working_rows:
+            duration_ms = (time.perf_counter() - start_time) * 1000.0
+            return CypherResult(
+                columns=["nodes_created", "edges_created", "properties_set", "nodes_deleted", "edges_deleted"],
+                rows=[{"nodes_created": 0, "edges_created": 0, "properties_set": 0, "nodes_deleted": 0, "edges_deleted": 0}],
+                matched_node_ids=set(),
+                matched_edge_ids=set(),
+                execution_time_ms=duration_ms,
+                compiled_sql="-- Cypher write with 0 MATCH results",
+                expanded_cypher=expanded_cypher,
+            )
+    else:
+        working_rows = [dict(r) for r in initial_rows] if initial_rows else [{}]
+
+    try:
+        for row in working_rows:
+            scope: Dict[str, Any] = dict(row)
+
+            # --- A. MERGE CLAUSES ---
+            for path in ast.merges:
+                for idx in range(0, len(path), 2):
+                    node_elem: NodePattern = path[idx]
+                    if node_elem.var and node_elem.var in scope and scope[node_elem.var]:
+                        continue
+                    props_eval = {
+                        k: eval_write_expr(v, scope)
+                        for k, v in node_elem.props.items()
+                    }
+                    node_id = props_eval.get("id")
+                    node_type = node_elem.label
+                    existing = None
+                    if node_id:
+                        existing = conn.execute(
+                            "SELECT id, type, name, properties FROM nodes WHERE id = ? LIMIT 1;",
+                            (node_id,),
+                        ).fetchone()
+                    elif node_type and props_eval.get("name"):
+                        existing = conn.execute(
+                            "SELECT id, type, name, properties FROM nodes WHERE type = ? AND (name = ? OR json_extract(properties, '$.name') = ?) LIMIT 1;",
+                            (node_type, props_eval["name"], props_eval["name"]),
+                        ).fetchone()
+                    elif node_type and props_eval:
+                        where_parts = ["type = ?"]
+                        where_args: List[Any] = [node_type]
+                        for pk, pv in props_eval.items():
+                            where_parts.append("json_extract(properties, ?) = ?")
+                            where_args.extend([f"$.{pk}", pv])
+                        existing = conn.execute(
+                            f"SELECT id, type, name, properties FROM nodes WHERE {' AND '.join(where_parts)} LIMIT 1;",
+                            where_args,
+                        ).fetchone()
+                    elif node_type:
+                        existing = conn.execute(
+                            "SELECT id, type, name, properties FROM nodes WHERE type = ? LIMIT 1;",
+                            (node_type,),
+                        ).fetchone()
+
+                    if existing:
+                        ent_id = existing["id"]
+                        ent_dict = {
+                            "id": ent_id,
+                            "type": existing["type"],
+                            "name": existing["name"],
+                            "properties": json.loads(existing["properties"] or "{}"),
+                        }
+                        matched_node_ids.add(ent_id)
+                    else:
+                        ent_id = node_id or f"node_{slugify(node_type or 'concept')}_{uuid.uuid4().hex[:8]}"
+                        ent_type = node_type or "Concept"
+                        ent_name = props_eval.get("name") or ent_id
+                        conn.execute(
+                            "INSERT INTO nodes (id, type, name, properties, updated_at) VALUES (?, ?, ?, ?, unixepoch());",
+                            (ent_id, ent_type, ent_name, json.dumps(props_eval)),
+                        )
+                        created_node_ids.add(ent_id)
+                        ent_dict = {"id": ent_id, "type": ent_type, "name": ent_name, "properties": props_eval}
+
+                    if node_elem.var:
+                        scope[node_elem.var] = ent_dict
+
+                for idx in range(1, len(path), 2):
+                    edge_elem: EdgePattern = path[idx]
+                    prev_node_var = path[idx - 1].var
+                    next_node_var = path[idx + 1].var
+                    prev_id = scope[prev_node_var]["id"] if isinstance(scope.get(prev_node_var), dict) else scope.get(prev_node_var)
+                    next_id = scope[next_node_var]["id"] if isinstance(scope.get(next_node_var), dict) else scope.get(next_node_var)
+                    src_id = next_id if edge_elem.direction == "<-" else prev_id
+                    tgt_id = prev_id if edge_elem.direction == "<-" else next_id
+                    rel = edge_elem.relation or "related_to"
+                    props_eval = {k: eval_write_expr(v, scope) for k, v in edge_elem.props.items()}
+
+                    existing = conn.execute(
+                        "SELECT id, properties FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? LIMIT 1;",
+                        (src_id, tgt_id, rel),
+                    ).fetchone()
+                    if existing:
+                        matched_edge_ids.add(existing["id"])
+                        if edge_elem.var:
+                            scope[edge_elem.var] = {
+                                "id": existing["id"],
+                                "source_id": src_id,
+                                "target_id": tgt_id,
+                                "relation": rel,
+                                "properties": json.loads(existing["properties"] or "{}"),
+                            }
+                    else:
+                        cur_e = conn.execute(
+                            "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
+                            (src_id, tgt_id, rel, json.dumps(props_eval)),
+                        )
+                        edge_id = str(cur_e.lastrowid)
+                        created_edge_ids.add(edge_id)
+                        if edge_elem.var:
+                            scope[edge_elem.var] = {
+                                "id": edge_id,
+                                "source_id": src_id,
+                                "target_id": tgt_id,
+                                "relation": rel,
+                                "properties": props_eval,
+                            }
+
+            # --- B. CREATE CLAUSES ---
+            for path in ast.creates:
+                for idx in range(0, len(path), 2):
+                    node_elem: NodePattern = path[idx]
+                    if node_elem.var and node_elem.var in scope and scope[node_elem.var]:
+                        continue
+                    props_eval = {
+                        k: eval_write_expr(v, scope)
+                        for k, v in node_elem.props.items()
+                    }
+                    node_type = node_elem.label or "Concept"
+                    node_id = props_eval.get("id") or f"node_{slugify(node_type)}_{uuid.uuid4().hex[:8]}"
+                    node_name = props_eval.get("name") or node_id
+                    conn.execute(
+                        "INSERT INTO nodes (id, type, name, properties, updated_at) VALUES (?, ?, ?, ?, unixepoch());",
+                        (node_id, node_type, node_name, json.dumps(props_eval)),
+                    )
+                    created_node_ids.add(node_id)
+                    ent_dict = {"id": node_id, "type": node_type, "name": node_name, "properties": props_eval}
+                    if node_elem.var:
+                        scope[node_elem.var] = ent_dict
+
+                for idx in range(1, len(path), 2):
+                    edge_elem: EdgePattern = path[idx]
+                    prev_node_var = path[idx - 1].var
+                    next_node_var = path[idx + 1].var
+                    prev_id = scope[prev_node_var]["id"] if isinstance(scope.get(prev_node_var), dict) else scope.get(prev_node_var)
+                    next_id = scope[next_node_var]["id"] if isinstance(scope.get(next_node_var), dict) else scope.get(next_node_var)
+                    src_id = next_id if edge_elem.direction == "<-" else prev_id
+                    tgt_id = prev_id if edge_elem.direction == "<-" else next_id
+                    rel = edge_elem.relation or "related_to"
+                    props_eval = {k: eval_write_expr(v, scope) for k, v in edge_elem.props.items()}
+                    cur_e = conn.execute(
+                        "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
+                        (src_id, tgt_id, rel, json.dumps(props_eval)),
+                    )
+                    edge_id = str(cur_e.lastrowid)
+                    created_edge_ids.add(edge_id)
+                    if edge_elem.var:
+                        scope[edge_elem.var] = {
+                            "id": edge_id,
+                            "source_id": src_id,
+                            "target_id": tgt_id,
+                            "relation": rel,
+                            "properties": props_eval,
+                        }
+
+            # --- C. SET CLAUSES ---
+            for var, prop_name, val_expr in ast.sets:
+                if var in scope:
+                    ent = scope[var]
+                    if isinstance(ent, dict) and "id" in ent:
+                        ent_id = ent["id"]
+                        val = eval_write_expr(val_expr, scope)
+                        if ent.get("source_id"):
+                            conn.execute(
+                                "UPDATE edges SET properties = json_set(COALESCE(properties, '{}'), ?, ?) WHERE id = ?;",
+                                (f"$.{prop_name}", val, ent_id),
+                            )
+                            modified_edge_ids.add(str(ent_id))
+                        else:
+                            conn.execute(
+                                "UPDATE nodes SET properties = json_set(COALESCE(properties, '{}'), ?, ?), updated_at = unixepoch() WHERE id = ?;",
+                                (f"$.{prop_name}", val, ent_id),
+                            )
+                            if prop_name == "name":
+                                conn.execute("UPDATE nodes SET name = ? WHERE id = ?;", (str(val), ent_id))
+                                ent["name"] = str(val)
+                            modified_node_ids.add(ent_id)
+                        properties_set += 1
+                        ent.setdefault("properties", {})[prop_name] = val
+
+            # --- D. DELETE CLAUSES ---
+            for del_var in ast.deletes:
+                if del_var in scope:
+                    ent = scope[del_var]
+                    if isinstance(ent, dict) and "id" in ent:
+                        ent_id = ent["id"]
+                        if ent.get("source_id"):
+                            conn.execute("DELETE FROM edges WHERE id = ?;", (ent_id,))
+                            edges_deleted += 1
+                        else:
+                            if ast.detach_delete:
+                                cur_del = conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (ent_id, ent_id))
+                                edges_deleted += cur_del.rowcount
+                            else:
+                                has_edges = conn.execute(
+                                    "SELECT 1 FROM edges WHERE source_id = ? OR target_id = ? LIMIT 1;",
+                                    (ent_id, ent_id),
+                                ).fetchone()
+                                if has_edges:
+                                    raise CypherParseError(f"Cannot delete node '{ent_id}' because it still has relationships. Use DETACH DELETE.")
+                            conn.execute("DELETE FROM nodes WHERE id = ?;", (ent_id,))
+                            nodes_deleted += 1
+
+            # --- E. RETURN CLAUSE ---
+            if ast.return_items:
+                ret_clause = ", ".join(ast.return_items)
+                cols, prow = project_row(scope, ret_clause)
+                final_output_rows.append(prow)
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+    if ast.return_items:
+        ret_clause = ", ".join(ast.return_items)
+        cols, _ = project_row(scope if working_rows else {}, ret_clause)
+        columns = cols
+        rows = final_output_rows
+    else:
+        columns = ["nodes_created", "edges_created", "properties_set", "nodes_deleted", "edges_deleted"]
+        rows = [{
+            "nodes_created": len(created_node_ids),
+            "edges_created": len(created_edge_ids),
+            "properties_set": properties_set,
+            "nodes_deleted": nodes_deleted,
+            "edges_deleted": edges_deleted,
+        }]
+
+    duration_ms = (time.perf_counter() - start_time) * 1000.0
+    return CypherResult(
+        columns=columns,
+        rows=rows,
+        matched_node_ids=set(created_node_ids) | set(matched_node_ids) | set(modified_node_ids),
+        matched_edge_ids=set(created_edge_ids) | set(matched_edge_ids) | set(modified_edge_ids),
+        execution_time_ms=duration_ms,
+        compiled_sql=f"-- Cypher write: {len(created_node_ids)} nodes, {len(created_edge_ids)} edges created",
+        expanded_cypher=expanded_cypher,
+    )
+
 def execute_cypher(
     conn: sqlite3.Connection,
     cypher_query: str,
@@ -2086,8 +2585,22 @@ def execute_cypher(
             )
             yielded_rows = inner_res.rows
 
-        # If there is a downstream MATCH in remainder
+        # Check for downstream CREATE / MERGE / SET / DELETE without prior MATCH
+        m_write = re.search(r"\b(CREATE|MERGE|SET|DELETE)\b", remainder, re.IGNORECASE)
         m_match = re.search(r"\bMATCH\b", remainder, re.IGNORECASE)
+        if m_write and (not m_match or m_write.start() < m_match.start()):
+            write_cypher = remainder[m_write.start():].strip()
+            write_ast = parse_cypher(write_cypher)
+            return execute_cypher_write(
+                conn,
+                write_ast,
+                parameterized,
+                start_time,
+                initial_rows=yielded_rows,
+                function_resolver=function_resolver,
+            )
+
+        # If there is a downstream MATCH in remainder
         if m_match:
             downstream_cypher = remainder[m_match.start():].strip()
             matched_downstream_rows = []
@@ -2276,6 +2789,17 @@ def execute_cypher(
 
     # 2. Parse & Compile
     ast = parse_cypher(expanded)
+    if ast.creates or ast.merges or ast.sets or ast.deletes:
+        return execute_cypher_write(
+            conn,
+            ast,
+            expanded,
+            start_time,
+            inverses_map=inverses_map,
+            path_summaries=path_summaries,
+            function_resolver=function_resolver,
+        )
+
     compiler = CypherCompiler(inverses_map=inverses_map)
     sql, meta = compiler.compile(ast)
 
