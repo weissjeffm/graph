@@ -1803,7 +1803,11 @@ def address_ingest_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> 
     if not query:
         return []
     attach_to = params.get("attach_to")
+    if isinstance(attach_to, str) and attach_to.strip().lower() in ("none", "null", ""):
+        attach_to = None
     stream_id = params.get("stream_id") or "stream_data_contacts_v1"
+    if isinstance(stream_id, str) and stream_id.strip().lower() in ("none", "null", ""):
+        stream_id = "stream_data_contacts_v1"
     res = ingest_location_to_graph(conn, query, attach_to_id=attach_to, stream_id=stream_id)
     return [{
         "address_id": res.get("address_id"),
@@ -1871,13 +1875,16 @@ def parse_call_args(args_str: str, params_def: Dict[str, Any]) -> Dict[str, Any]
 def parse_literal_value(v_raw: str) -> Any:
     v_raw = v_raw.strip()
     if (v_raw.startswith("'") and v_raw.endswith("'")) or (v_raw.startswith('"') and v_raw.endswith('"')):
-        return v_raw[1:-1]
+        inner = v_raw[1:-1]
+        if inner.lower() in ("null", "none"):
+            return None
+        return inner
+    if v_raw.lower() in ("null", "none"):
+        return None
     if v_raw.lower() == "true":
         return True
     if v_raw.lower() == "false":
         return False
-    if v_raw.lower() == "null":
-        return None
     try:
         if "." in v_raw:
             return float(v_raw)

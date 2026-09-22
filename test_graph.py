@@ -4106,6 +4106,12 @@ Here are the revised hitchhiker guide sections.
         self.assertGreater(res8.rows[0]["nodes_created"], 0)
         self.assertGreater(res8.rows[0]["edges_created"], 0)
 
+        # 8b. CALL address.ingest with venue name and string 'None' attach_to parameter
+        res8b = self.engine.execute_cypher('CALL address.ingest("180bpm merces", "None") YIELD address_id, place_id, nodes_created, edges_created')
+        self.assertEqual(len(res8b.rows), 1)
+        self.assertEqual(res8b.rows[0]["place_id"], "place_180bpm_merces")
+        self.assertGreater(res8b.rows[0]["nodes_created"], 0)
+
         # 9. CALL address.parse chained with downstream CREATE
         res9 = self.engine.execute_cypher('CALL address.parse("10 Downing St, London") YIELD city, country CREATE (c:City {name: city, country: country}) RETURN c.name, c.country')
         self.assertEqual(len(res9.rows), 1)

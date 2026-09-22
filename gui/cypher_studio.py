@@ -619,11 +619,12 @@ class CypherStudioMixin:
             self.box_params.setVisible(True)
             for p_name, p_spec in params.items():
                 if isinstance(p_spec, dict):
-                    default_val = str(p_spec.get("default", ""))
+                    raw_default = p_spec.get("default")
+                    default_val = "" if raw_default is None else str(raw_default)
                     desc_hint = p_spec.get("description", "")
                     ptype = p_spec.get("type", "string")
                 else:
-                    default_val = str(p_spec)
+                    default_val = "" if p_spec is None else str(p_spec)
                     desc_hint = ""
                     ptype = "string"
 
@@ -652,9 +653,13 @@ class CypherStudioMixin:
         param_defs = self._current_selected_query.get("params", {}) if getattr(self, "_current_selected_query", None) else {}
         for p_name, line_edit in self.param_inputs.items():
             raw_text = line_edit.text().strip()
-            if not raw_text:
-                continue
             p_spec = param_defs.get(p_name, {})
+            if not raw_text or raw_text.lower() in ("none", "null"):
+                if isinstance(p_spec, dict) and "default" in p_spec:
+                    params[p_name] = p_spec.get("default")
+                else:
+                    params[p_name] = None
+                continue
             ptype = p_spec.get("type", "string") if isinstance(p_spec, dict) else "string"
 
             if ptype in ("integer", "int"):

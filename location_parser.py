@@ -261,6 +261,8 @@ def build_location_graph(
     Returns:
         (event_url, nodes, edges)
     """
+    if isinstance(event_id, str) and event_id.strip().lower() in ("none", "null", ""):
+        event_id = None
     target_entity_id = event_id or "target_entity"
     parsed = parse_calendar_location(raw_location)
     if parsed["is_virtual"]:
@@ -480,8 +482,25 @@ def ingest_location_to_graph(
     (Place, PostalAddress, Street, City, StateOrProvince, Country, PostalCode)
     and edges into the given GraphEngine or sqlite3.Connection database.
     """
-    temp_event_id = attach_to_id or "target_entity"
-    url, nodes, edges = build_location_graph(raw_location, event_id=temp_event_id, stream_id=stream_id)
+    if isinstance(attach_to_id, str) and attach_to_id.strip().lower() in ("none", "null", ""):
+        attach_to_id = None
+
+    if attach_to_id:
+        if isinstance(engine_or_conn, sqlite3.Connection):
+            row = engine_or_conn.execute("SELECT 1 FROM nodes WHERE id = ? LIMIT 1;", (attach_to_id,)).fetchone()
+            if not row:
+                attach_to_id = None
+        else:
+            engine_obj = engine_or_conn
+            conn_obj = getattr(engine_obj, "conn", None)
+            if conn_obj:
+                row = conn_obj.execute("SELECT 1 FROM nodes WHERE id = ? LIMIT 1;", (attach_to_id,)).fetchone()
+                if not row:
+                    attach_to_id = None
+            elif not getattr(engine_obj, "get_node", lambda _: None)(attach_to_id):
+                attach_to_id = None
+
+    url, nodes, edges = build_location_graph(raw_location, event_id=attach_to_id, stream_id=stream_id)
 
     node_ids: List[str] = []
     edges_added = 0
@@ -503,7 +522,7 @@ def ingest_location_to_graph(
             node_ids.append(n["id"])
 
         for e in edges:
-            if not attach_to_id and (e["source_id"] == temp_event_id or e["target_id"] == temp_event_id):
+            if not attach_to_id and (e["source_id"] == "target_entity" or e["target_id"] == "target_entity"):
                 continue
             props_json = json.dumps(e.get("properties") or {})
             existing = conn.execute(
@@ -529,7 +548,7 @@ def ingest_location_to_graph(
             node_ids.append(n["id"])
 
         for e in edges:
-            if not attach_to_id and (e["source_id"] == temp_event_id or e["target_id"] == temp_event_id):
+            if not attach_to_id and (e["source_id"] == "target_entity" or e["target_id"] == "target_entity"):
                 continue
             engine.upsert_edge(e["source_id"], e["target_id"], e["relation"], e.get("properties"))
             edges_added += 1
