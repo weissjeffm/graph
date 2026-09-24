@@ -27,7 +27,11 @@
           "street_line2": "string (optional)",
           "building_number": "string (optional)",
           "unit": "string (optional)",
-          "address_type": "string (optional)"
+          "district": "string (optional)",
+          "address_type": "string (optional)",
+          "latitude": "float (optional)",
+          "longitude": "float (optional)",
+          "country_code": "string (optional)"
         },
         "is_core": true,
         "stream_id": "stream_schema_contacts_v1"
@@ -295,6 +299,15 @@
       }
     },
     {
+      "source_id": "node_neighborhood",
+      "target_id": "node_city",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Neighborhood is part_of City",
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
       "source_id": "node_postal_address",
       "target_id": "node_postal_code",
       "relation": "composed_of",
@@ -438,7 +451,47 @@
       "target_id": "val_string",
       "relation": "has_field",
       "properties": {
+        "name": "district",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
         "name": "address_type",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "latitude",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_float",
+      "relation": "has_field",
+      "properties": {
+        "name": "longitude",
+        "required": false,
+        "stream_id": "stream_schema_contacts_v1"
+      }
+    },
+    {
+      "source_id": "node_postal_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "country_code",
         "required": false,
         "stream_id": "stream_schema_contacts_v1"
       }
@@ -632,6 +685,10 @@
           "type": "string",
           "description": "Street name with house number"
         },
+        "district": {
+          "type": "string",
+          "description": "Neighborhood or district"
+        },
         "city": {
           "type": "string",
           "description": "City or town"
@@ -693,9 +750,74 @@
           "type": "string",
           "description": "ID of created/matched Place node if venue"
         },
+        "district": {
+          "type": "string",
+          "description": "Neighborhood or district"
+        },
         "nodes_created": {
           "type": "integer",
           "description": "Count of nodes added/updated"
+        },
+        "edges_created": {
+          "type": "integer",
+          "description": "Count of edges added/updated"
+        }
+      }
+    },
+    {
+      "id": "func_address_normalize",
+      "name": "address.normalize",
+      "description": "Normalizes a half-parsed PostalAddress node in place or all un-normalized addresses in the graph, extracting and connecting City, State, Country, PostalCode, and Street nodes.",
+      "implementation_type": "python",
+      "python_handler": "address_normalize",
+      "params": {
+        "address_id": {
+          "type": "string",
+          "default": null,
+          "description": "Optional PostalAddress node ID or raw address. If omitted/null, normalizes all half-parsed PostalAddress nodes in the graph."
+        },
+        "stream_id": {
+          "type": "string",
+          "default": "stream_data_contacts_v1",
+          "description": "Target stream_id for ingested nodes"
+        }
+      },
+      "returns": {
+        "address_id": {
+          "type": "string",
+          "description": "ID of normalized PostalAddress node"
+        },
+        "street": {
+          "type": "string",
+          "description": "Cleaned street line"
+        },
+        "district": {
+          "type": "string",
+          "description": "Normalized neighborhood or district"
+        },
+        "city": {
+          "type": "string",
+          "description": "Normalized city name"
+        },
+        "state": {
+          "type": "string",
+          "description": "Normalized state or province"
+        },
+        "postal_code": {
+          "type": "string",
+          "description": "Normalized postal / ZIP code"
+        },
+        "country": {
+          "type": "string",
+          "description": "Normalized country"
+        },
+        "addresses_normalized": {
+          "type": "integer",
+          "description": "Total count of addresses normalized"
+        },
+        "nodes_created": {
+          "type": "integer",
+          "description": "Count of decomposed nodes added/updated"
         },
         "edges_created": {
           "type": "integer",

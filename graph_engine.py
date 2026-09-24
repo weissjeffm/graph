@@ -1877,6 +1877,10 @@ class GraphEngine:
         """
         row = self.conn.execute(sql, (name_or_id, name_or_id, name_or_id)).fetchone()
         if not row:
+            from cypher_engine import BUILTIN_PROCEDURES
+            bp = BUILTIN_PROCEDURES.get(name_or_id)
+            if bp:
+                return bp
             return None
         props = json.loads(row["properties"] or "{}")
         op_list = [x.strip() for x in (row["operates_on"] or "").split(",") if x.strip()]

@@ -4118,6 +4118,99 @@ Here are the revised hitchhiker guide sections.
         self.assertEqual(res9.rows[0]["c.name"], "London")
         self.assertEqual(res9.rows[0]["c.country"], "United Kingdom")
 
+        # 10. CALL address.normalize on a single half-parsed PostalAddress
+        self.engine.upsert_node(
+            "addr_test_half",
+            "PostalAddress",
+            "1564 Dale Ave San Mateo CA 94401",
+            {"street_line1": "1564 Dale Ave San Mateo CA 94401", "stream_id": "stream_data_contacts_v1"},
+        )
+        res10 = self.engine.execute_cypher('CALL address.normalize("addr_test_half") YIELD address_id, street, city, state, postal_code, country, nodes_created, edges_created')
+        self.assertEqual(len(res10.rows), 1)
+        self.assertEqual(res10.rows[0]["address_id"], "addr_test_half")
+        self.assertEqual(res10.rows[0]["city"], "San Mateo")
+        self.assertEqual(res10.rows[0]["postal_code"], "94401")
+        self.assertGreater(res10.rows[0]["nodes_created"], 0)
+        # Verify decomposed nodes and edges exist in DB
+        city_chk = conn.execute("SELECT id FROM nodes WHERE id = 'city_san_mateo'").fetchone()
+        self.assertIsNotNone(city_chk)
+        edge_chk = conn.execute("SELECT relation FROM edges WHERE source_id = 'addr_test_half' AND target_id = 'city_san_mateo'").fetchone()
+        self.assertEqual(edge_chk[0], "composed_of")
+
+        # 11. CALL address.ingest in-place normalization when attach_to is an existing PostalAddress
+        self.engine.upsert_node(
+            "addr_inplace_target",
+            "PostalAddress",
+            "2693 Elmira St Denver CO 80238",
+            {"street_line1": "2693 Elmira St Denver CO 80238", "stream_id": "stream_data_contacts_v1"},
+        )
+        res11 = self.engine.execute_cypher('CALL address.ingest("2693 Elmira St Denver CO 80238", "addr_inplace_target") YIELD address_id, nodes_created, edges_created')
+        self.assertEqual(len(res11.rows), 1)
+        self.assertEqual(res11.rows[0]["address_id"], "addr_inplace_target")
+        denver_chk = conn.execute("SELECT id FROM nodes WHERE id = 'city_denver'").fetchone()
+        self.assertIsNotNone(denver_chk)
+        # Verify no duplicate PostalAddress was created
+        dup_chk = conn.execute("SELECT COUNT(*) FROM nodes WHERE type = 'PostalAddress' AND id LIKE 'addr_2693%'").fetchone()
+        self.assertEqual(dup_chk[0], 0)
+
+        # 12. CALL address.normalize batch mode on isolated engine
+        mem_engine = GraphEngine(":memory:")
+        mem_engine.upsert_node(
+            "addr_batch_1",
+            "PostalAddress",
+            "112 Lynwood Place, Chapel Hill NC",
+            {"street_line1": "112 Lynwood Place, Chapel Hill NC", "stream_id": "stream_data_contacts_v1"},
+        )
+        res12 = mem_engine.execute_cypher("CALL address.normalize() YIELD addresses_normalized, nodes_created, edges_created")
+        self.assertEqual(res12.rows[0]["addresses_normalized"], 1)
+        chapel_chk = mem_engine.conn.execute("SELECT id FROM nodes WHERE id = 'city_chapel_hill'").fetchone()
+        self.assertIsNotNone(chapel_chk)
+        mem_engine.close()
+
+        # 13. Heuristic / regex fallback parsing
+        from location_parser import regex_parse_fallback
+        fb = regex_parse_fallback("4203 Tyndrum drive, Durham NC 27705")
+        self.assertIsNotNone(fb)
+        self.assertEqual(fb["city"], "Durham")
+        self.assertEqual(fb["state"], "NC")
+        self.assertEqual(fb["postal_code"], "27705")
+        self.assertEqual(fb["country"], "United States")
+
+        # 14. CALL address.ingest on address with unit and neighborhood (Campo Comprido, casa 19)
+        res14 = self.engine.execute_cypher(
+            'CALL address.ingest("Rua Eduardo Sprada, 3439, casa Nº 19, Campo Comprido, Curitiba, PR, 81210-370") '
+            'YIELD address_id, district, nodes_created, edges_created'
+        )
+        self.assertEqual(len(res14.rows), 1)
+        self.assertEqual(res14.rows[0]["district"], "Campo Comprido")
+        self.assertGreater(res14.rows[0]["nodes_created"], 0)
+
+        # Verify PostalAddress name contains unit and neighborhood
+        addr_row = conn.execute("SELECT name, properties FROM nodes WHERE id = ?", (res14.rows[0]["address_id"],)).fetchone()
+        self.assertIsNotNone(addr_row)
+        self.assertIn("casa Nº 19", addr_row[0])
+        self.assertIn("Campo Comprido", addr_row[0])
+        self.assertIn("Curitiba", addr_row[0])
+
+        # Verify Neighborhood node exists
+        neigh_row = conn.execute("SELECT id, name FROM nodes WHERE id = 'neighborhood_campo_comprido'").fetchone()
+        self.assertIsNotNone(neigh_row)
+        self.assertEqual(neigh_row[1], "Campo Comprido")
+
+        # Verify edges: (PostalAddress)-[:composed_of]->(Neighborhood) and (Neighborhood)-[:part_of]->(City)
+        e_neigh = conn.execute(
+            "SELECT relation FROM edges WHERE source_id = ? AND target_id = 'neighborhood_campo_comprido'",
+            (res14.rows[0]["address_id"],),
+        ).fetchone()
+        self.assertIsNotNone(e_neigh)
+        self.assertEqual(e_neigh[0], "composed_of")
+
+        e_city = conn.execute(
+            "SELECT relation FROM edges WHERE source_id = 'neighborhood_campo_comprido' AND target_id = 'city_curitiba'"
+        ).fetchone()
+        self.assertIsNotNone(e_city)
+        self.assertEqual(e_city[0], "part_of")
+
 
 if __name__ == "__main__":
     unittest.main()

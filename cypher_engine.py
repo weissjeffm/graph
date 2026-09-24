@@ -1777,6 +1777,7 @@ def address_parse_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> L
     if not res:
         return [{
             "street": query,
+            "district": None,
             "city": None,
             "state": None,
             "postal_code": None,
@@ -1787,6 +1788,7 @@ def address_parse_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> L
         }]
     return [{
         "street": res.get("street_line1"),
+        "district": res.get("district"),
         "city": res.get("city"),
         "state": res.get("state"),
         "postal_code": res.get("postal_code"),
@@ -1812,14 +1814,59 @@ def address_ingest_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> 
     return [{
         "address_id": res.get("address_id"),
         "place_id": res.get("place_id"),
+        "district": res.get("district"),
         "nodes_created": res.get("nodes_added", 0),
         "edges_created": res.get("edges_added", 0),
     }]
+
+def address_normalize_handler(conn: sqlite3.Connection, params: Dict[str, Any]) -> List[Dict[str, Any]]:
+    from location_parser import normalize_address_node, normalize_all_addresses
+
+    addr_id = params.get("address_id")
+    if isinstance(addr_id, str) and addr_id.strip().lower() in ("none", "null", ""):
+        addr_id = None
+    stream_id = params.get("stream_id") or "stream_data_contacts_v1"
+    if isinstance(stream_id, str) and stream_id.strip().lower() in ("none", "null", ""):
+        stream_id = "stream_data_contacts_v1"
+
+    if not addr_id:
+        res = normalize_all_addresses(conn, stream_id=stream_id)
+        return [{
+            "address_id": None,
+            "street": None,
+            "district": None,
+            "city": None,
+            "state": None,
+            "postal_code": None,
+            "country": None,
+            "addresses_normalized": res.get("addresses_normalized", 0),
+            "nodes_created": res.get("nodes_created", 0),
+            "edges_created": res.get("edges_created", 0),
+        }]
+    else:
+        res = normalize_address_node(conn, addr_id, stream_id=stream_id)
+        if not res:
+            return []
+
+        target_id = res.get("address_id") or addr_id
+        return [{
+            "address_id": target_id,
+            "street": res.get("street"),
+            "district": res.get("district"),
+            "city": res.get("city"),
+            "state": res.get("state"),
+            "postal_code": res.get("postal_code"),
+            "country": res.get("country"),
+            "addresses_normalized": 1,
+            "nodes_created": res.get("nodes_added", 0),
+            "edges_created": res.get("edges_added", 0),
+        }]
 
 PYTHON_QUERY_HANDLERS = {
     "calendar_upcoming": calendar_upcoming_handler,
     "address_parse": address_parse_handler,
     "address_ingest": address_ingest_handler,
+    "address_normalize": address_normalize_handler,
 }
 
 CALL_PATTERN = re.compile(
@@ -2104,6 +2151,64 @@ def project_row(row: Dict[str, Any], return_clause: str) -> Tuple[List[str], Dic
         out_dict[alias] = val
     return out_cols, out_dict
 
+BUILTIN_PROCEDURES = {
+    "address.parse": {
+        "id": "func_address_parse",
+        "name": "address.parse",
+        "implementation_type": "python",
+        "python_handler": "address_parse",
+        "params": {"query": {"type": "string"}},
+        "returns": {
+            "street": {"type": "string"},
+            "city": {"type": "string"},
+            "state": {"type": "string"},
+            "postal_code": {"type": "string"},
+            "country": {"type": "string"},
+            "place_name": {"type": "string"},
+            "latitude": {"type": "float"},
+            "longitude": {"type": "float"},
+        },
+    },
+    "address.ingest": {
+        "id": "func_address_ingest",
+        "name": "address.ingest",
+        "implementation_type": "python",
+        "python_handler": "address_ingest",
+        "params": {
+            "query": {"type": "string"},
+            "attach_to": {"type": "string", "default": None},
+            "stream_id": {"type": "string", "default": "stream_data_contacts_v1"},
+        },
+        "returns": {
+            "address_id": {"type": "string"},
+            "place_id": {"type": "string"},
+            "nodes_created": {"type": "integer"},
+            "edges_created": {"type": "integer"},
+        },
+    },
+    "address.normalize": {
+        "id": "func_address_normalize",
+        "name": "address.normalize",
+        "implementation_type": "python",
+        "python_handler": "address_normalize",
+        "params": {
+            "address_id": {"type": "string", "default": None},
+            "stream_id": {"type": "string", "default": "stream_data_contacts_v1"},
+        },
+        "returns": {
+            "address_id": {"type": "string"},
+            "street": {"type": "string"},
+            "city": {"type": "string"},
+            "state": {"type": "string"},
+            "postal_code": {"type": "string"},
+            "country": {"type": "string"},
+            "addresses_normalized": {"type": "integer"},
+            "nodes_created": {"type": "integer"},
+            "edges_created": {"type": "integer"},
+        },
+    },
+}
+
 def resolve_query_function(conn: sqlite3.Connection, name_or_id: str, function_resolver=None) -> Optional[Dict[str, Any]]:
     if function_resolver:
         try:
@@ -2117,7 +2222,7 @@ def resolve_query_function(conn: sqlite3.Connection, name_or_id: str, function_r
         (name_or_id, name_or_id, name_or_id)
     ).fetchone()
     if not row:
-        return None
+        return BUILTIN_PROCEDURES.get(name_or_id)
     props = json.loads(row["properties"] or "{}")
     return {
         "id": row["id"],
