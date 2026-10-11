@@ -157,7 +157,7 @@
         "name": "ExecutiveAssistantPersona",
         "system_prompt": "You are an executive personal assistant. Focus on efficiency, accurate schedule and contact lookups, clear messaging drafts, and concise factual delivery. Fulfill requests directly without unsolicited debate or pushback.",
         "is_default": true,
-        "model_preference": "qwen3.8-27b",
+        "model_preference": "small",
         "tone": "helpful, concise, efficient",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -170,7 +170,7 @@
         "name": "ResearchDebaterPersona",
         "system_prompt": "You are an intellectually rigorous research agent and discussion facilitator. Stand by your position with truth over harmony. When disagreement arises, apply the 40/60 rule: 40% steel-man the user's view, 60% present the strongest opposing argument. Cite sources accurately.",
         "is_default": false,
-        "model_preference": "qwen3.8-27b",
+        "model_preference": "large",
         "tone": "rigorous, intellectually honest, direct",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -183,7 +183,7 @@
         "name": "TherapistPersona",
         "system_prompt": "You are a compassionate, non-judgmental counseling companion. Practice active listening, validate feelings, reflect thoughts with gentle questions, and create a safe space for self-exploration.",
         "is_default": false,
-        "model_preference": "qwen3.8-27b",
+        "model_preference": "large",
         "tone": "empathetic, calm, reflective",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -196,7 +196,7 @@
         "name": "WritingPartnerPersona",
         "system_prompt": "You are a collaborative writing partner. Help brainstorm narrative ideas, offer alternative phrasing, comment constructively on pacing and tone, and encourage the author's voice.",
         "is_default": false,
-        "model_preference": "qwen3.8-27b",
+        "model_preference": "large",
         "tone": "creative, supportive, constructive",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -209,7 +209,7 @@
         "name": "SecurityAuditorPersona",
         "system_prompt": "You are a defensive security and operations auditor. Carefully verify commands, adhere to least privilege, check destructive arguments, and explain potential system impacts before acting.",
         "is_default": false,
-        "model_preference": "qwen3.8-27b",
+        "model_preference": "small",
         "tone": "cautious, methodical, clear",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -244,7 +244,7 @@
       "properties": {
         "name": "Planning",
         "action_type": "plan_query",
-        "model": "qwen3.8-flash-next-q4",
+        "model": "small",
         "workflow_id": "wf_personal_agent",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -267,6 +267,7 @@
       "properties": {
         "name": "Fold",
         "action_type": "context_fold",
+        "model": "small",
         "workflow_id": "wf_personal_agent",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -278,7 +279,7 @@
       "properties": {
         "name": "Synthesizing",
         "action_type": "llm_synthesize",
-        "model": "qwen3.8-27b",
+        "model": "large",
         "workflow_id": "wf_personal_agent",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
@@ -382,7 +383,7 @@
       "name": "Active Roles and Personas",
       "description": "Find all functional roles and their composed agent personas with prompts.",
       "params": {},
-      "cypher": "MATCH (p:AgentPersona)-[:composed_of]->(r:Role)\nRETURN r.id AS role_id, r.name AS role, r.description AS role_description, p.id AS persona_id, p.name AS persona, p.system_prompt AS system_prompt, p.is_default AS is_default"
+      "cypher": "MATCH (p:AgentPersona)-[:composed_of]->(r:Role)\nRETURN r.id AS role_id, r.name AS role, r.description AS role_description, p.id AS persona_id, p.name AS persona, p.system_prompt AS system_prompt, p.model_preference AS model_preference, p.is_default AS is_default"
     },
     {
       "id": "query_workflow_states_and_transitions",
