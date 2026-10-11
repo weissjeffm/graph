@@ -13,6 +13,7 @@ import sys
 import urllib.parse
 
 from graph_engine import GraphEngine
+from sync import StreamSyncEngine
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8080
 DB_PATH = sys.argv[2] if len(sys.argv) > 2 else "graph.db"
@@ -36,6 +37,8 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
             self._handle_vocabulary()
         elif path == "/api/macros":
             self._handle_macros()
+        elif path == "/api/sync/streams":
+            self._handle_sync_streams()
         else:
             # Serve static files (index.html, js, css)
             if path == "/" or path == "":
@@ -60,6 +63,12 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
             self._handle_upsert_node(data)
         elif path == "/api/edge":
             self._handle_upsert_edge(data)
+        elif path == "/api/sync/manifests":
+            self._handle_sync_manifests(data)
+        elif path == "/api/sync/pull":
+            self._handle_sync_pull(data)
+        elif path == "/api/sync/push":
+            self._handle_sync_push(data)
         else:
             self._send_json({"error": "Not found"}, status=404)
 
@@ -179,6 +188,39 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
         engine.conn.commit()
         engine.close()
         self._send_json({"status": "ok"})
+
+    def _handle_sync_streams(self):
+        engine = StreamSyncEngine(DB_PATH)
+        streams = engine.list_streams()
+        engine.close()
+        self._send_json({"status": "ok", "streams": streams})
+
+    def _handle_sync_manifests(self, data):
+        stream_ids = data.get("streams")
+        engine = StreamSyncEngine(DB_PATH)
+        bundle = engine.get_manifests_bundle(stream_ids=stream_ids)
+        engine.close()
+        self._send_json({"status": "ok", "manifests": bundle["streams"]})
+
+    def _handle_sync_pull(self, data):
+        client_manifests = data.get("manifests", {})
+        engine = StreamSyncEngine(DB_PATH)
+        deltas = []
+        for sid, c_man in client_manifests.items():
+            delta = engine.compute_stream_delta(sid, target_manifest=c_man)
+            deltas.append(delta)
+        engine.close()
+        self._send_json({"status": "ok", "deltas": deltas})
+
+    def _handle_sync_push(self, data):
+        deltas = data.get("deltas", [])
+        engine = StreamSyncEngine(DB_PATH)
+        results = []
+        for delta in deltas:
+            res = engine.apply_stream_delta(delta)
+            results.append(res)
+        engine.close()
+        self._send_json({"status": "ok", "results": results})
 
 
 def run_server():
