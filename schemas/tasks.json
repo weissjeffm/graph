@@ -1,0 +1,228 @@
+{
+  "name": "Goals, Tasks & Execution Scheduling Schema",
+  "description": "Ontology for hierarchical goals, tasks, value-based budgeting, time-to-live (TTL) expiration, half-life decay scoring, and execution dependencies.",
+  "stream_id": "stream_schema_tasks_v1",
+  "icon": "🎯",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_people_and_family_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_goal",
+      "type": "NodeType",
+      "name": "Goal",
+      "properties": {
+        "aliases": [
+          "Objective",
+          "Target",
+          "Milestone",
+          "Initiative"
+        ],
+        "description": "A high-level objective, desired outcome, or strategic milestone with an allocated value budget.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (required)",
+          "description": "string (optional)",
+          "status": "string (optional)",
+          "priority": "integer (optional)",
+          "value_budget": "float (optional)",
+          "value_currency": "string (optional)",
+          "target_date": "datetime (optional)",
+          "created_at": "datetime (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "id": "node_task",
+      "type": "NodeType",
+      "name": "Task",
+      "properties": {
+        "aliases": [
+          "Todo",
+          "ActionItem",
+          "Subtask",
+          "WorkItem"
+        ],
+        "description": "An actionable unit of execution with status, allocated value, time-to-live (TTL) expiration, and half-life decay parameters.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (required)",
+          "description": "string (optional)",
+          "status": "string (optional)",
+          "priority": "integer (optional)",
+          "allocated_value": "float (optional)",
+          "consumed_value": "float (optional)",
+          "ttl_seconds": "integer (optional)",
+          "half_life_seconds": "integer (optional)",
+          "created_at": "datetime (optional)",
+          "due_at": "datetime (optional)",
+          "expires_at": "datetime (optional)",
+          "completed_at": "datetime (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "id": "rel_assigned_to",
+      "type": "RelationType",
+      "name": "assigned_to",
+      "properties": {
+        "aliases": [
+          "assignee",
+          "owner",
+          "delegated_to"
+        ],
+        "description": "Assigns responsibility for a task or goal to an individual person, team, or agent.",
+        "inverse": "assigned_task",
+        "is_core": true,
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "id": "rel_blocks",
+      "type": "RelationType",
+      "name": "blocks",
+      "properties": {
+        "aliases": [
+          "prevents",
+          "dependency_for"
+        ],
+        "description": "Indicates that an incomplete task prevents or blocks progress on another task.",
+        "inverse": "blocked_by",
+        "is_core": true,
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "id": "macro_subtask_of",
+      "type": "DerivedRelation",
+      "name": "subtask_of",
+      "properties": {
+        "pattern": "(child:Task)-[:part_of]->(parent:Task)",
+        "summary": "Hierarchical subtask of a parent task",
+        "symmetric": false,
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "id": "macro_task_of_goal",
+      "type": "DerivedRelation",
+      "name": "task_of_goal",
+      "properties": {
+        "pattern": "(t:Task)-[:part_of]->(g:Goal)",
+        "summary": "Task contributing to a high-level goal",
+        "symmetric": false,
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "id": "macro_blocked_by",
+      "type": "DerivedRelation",
+      "name": "blocked_by",
+      "properties": {
+        "pattern": "(blocked:Task)<-[:blocks]-(blocker:Task)",
+        "summary": "Task blocked by an unfinished prerequisite task",
+        "symmetric": false,
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "stream_schema_tasks_v1",
+      "target_id": "node_goal",
+      "relation": "defines_type",
+      "properties": {
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_tasks_v1",
+      "target_id": "node_task",
+      "relation": "defines_type",
+      "properties": {
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_tasks_v1",
+      "target_id": "rel_assigned_to",
+      "relation": "defines_relation",
+      "properties": {
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_tasks_v1",
+      "target_id": "rel_blocks",
+      "relation": "defines_relation",
+      "properties": {
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_tasks_v1",
+      "target_id": "macro_subtask_of",
+      "relation": "defines_summary",
+      "properties": {
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_tasks_v1",
+      "target_id": "macro_task_of_goal",
+      "relation": "defines_summary",
+      "properties": {
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_tasks_v1",
+      "target_id": "macro_blocked_by",
+      "relation": "defines_summary",
+      "properties": {
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_tasks_by_goal",
+      "name": "Tasks by Goal",
+      "description": "Find all tasks associated with a goal, including their statuses and allocated values.",
+      "params": {
+        "goal_title": {
+          "type": "string",
+          "default": "",
+          "description": "Goal title filter"
+        }
+      },
+      "cypher": "MATCH (t:Task)-[:part_of]->(g:Goal)\nWHERE g.title CONTAINS $goal_title\nRETURN g.title AS goal, t.title AS task, t.status AS status, t.allocated_value AS allocated_value, t.priority AS priority"
+    },
+    {
+      "id": "query_tasks_blocked",
+      "name": "Blocked Tasks",
+      "description": "Find tasks that are currently blocked by incomplete prerequisite tasks.",
+      "params": {},
+      "cypher": "MATCH (blocked:Task)<-[:blocks]-(blocker:Task)\nWHERE blocker.status <> 'completed'\nRETURN blocked.title AS task, blocker.title AS blocked_by, blocker.status AS blocker_status"
+    },
+    {
+      "id": "query_tasks_active_prioritized",
+      "name": "Active Prioritized Tasks",
+      "description": "List active or in-progress tasks ordered by priority and allocated value.",
+      "params": {},
+      "cypher": "MATCH (t:Task)\nWHERE t.status IN ['todo', 'in_progress']\nRETURN t.title AS task, t.status AS status, t.priority AS priority, t.allocated_value AS allocated_value, t.due_at AS due_at\nORDER BY t.priority DESC, t.allocated_value DESC"
+    },
+    {
+      "id": "query_tasks_expiring",
+      "name": "Expiring or TTL Tasks",
+      "description": "Find tasks configured with time-to-live (TTL) or expiration timestamps.",
+      "params": {},
+      "cypher": "MATCH (t:Task)\nWHERE t.expires_at IS NOT NULL OR t.ttl_seconds IS NOT NULL\nRETURN t.title AS task, t.status AS status, t.ttl_seconds AS ttl_seconds, t.expires_at AS expires_at, t.half_life_seconds AS half_life_seconds"
+    }
+  ]
+}
