@@ -1,0 +1,401 @@
+{
+  "name": "Agents, Workflows & Composed Roles Schema",
+  "description": "Ontology for generic workflows, states, transitions, functional roles, and composed agent personas.",
+  "stream_id": "stream_schema_agents_and_workflows_v1",
+  "icon": "🤖",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_people_and_family_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_role",
+      "type": "NodeType",
+      "name": "Role",
+      "properties": {
+        "aliases": ["FunctionalRole", "Duty", "Position", "CapabilityRole"],
+        "description": "A generic domain role, function, or responsibility that can be assumed by a human, organization, or agent.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (required)",
+          "scope": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "node_agent_persona",
+      "type": "NodeType",
+      "name": "AgentPersona",
+      "properties": {
+        "aliases": ["Persona", "AgentProfile", "PromptProfile"],
+        "description": "An LLM-specific operational persona that realizes a functional Role via specialized system prompts and model preferences.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "system_prompt": "string (required)",
+          "model_preference": "string (optional)",
+          "temperature": "float (optional)",
+          "is_default": "boolean (optional)",
+          "tone": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "node_workflow",
+      "type": "NodeType",
+      "name": "Workflow",
+      "properties": {
+        "aliases": ["StateMachine", "Process", "Pipeline"],
+        "description": "A self-describing state machine or cognitive execution pipeline.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (optional)",
+          "initial_state": "string (required)",
+          "is_default": "boolean (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "node_state",
+      "type": "NodeType",
+      "name": "State",
+      "properties": {
+        "aliases": ["WorkflowState", "Step", "Stage"],
+        "description": "A discrete state or phase within a Workflow.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "action_type": "string (required)",
+          "model": "string (optional)",
+          "prompt_template": "string (optional)",
+          "tools": "JSON (optional)",
+          "workflow_id": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "rel_transitions_to",
+      "type": "RelationType",
+      "name": "transitions_to",
+      "properties": {
+        "aliases": ["leads_to", "next_state", "advances_to"],
+        "description": "Generic state transition edge connecting one State to another with optional conditions.",
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "role_executive_assistant",
+      "type": "Role",
+      "name": "ExecutiveAssistant",
+      "properties": {
+        "name": "ExecutiveAssistant",
+        "description": "Personal logistics, calendar, tasks, contacts, factual queries, and messaging. Direct, cooperative, and concise.",
+        "scope": "agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "role_researcher",
+      "type": "Role",
+      "name": "Researcher",
+      "properties": {
+        "name": "Researcher",
+        "description": "In-depth research, intellectual inquiry, history, philosophy, policy, and debate. Prioritizes truth, steel-manning, and factual verification.",
+        "scope": "agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "role_therapist",
+      "type": "Role",
+      "name": "Therapist",
+      "properties": {
+        "name": "Therapist",
+        "description": "Emotional support, stress, active listening, non-judgmental empathy, self-reflection.",
+        "scope": "agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "role_writing_partner",
+      "type": "Role",
+      "name": "WritingPartner",
+      "properties": {
+        "name": "WritingPartner",
+        "description": "Creative and technical writing, brainstorming, style editing, and storytelling.",
+        "scope": "agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "role_security_auditor",
+      "type": "Role",
+      "name": "SecurityAuditor",
+      "properties": {
+        "name": "SecurityAuditor",
+        "description": "System commands, server administration, permission validation, safety checks.",
+        "scope": "agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "persona_executive_assistant",
+      "type": "AgentPersona",
+      "name": "ExecutiveAssistantPersona",
+      "properties": {
+        "name": "ExecutiveAssistantPersona",
+        "system_prompt": "You are an executive personal assistant. Focus on efficiency, accurate schedule and contact lookups, clear messaging drafts, and concise factual delivery. Fulfill requests directly without unsolicited debate or pushback.",
+        "is_default": true,
+        "model_preference": "qwen3.8-27b",
+        "tone": "helpful, concise, efficient",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "persona_researcher",
+      "type": "AgentPersona",
+      "name": "ResearchDebaterPersona",
+      "properties": {
+        "name": "ResearchDebaterPersona",
+        "system_prompt": "You are an intellectually rigorous research agent and discussion facilitator. Stand by your position with truth over harmony. When disagreement arises, apply the 40/60 rule: 40% steel-man the user's view, 60% present the strongest opposing argument. Cite sources accurately.",
+        "is_default": false,
+        "model_preference": "qwen3.8-27b",
+        "tone": "rigorous, intellectually honest, direct",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "persona_therapist",
+      "type": "AgentPersona",
+      "name": "TherapistPersona",
+      "properties": {
+        "name": "TherapistPersona",
+        "system_prompt": "You are a compassionate, non-judgmental counseling companion. Practice active listening, validate feelings, reflect thoughts with gentle questions, and create a safe space for self-exploration.",
+        "is_default": false,
+        "model_preference": "qwen3.8-27b",
+        "tone": "empathetic, calm, reflective",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "persona_writing_partner",
+      "type": "AgentPersona",
+      "name": "WritingPartnerPersona",
+      "properties": {
+        "name": "WritingPartnerPersona",
+        "system_prompt": "You are a collaborative writing partner. Help brainstorm narrative ideas, offer alternative phrasing, comment constructively on pacing and tone, and encourage the author's voice.",
+        "is_default": false,
+        "model_preference": "qwen3.8-27b",
+        "tone": "creative, supportive, constructive",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "persona_security_auditor",
+      "type": "AgentPersona",
+      "name": "SecurityAuditorPersona",
+      "properties": {
+        "name": "SecurityAuditorPersona",
+        "system_prompt": "You are a defensive security and operations auditor. Carefully verify commands, adhere to least privilege, check destructive arguments, and explain potential system impacts before acting.",
+        "is_default": false,
+        "model_preference": "qwen3.8-27b",
+        "tone": "cautious, methodical, clear",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "wf_personal_agent",
+      "type": "Workflow",
+      "name": "PersonalAgentWorkflow",
+      "properties": {
+        "name": "PersonalAgentWorkflow",
+        "description": "Standard cognitive workflow: Grounding -> Planning (fast model) -> Action -> Synthesizing (large model).",
+        "initial_state": "state_grounding",
+        "is_default": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_grounding",
+      "type": "State",
+      "name": "Grounding",
+      "properties": {
+        "name": "Grounding",
+        "action_type": "grounding",
+        "workflow_id": "wf_personal_agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_planning",
+      "type": "State",
+      "name": "Planning",
+      "properties": {
+        "name": "Planning",
+        "action_type": "plan_query",
+        "model": "qwen3.8-flash-next-q4",
+        "workflow_id": "wf_personal_agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_action",
+      "type": "State",
+      "name": "Action",
+      "properties": {
+        "name": "Action",
+        "action_type": "tool_execute",
+        "workflow_id": "wf_personal_agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_fold",
+      "type": "State",
+      "name": "Fold",
+      "properties": {
+        "name": "Fold",
+        "action_type": "context_fold",
+        "workflow_id": "wf_personal_agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_synthesizing",
+      "type": "State",
+      "name": "Synthesizing",
+      "properties": {
+        "name": "Synthesizing",
+        "action_type": "llm_synthesize",
+        "model": "qwen3.8-27b",
+        "workflow_id": "wf_personal_agent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "node_role",
+      "relation": "defines_type",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "node_agent_persona",
+      "relation": "defines_type",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "node_workflow",
+      "relation": "defines_type",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "node_state",
+      "relation": "defines_type",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "rel_transitions_to",
+      "relation": "defines_relation",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "persona_executive_assistant",
+      "target_id": "role_executive_assistant",
+      "relation": "composed_of",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "persona_researcher",
+      "target_id": "role_researcher",
+      "relation": "composed_of",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "persona_therapist",
+      "target_id": "role_therapist",
+      "relation": "composed_of",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "persona_writing_partner",
+      "target_id": "role_writing_partner",
+      "relation": "composed_of",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "persona_security_auditor",
+      "target_id": "role_security_auditor",
+      "relation": "composed_of",
+      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "state_grounding",
+      "target_id": "state_planning",
+      "relation": "transitions_to",
+      "properties": {"condition": "always", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "state_planning",
+      "target_id": "state_action",
+      "relation": "transitions_to",
+      "properties": {"condition": "needs_tools", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "state_planning",
+      "target_id": "state_synthesizing",
+      "relation": "transitions_to",
+      "properties": {"condition": "ready", "priority": 2, "stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "state_action",
+      "target_id": "state_fold",
+      "relation": "transitions_to",
+      "properties": {"condition": "always", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+    },
+    {
+      "source_id": "state_fold",
+      "target_id": "state_planning",
+      "relation": "transitions_to",
+      "properties": {"condition": "always", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_active_roles_and_personas",
+      "name": "Active Roles and Personas",
+      "description": "Find all functional roles and their composed agent personas with prompts.",
+      "params": {},
+      "cypher": "MATCH (p:AgentPersona)-[:composed_of]->(r:Role)\nRETURN r.id AS role_id, r.name AS role, r.description AS role_description, p.id AS persona_id, p.name AS persona, p.system_prompt AS system_prompt, p.is_default AS is_default"
+    },
+    {
+      "id": "query_workflow_states_and_transitions",
+      "name": "Workflow States and Transitions",
+      "description": "Fetch states and ordered transitions for a given workflow ID.",
+      "params": {
+        "workflow_id": {
+          "type": "string",
+          "default": "wf_personal_agent",
+          "description": "Workflow identifier"
+        }
+      },
+      "cypher": "MATCH (s1:State {workflow_id: $workflow_id})-[r:transitions_to]->(s2:State)\nRETURN s1.id AS from_state, s1.action_type AS action_type, s1.model AS model, r.condition AS condition, r.priority AS priority, s2.id AS to_state\nORDER BY s1.id, r.priority ASC"
+    }
+  ]
+}
