@@ -1182,6 +1182,10 @@ class CypherCompiler:
         expr = re.sub(r"\bcount\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"COUNT(n_{m.group(1)}.id)" if m.group(1) in node_map else m.group(0), expr, flags=re.IGNORECASE)
         # Replace type(r) -> e_r.relation
         expr = re.sub(r"\btype\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"e_{m.group(1)}.relation" if m.group(1) in edge_map else m.group(0), expr, flags=re.IGNORECASE)
+        # Replace labels(var) -> json_array(n_var.type)
+        expr = re.sub(r"\blabels\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"json_array(n_{m.group(1)}.type)" if m.group(1) in node_map else m.group(0), expr, flags=re.IGNORECASE)
+        # Replace properties(var) -> n_var.properties or e_var.properties
+        expr = re.sub(r"\bproperties\s*\(\s*([a-zA-Z_]\w*)\s*\)", lambda m: f"n_{m.group(1)}.properties" if m.group(1) in node_map else (f"e_{m.group(1)}.properties" if m.group(1) in edge_map else m.group(0)), expr, flags=re.IGNORECASE)
         # Replace length(r) or length(p) -> vp_r.depth
         def repl_length(m):
             v = m.group(1)
@@ -3136,7 +3140,14 @@ def execute_cypher(
                 else:
                     row_dict[alias] = val
             else:
-                row_dict[alias] = r[alias]
+                val = r[alias]
+                if isinstance(val, str) and (val.startswith("{") or val.startswith("[")):
+                    try:
+                        row_dict[alias] = json.loads(val)
+                    except Exception:
+                        row_dict[alias] = val
+                else:
+                    row_dict[alias] = val
 
         # Collect matched nodes and edges
         for k in r.keys():
