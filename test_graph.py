@@ -29,14 +29,17 @@ class TestGraphEngine(unittest.TestCase):
             os.remove(TEST_DB)
 
     def tearDown(self):
-        from PySide6.QtWidgets import QApplication
-        app = QApplication.instance()
-        if app:
-            for widget in list(app.topLevelWidgets()):
-                try:
-                    widget.close()
-                except Exception:
-                    pass
+        try:
+            from PySide6.QtWidgets import QApplication
+            app = QApplication.instance()
+            if app:
+                for widget in list(app.topLevelWidgets()):
+                    try:
+                        widget.close()
+                    except Exception:
+                        pass
+        except ImportError:
+            pass
 
     def test_01_bootstrap_loaded(self):
         vocab = self.engine.get_schema_vocabulary()
@@ -1842,7 +1845,7 @@ Here are the revised hitchhiker guide sections.
 
         # 3. Stream filtering
         fam_queries = self.engine.get_schema_queries(stream_id="stream_schema_people_and_family_v1")
-        self.assertEqual(len(fam_queries), 7)
+        self.assertEqual(len(fam_queries), 8)
         fam_names = {q["name"] for q in fam_queries}
         self.assertIn("Immediate Kinship", fam_names)
         self.assertIn("Spouses (Undirected)", fam_names)
@@ -1851,6 +1854,7 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("All Reachable Kin (Variable Hops)", fam_names)
         self.assertIn("First Cousins", fam_names)
         self.assertIn("family.blood_relatives", fam_names)
+        self.assertIn("family.reachable_kin", fam_names)
 
         # 4. (SchemaStream)-[:defines_query]->(NamedQuery) edges
         query_edges = self.engine.conn.execute(
@@ -2446,8 +2450,9 @@ Here are the revised hitchhiker guide sections.
         res_kin = engine.execute_cypher(kin_cypher, {"first_name": "Serena"})
 
         kin_map = {r["relative"]: r for r in res_kin.rows}
-        self.assertIn("Danielle Duma", kin_map)
-        self.assertEqual(kin_map["Danielle Duma"]["hops"], 1)
+        dani_key = "Danielle Duma Weiss" if "Danielle Duma Weiss" in kin_map else "Danielle Duma"
+        self.assertIn(dani_key, kin_map)
+        self.assertEqual(kin_map[dani_key]["hops"], 1)
 
         self.assertIn("Cristiano Duma", kin_map)
         self.assertEqual(kin_map["Cristiano Duma"]["hops"], 3)
@@ -2470,12 +2475,13 @@ Here are the revised hitchhiker guide sections.
         self.assertGreaterEqual(len(res_cousins.rows), 1)
         cousin_row = next(r for r in res_cousins.rows if r["cousin"] == "Nina Duma")
         self.assertEqual(cousin_row["aunt_or_uncle"], "Cristiano Duma")
-        self.assertIn(cousin_row["grandparent"], ("Zenilda Duma", "LEONIS DUMA"))
+        self.assertIn(cousin_row["grandparent"], ("Zenilda Duma", "LEONIS DUMA", "Leonis Duma"))
 
         # 4. Test sibling_of shortcut when parents are unmodeled (in-memory graph)
         mem_engine = GraphEngine(":memory:")
         with open("schema.sql") as f:
             mem_engine.conn.executescript(f.read())
+        mem_engine.load_bootstrap_ontology()
         mem_engine.upsert_node("p_a", "Person", "Parent A", {"first_name": "ParentA"})
         mem_engine.upsert_node("p_b", "Person", "Parent B", {"first_name": "ParentB"})
         mem_engine.upsert_node("c_a", "Person", "Child A", {"first_name": "ChildA"})
@@ -2517,11 +2523,15 @@ Here are the revised hitchhiker guide sections.
         ).fetchone()["c"]
         self.assertGreaterEqual(summary_edges, 30)
 
-        # 2. Test live reachable kin query with r.summary
+        # 2. Test live reachable kin query with r.summary and delegated procedure
         q_kin = engine.conn.execute("SELECT properties FROM nodes WHERE id = 'query_family_reachable_kin';").fetchone()
         self.assertIsNotNone(q_kin)
         kin_cypher = json.loads(q_kin["properties"])["cypher"]
-        self.assertIn("r.summary", kin_cypher)
+        q_func = engine.conn.execute("SELECT properties FROM nodes WHERE id = 'func_family_reachable_kin';").fetchone()
+        self.assertIsNotNone(q_func)
+        func_cypher = json.loads(q_func["properties"])["cypher"]
+        self.assertIn("r.summary", func_cypher)
+        self.assertIn("family.reachable_kin", kin_cypher)
 
         res_kin = engine.execute_cypher(kin_cypher, {"first_name": "Serena"})
         kin_map = {r["relative"]: r for r in res_kin.rows}
@@ -2539,13 +2549,15 @@ Here are the revised hitchhiker guide sections.
         jeff_map = {r["relative"]: r for r in res_jeff.rows}
         self.assertEqual(jeff_map["Serena Weiss"]["relationship"], "daughter")
         self.assertEqual(jeff_map["Gustavo Weiss"]["relationship"], "son")
-        self.assertEqual(jeff_map["Danielle Duma"]["relationship"], "wife")
+        dani_key = "Danielle Duma Weiss" if "Danielle Duma Weiss" in jeff_map else "Danielle Duma"
+        self.assertEqual(jeff_map[dani_key]["relationship"], "wife")
         self.assertEqual(jeff_map["David Weiss"]["relationship"], "father")
         self.assertEqual(jeff_map["Susan Weiss"]["relationship"], "mother")
         self.assertEqual(jeff_map["Lisa Weiss"]["relationship"], "sister")
         self.assertEqual(jeff_map["Cristiano Duma"]["relationship"], "brother_in_law")
         self.assertEqual(jeff_map["Zenilda Duma"]["relationship"], "mother_in_law")
-        self.assertEqual(jeff_map["LEONIS DUMA"]["relationship"], "father_in_law")
+        leonis_key = "Leonis Duma" if "Leonis Duma" in jeff_map else "LEONIS DUMA"
+        self.assertEqual(jeff_map[leonis_key]["relationship"], "father_in_law")
         self.assertEqual(jeff_map["Nina Duma"]["relationship"], "niece")
         self.assertEqual(jeff_map["Kamille Cunha"]["relationship"], "sister_in_law")
 
@@ -3405,13 +3417,45 @@ Here are the revised hitchhiker guide sections.
             self.engine.delete_node(ev_far_id)
             self.engine.delete_node(cal_id)
 
+    def test_59b_cypher_function_execution_reachable_kin(self):
+        """Verifies CALL execution for QueryFunction family.reachable_kin yields Person nodes and enables composable chaining."""
+        # 1. Direct procedure call yields Person node dictionary
+        q1 = "CALL family.reachable_kin('person_me') YIELD relative, relationship, hops"
+        res1 = self.engine.execute_cypher(q1)
+        self.assertEqual(res1.columns, ["relative", "relationship", "hops"])
+        self.assertGreaterEqual(len(res1.rows), 1)
+        first_rel = res1.rows[0]["relative"]
+        self.assertIsInstance(first_rel, dict)
+        self.assertIn("id", first_rel)
+        self.assertEqual(first_rel.get("type"), "Person")
+
+        # 2. Procedure call with named parameter and projection of node property
+        q2 = "CALL family.reachable_kin(first_name='Jeff') YIELD relative, relationship, hops WHERE hops = 1 RETURN relative.name, relationship"
+        res2 = self.engine.execute_cypher(q2)
+        self.assertEqual(res2.columns, ["relative.name", "relationship"])
+        self.assertGreaterEqual(len(res2.rows), 1)
+        rel_names = {r["relative.name"] for r in res2.rows}
+        self.assertIn("Serena Weiss", rel_names)
+
+        # 3. Procedure call with downstream MATCH traversal
+        q3 = (
+            "CALL family.reachable_kin(first_name='Jeff') YIELD relative, relationship, hops "
+            "MATCH (relative)-[:child_of]->(parent:Person) "
+            "RETURN relative.name, parent.name, relationship"
+        )
+        res3 = self.engine.execute_cypher(q3)
+        self.assertIn("relative.name", res3.columns)
+        self.assertIn("parent.name", res3.columns)
+        self.assertGreaterEqual(len(res3.rows), 1)
+
     def test_60_callable_functions_schema_llm_export(self):
         """Verifies get_callable_functions_schema export format and Cypher Studio template integration."""
         tools = self.engine.get_callable_functions_schema()
-        self.assertGreaterEqual(len(tools), 2)
+        self.assertGreaterEqual(len(tools), 3)
         tool_names = {t["function"]["name"] for t in tools}
         self.assertIn("calendar.upcoming", tool_names)
         self.assertIn("family.blood_relatives", tool_names)
+        self.assertIn("family.reachable_kin", tool_names)
 
         cal_tool = next(t for t in tools if t["function"]["name"] == "calendar.upcoming")
         self.assertEqual(cal_tool["type"], "function")

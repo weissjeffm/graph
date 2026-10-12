@@ -262,7 +262,7 @@
           "description": "Starting person's first name"
         }
       },
-      "cypher": "MATCH p = (me:Person)-[r:child_of|parent_of|spouse_of|sibling_of*1..6]-(rel:Person)\nWHERE me.first_name = $first_name AND rel.id <> me.id\nRETURN DISTINCT rel.name AS relative, r.summary AS relationship, r.depth AS hops, r.steps AS steps, r.path AS path"
+      "cypher": "CALL family.reachable_kin(first_name=$first_name) YIELD relative, relationship, hops, steps, path\nRETURN relative.name AS relative, relationship, hops, steps, path"
     },
     {
       "id": "query_family_cousins",
@@ -279,6 +279,44 @@
     }
   ],
   "functions": [
+    {
+      "id": "func_family_reachable_kin",
+      "name": "family.reachable_kin",
+      "description": "Traverse family connections up to 6 hops away and yield relative Person nodes with relationship title and traversal metadata.",
+      "implementation_type": "cypher",
+      "params": {
+        "first_name": {
+          "type": "string",
+          "default": "Jeff",
+          "description": "Starting person's first name, full name, or node ID"
+        }
+      },
+      "returns": {
+        "relative": {
+          "type": "Person",
+          "description": "The matched relative Person node"
+        },
+        "relationship": {
+          "type": "string",
+          "description": "Kinship relationship title (e.g. daughter, brother, first_cousin)"
+        },
+        "hops": {
+          "type": "integer",
+          "description": "Path depth / degrees of separation in hops"
+        },
+        "steps": {
+          "type": "string",
+          "description": "Detailed step-by-step traversal breakdown"
+        },
+        "path": {
+          "type": "string",
+          "description": "Readable string representation of traversal path"
+        }
+      },
+      "cypher": "MATCH p = (me:Person)-[r:child_of|parent_of|spouse_of|sibling_of*1..6]-(rel:Person)\nWHERE (me.first_name = $first_name OR me.name = $first_name OR me.id = $first_name) AND rel.id <> me.id\nRETURN DISTINCT rel AS relative, r.summary AS relationship, r.depth AS hops, r.steps AS steps, r.path AS path",
+      "operates_on": ["Person"],
+      "returns_type": ["Person"]
+    },
     {
       "id": "func_family_blood_relatives",
       "name": "family.blood_relatives",

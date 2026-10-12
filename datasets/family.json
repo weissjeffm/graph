@@ -1,6 +1,6 @@
 {
   "name": "Weiss Family Dataset",
-  "description": "Family members, children, kinship edges, and personal references.",
+  "description": "Family members, children, kinship edges, matrix contact endpoints, and personal references.",
   "nodes": [
     {
       "id": "person_me",
@@ -21,6 +21,17 @@
       }
     },
     {
+      "id": "person_danielle_duma",
+      "type": "Person",
+      "name": "Danielle Duma Weiss",
+      "properties": {
+        "first_name": "Danielle",
+        "last_name": "Duma Weiss",
+        "name": "Danielle Duma Weiss",
+        "gender": "female"
+      }
+    },
+    {
       "id": "person_serena",
       "type": "Person",
       "name": "Serena Weiss",
@@ -34,9 +45,9 @@
     {
       "id": "person_leo",
       "type": "Person",
-      "name": "Leo Weiss",
+      "name": "Gustavo Weiss",
       "properties": {
-        "first_name": "Leo",
+        "first_name": "Gustavo",
         "last_name": "Weiss",
         "gender": "male",
         "birth_date": "2015-09-20"
@@ -50,12 +61,67 @@
         "first_name": "Dr.",
         "last_name": "Smith"
       }
+    },
+    {
+      "id": "domain_dumaweiss_com",
+      "type": "DomainName",
+      "name": "dumaweiss.com",
+      "properties": {
+        "name": "dumaweiss.com",
+        "is_subdomain": false
+      }
+    },
+    {
+      "id": "matrix_jeff_dumaweiss_com",
+      "type": "MatrixAddress",
+      "name": "@jeff:dumaweiss.com",
+      "properties": {
+        "address": "@jeff:dumaweiss.com",
+        "local_part": "jeff",
+        "display_name": "Jeff Weiss"
+      }
+    },
+    {
+      "id": "matrix_serena_dumaweiss_com",
+      "type": "MatrixAddress",
+      "name": "@serena:dumaweiss.com",
+      "properties": {
+        "address": "@serena:dumaweiss.com",
+        "local_part": "serena",
+        "display_name": "Serena Weiss"
+      }
+    },
+    {
+      "id": "matrix_gus_dumaweiss_com",
+      "type": "MatrixAddress",
+      "name": "@gus:dumaweiss.com",
+      "properties": {
+        "address": "@gus:dumaweiss.com",
+        "local_part": "gus",
+        "display_name": "Gustavo Weiss"
+      }
+    },
+    {
+      "id": "matrix_dani_dumaweiss_com",
+      "type": "MatrixAddress",
+      "name": "@dani:dumaweiss.com",
+      "properties": {
+        "address": "@dani:dumaweiss.com",
+        "local_part": "dani",
+        "display_name": "Danielle Duma Weiss"
+      }
     }
   ],
   "edges": [
     {
       "source_id": "person_me",
       "target_id": "person_sarah",
+      "relation": "spouse_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "person_danielle_duma",
       "relation": "spouse_of",
       "properties": {}
     },
@@ -72,6 +138,12 @@
       "properties": {}
     },
     {
+      "source_id": "person_serena",
+      "target_id": "person_danielle_duma",
+      "relation": "child_of",
+      "properties": {}
+    },
+    {
       "source_id": "person_leo",
       "target_id": "person_me",
       "relation": "child_of",
@@ -84,12 +156,66 @@
       "properties": {}
     },
     {
+      "source_id": "person_leo",
+      "target_id": "person_danielle_duma",
+      "relation": "child_of",
+      "properties": {}
+    },
+    {
       "source_id": "person_serena",
       "target_id": "person_dr_smith",
       "relation": "references",
       "properties": {
         "relationship": "Patient"
       }
+    },
+    {
+      "source_id": "matrix_jeff_dumaweiss_com",
+      "target_id": "domain_dumaweiss_com",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "matrix_serena_dumaweiss_com",
+      "target_id": "domain_dumaweiss_com",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "matrix_gus_dumaweiss_com",
+      "target_id": "domain_dumaweiss_com",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "matrix_dani_dumaweiss_com",
+      "target_id": "domain_dumaweiss_com",
+      "relation": "part_of",
+      "properties": {}
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "matrix_jeff_dumaweiss_com",
+      "relation": "reachable_by",
+      "properties": {}
+    },
+    {
+      "source_id": "person_serena",
+      "target_id": "matrix_serena_dumaweiss_com",
+      "relation": "reachable_by",
+      "properties": {}
+    },
+    {
+      "source_id": "person_leo",
+      "target_id": "matrix_gus_dumaweiss_com",
+      "relation": "reachable_by",
+      "properties": {}
+    },
+    {
+      "source_id": "person_danielle_duma",
+      "target_id": "matrix_dani_dumaweiss_com",
+      "relation": "reachable_by",
+      "properties": {}
     }
   ]
 }

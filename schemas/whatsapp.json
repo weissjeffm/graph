@@ -1,0 +1,158 @@
+{
+  "name": "WhatsApp Messaging Schema",
+  "description": "Entity schemas and relationship types for WhatsApp messaging identities, endpoints, and chat participants.",
+  "stream_id": "stream_schema_whatsapp_v1",
+  "icon": "📱",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_internet_and_web_v1",
+    "stream_schema_people_and_family_v1",
+    "stream_schema_telecom_v1",
+    "stream_schema_communication_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_whatsapp_address",
+      "type": "NodeType",
+      "name": "WhatsAppAddress",
+      "properties": {
+        "aliases": [
+          "WhatsAppAccount",
+          "WhatsAppNumber",
+          "WhatsAppContact",
+          "WhatsAppEndpoint"
+        ],
+        "description": "WhatsApp messaging network endpoint identity address.",
+        "format_string": "$address",
+        "fields": {
+          "address": "string (required)",
+          "phone_number": "string (optional)",
+          "local_part": "string (optional)",
+          "display_name": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "node_domain_name",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: WhatsAppAddress network is part_of DomainName",
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "node_phone_number",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: WhatsAppAddress is part_of PhoneNumber",
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_whatsapp_address",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Person reachable_by WhatsAppAddress",
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_whatsapp_address",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Organization reachable_by WhatsAppAddress",
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "node_chat_session",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: WhatsAppAddress participant is part_of ChatSession",
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "node_message",
+      "relation": "sent",
+      "properties": {
+        "description": "Schema template: WhatsAppAddress sent Message",
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_whatsapp_address",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Message references WhatsAppAddress",
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "address",
+        "required": true,
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "phone_number",
+        "required": false,
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "local_part",
+        "required": false,
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    },
+    {
+      "source_id": "node_whatsapp_address",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "display_name",
+        "required": false,
+        "stream_id": "stream_schema_whatsapp_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_whatsapp_person_by_address",
+      "name": "Find Person by WhatsApp Address",
+      "description": "Look up a Person and their reachable WhatsApp address in the property graph.",
+      "params": {
+        "address": {
+          "type": "string",
+          "default": "+554199999999",
+          "description": "WhatsApp address, waid, or phone number"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:reachable_by]->(w:WhatsAppAddress)\nWHERE w.address = $address OR w.phone_number = $address\nRETURN p.id AS person_id, p.name AS name, w.address AS address"
+    }
+  ]
+}

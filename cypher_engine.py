@@ -1965,6 +1965,7 @@ def extract_entity_property(val: Any, prop: Optional[str] = None) -> Any:
 
 def eval_row_expr(row: Dict[str, Any], expr: str) -> Any:
     expr = expr.strip()
+    expr = re.sub(r"^\s*DISTINCT\s+", "", expr, flags=re.IGNORECASE).strip()
     if (expr.startswith("'") and expr.endswith("'")) or (expr.startswith('"') and expr.endswith('"')):
         return expr[1:-1]
     if expr.isdigit() or (expr.startswith("-") and expr[1:].isdigit()):
@@ -2147,6 +2148,7 @@ def project_row(row: Dict[str, Any], return_clause: str) -> Tuple[List[str], Dic
     out_dict = {}
     for tok in tokens:
         tok = tok.strip()
+        tok = re.sub(r"^\s*DISTINCT\s+", "", tok, flags=re.IGNORECASE).strip()
         m_as = re.match(r"^(.*?)\s+AS\s+([a-zA-Z0-9_]+)$", tok, re.IGNORECASE)
         if m_as:
             expr = m_as.group(1).strip()
@@ -2738,14 +2740,15 @@ def execute_cypher(
                 items = split_top_level_commas(ret_content)
                 ds_items = []
                 for item in items:
-                    as_parts = re.split(r"\s+AS\s+", item.strip(), flags=re.IGNORECASE)
+                    item_clean = re.sub(r"^\s*DISTINCT\s+", "", item.strip(), flags=re.IGNORECASE).strip()
+                    as_parts = re.split(r"\s+AS\s+", item_clean, flags=re.IGNORECASE)
                     expr = as_parts[0].strip()
                     alias = as_parts[1].strip() if len(as_parts) > 1 else expr
                     ordered_return_aliases.append(alias)
                     if expr in yield_vars or (yielded_rows and expr in yielded_rows[0]):
                         yield_projections.append((expr, alias))
                     else:
-                        ds_items.append(item.strip())
+                        ds_items.append(item_clean)
 
                 if ds_items:
                     new_ret_clause = "RETURN " + ", ".join(ds_items)
@@ -2852,6 +2855,7 @@ def execute_cypher(
         m_ret = re.search(r"\bRETURN\b\s+(.*?)(?=\s+(?:ORDER\s+BY|LIMIT|SKIP)\b|$)", remainder, re.IGNORECASE | re.DOTALL)
         if m_ret:
             ret_content = m_ret.group(1).strip()
+            is_distinct = bool(re.match(r"^\s*DISTINCT\b", ret_content, re.IGNORECASE))
             final_cols = None
             projected_rows = []
             for r in filtered_rows:
@@ -2859,7 +2863,17 @@ def execute_cypher(
                 if final_cols is None:
                     final_cols = cols
                 projected_rows.append(prow)
-            final_rows = projected_rows
+            if is_distinct:
+                seen_keys = set()
+                deduped = []
+                for pr in projected_rows:
+                    k = tuple((col, json.dumps(pr.get(col), sort_keys=True) if isinstance(pr.get(col), (dict, list)) else pr.get(col)) for col in (final_cols or []))
+                    if k not in seen_keys:
+                        seen_keys.add(k)
+                        deduped.append(pr)
+                final_rows = deduped
+            else:
+                final_rows = projected_rows
             columns = final_cols or []
         else:
             columns = yield_vars if yield_vars else (list(filtered_rows[0].keys()) if filtered_rows else [])

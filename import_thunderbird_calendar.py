@@ -503,6 +503,10 @@ def extract_calendar_data(
                             "name": domain_part,
                             "properties": {"name": domain_part, "is_subdomain": domain_part.count(".") > 1},
                         })
+                        add_edge(email_id, domain_id, "part_of")
+
+                        if person_id:
+                            add_edge(person_id, email_id, "reachable_by")
             except Exception:
                 pass
 
