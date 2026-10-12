@@ -8,3 +8,5 @@ graph.db
 test_graph.db
 *.bak
 *.db.bootstrap
+*.sqlite3*
+whatsapp_session*

@@ -560,9 +560,25 @@ def main():
     parser.add_argument("--db", "-d", default=DEFAULT_DB, help="Path to SQLite Property Graph database")
     parser.add_argument("--since", "-s", default=None, help="Import messages on or after this ISO date/datetime (e.g. 2026-08-01)")
     parser.add_argument("--import-db", action="store_true", help="Directly import into the SQLite database after validation")
+    parser.add_argument("--sync", "--sync-whatsapp", action="store_true", help="Connect directly to WhatsApp via Multi-Device protocol to sync chats")
     parser.add_argument("--check-only", action="store_true", help="Only validate against schema without writing files")
 
     args = parser.parse_args()
+
+    if args.sync:
+        try:
+            from sync_whatsapp import WhatsAppSynchronizer
+            syncer = WhatsAppSynchronizer(
+                graph_db=args.db,
+                since=args.since,
+                import_db=args.import_db or not args.check_only,
+            )
+            syncer.run()
+            return
+        except ImportError as e:
+            print(f"❌ Error importing sync_whatsapp: {e}")
+            sys.exit(1)
+
     process_chat_path(
         args.file,
         output_path=args.output,
@@ -575,3 +591,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
