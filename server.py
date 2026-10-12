@@ -5,6 +5,7 @@ Zero external dependencies (uses standard library http.server).
 Usage: python3 server.py [port] [db_path]
 """
 
+import argparse
 import http.server
 import json
 import os
@@ -15,14 +16,18 @@ import urllib.parse
 from graph_engine import GraphEngine
 from sync import StreamSyncEngine
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8080
-DB_PATH = sys.argv[2] if len(sys.argv) > 2 else "graph.db"
+PORT = 8080
+DB_PATH = "graph.db"
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
 
 class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=STATIC_DIR, **kwargs)
+
+    @classmethod
+    def get_db_path(cls):
+        return getattr(cls, "db_path", DB_PATH)
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -82,7 +87,7 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _handle_get_graph(self, params):
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         mode = params.get("mode", ["all"])[0]  # all, data, schema
 
         if mode == "schema":
@@ -121,7 +126,7 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
 
     def _handle_search(self, params):
         query = params.get("q", [""])[0]
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         results = engine.search_fts(query, limit=10)
         engine.close()
         for r in results:
@@ -129,13 +134,13 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
         self._send_json({"results": results})
 
     def _handle_vocabulary(self):
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         vocab = engine.get_schema_vocabulary()
         engine.close()
         self._send_json(vocab)
 
     def _handle_macros(self):
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         engine.refresh_macro_cache()
         macros = engine._macro_cache
         engine.close()
@@ -147,7 +152,7 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
         decay = float(data.get("decay", 0.5))
         cutoff = float(data.get("cutoff", 0.12))
 
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         hotspots = engine.spreading_activation(
             anchor_ids=anchor_ids,
             max_depth=max_depth,
@@ -160,13 +165,13 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
 
     def _handle_macro_expand(self, data):
         query = data.get("query", "")
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         expanded = engine.expand_cypher_macros(query)
         engine.close()
         self._send_json({"original": query, "expanded": expanded})
 
     def _handle_upsert_node(self, data):
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         engine.upsert_node(
             node_id=data["id"],
             node_type=data["type"],
@@ -178,7 +183,7 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
         self._send_json({"status": "ok", "id": data["id"]})
 
     def _handle_upsert_edge(self, data):
-        engine = GraphEngine(DB_PATH)
+        engine = GraphEngine(self.get_db_path())
         engine.upsert_edge(
             source_id=data["source_id"],
             target_id=data["target_id"],
@@ -190,21 +195,21 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
         self._send_json({"status": "ok"})
 
     def _handle_sync_streams(self):
-        engine = StreamSyncEngine(DB_PATH)
+        engine = StreamSyncEngine(self.get_db_path())
         streams = engine.list_streams()
         engine.close()
         self._send_json({"status": "ok", "streams": streams})
 
     def _handle_sync_manifests(self, data):
         stream_ids = data.get("streams")
-        engine = StreamSyncEngine(DB_PATH)
+        engine = StreamSyncEngine(self.get_db_path())
         bundle = engine.get_manifests_bundle(stream_ids=stream_ids)
         engine.close()
         self._send_json({"status": "ok", "manifests": bundle["streams"]})
 
     def _handle_sync_pull(self, data):
         client_manifests = data.get("manifests", {})
-        engine = StreamSyncEngine(DB_PATH)
+        engine = StreamSyncEngine(self.get_db_path())
         deltas = []
         for sid, c_man in client_manifests.items():
             delta = engine.compute_stream_delta(sid, target_manifest=c_man)
@@ -214,7 +219,7 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
 
     def _handle_sync_push(self, data):
         deltas = data.get("deltas", [])
-        engine = StreamSyncEngine(DB_PATH)
+        engine = StreamSyncEngine(self.get_db_path())
         results = []
         for delta in deltas:
             res = engine.apply_stream_delta(delta)
@@ -223,22 +228,71 @@ class GraphServerHandler(http.server.SimpleHTTPRequestHandler):
         self._send_json({"status": "ok", "results": results})
 
 
-def run_server():
+def parse_server_args(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+
+    parser = argparse.ArgumentParser(
+        description="Lightweight Web Server & API for Graph Node Explorer",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("pos1", nargs="?", default=None, help="Port number or database file path (positional)")
+    parser.add_argument("pos2", nargs="?", default=None, help="Database file path or port number (positional)")
+    parser.add_argument("-p", "--port", type=int, default=None, help="Port to listen on (e.g. --port 8085 or -p 8085)")
+    parser.add_argument("-d", "--db", "--db-path", dest="db_path", default=None, help="Database path (default: graph.db)")
+    parser.add_argument("-H", "--host", default="", help="Host interface to bind (default: '' for all interfaces)")
+
+    args = parser.parse_args(argv)
+
+    port = args.port
+    db_path = args.db_path
+
+    # Positional fallback (allows e.g. 'python3 server.py 8085' or 'python3 server.py 8085 mydb.db' or 'python3 server.py mydb.db 8085')
+    for pos in [args.pos1, args.pos2]:
+        if pos is not None:
+            if pos.isdigit() and port is None:
+                port = int(pos)
+            elif not pos.isdigit() and db_path is None:
+                db_path = pos
+
+    port = port if port is not None else 8080
+    db_path = db_path or "graph.db"
+    return port, db_path, args.host
+
+
+def run_server(port=None, db_path=None, host=""):
+    global PORT, DB_PATH
+
+    if port is None or db_path is None:
+        cli_port, cli_db_path, cli_host = parse_server_args()
+        if port is None:
+            port = cli_port
+        if db_path is None:
+            db_path = cli_db_path
+        if not host:
+            host = cli_host
+
+    PORT = port
+    DB_PATH = db_path
+    GraphServerHandler.db_path = db_path
+
     # Ensure database exists and is loaded
-    if not os.path.exists(DB_PATH):
-        print(f"Creating & bootstrapping initial database at {DB_PATH}...")
-        engine = GraphEngine(DB_PATH)
+    if not os.path.exists(db_path):
+        print(f"Creating & bootstrapping initial database at {db_path}...")
+        engine = GraphEngine(db_path)
         engine.init_schema()
         engine.load_bootstrap_ontology()
         engine.close()
 
-    server_address = ("", PORT)
+    server_address = (host, port)
     # Enable address reuse so restarting works without port conflicts
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(server_address, GraphServerHandler) as httpd:
+        host_display = host if host else "localhost"
         print("==================================================")
         print("  Graph Node Explorer UI is running at:")
-        print(f"  http://localhost:{PORT}")
+        print(f"  http://{host_display}:{port}")
+        print(f"  Database: {db_path}")
         print("==================================================")
         print("Press Ctrl+C to stop.")
         try:
