@@ -4255,8 +4255,206 @@ Here are the revised hitchhiker guide sections.
         self.assertIsNotNone(e_city)
         self.assertEqual(e_city[0], "part_of")
 
+    def test_70_generic_message_and_email_composition(self):
+        """Verifies universal Message node schema, Topic nodes, and EmailMessage composition."""
+        vocab = self.engine.get_schema_vocabulary()
+        self.assertIn("Message", vocab["node_types"])
+        self.assertIn("Topic", vocab["node_types"])
+        self.assertIn("EmailMessage", vocab["node_types"])
+        self.assertIn("composed_of", vocab["edge_relations"])
+        self.assertIn("has", vocab["edge_relations"])
+        self.assertIn("received", vocab["edge_relations"])
+        self.assertIn("sent", vocab["edge_relations"])
+
+        # Load updated email sample dataset
+        import os
+        base = os.path.dirname(os.path.abspath(__file__))
+        sample_path = os.path.join(base, "datasets", "imports", "email_sample.json")
+        res = self.engine.load_json(sample_path)
+        self.assertGreater(res["nodes"], 0)
+        self.assertGreater(res["edges"], 0)
+
+        # 1. Generic query: messages sent by person across protocols
+        q1 = """MATCH (p:Person)-[:sent]->(m:Message)
+                RETURN p.name AS sender, m.text AS text, m.timestamp AS timestamp"""
+        res1 = self.engine.execute_cypher(q1)
+        self.assertGreater(len(res1.rows), 0, "Should find messages sent by person")
+
+        # 2. Composition query: EmailMessage composed_of Message
+        q2 = """MATCH (em:EmailMessage)-[:composed_of]->(m:Message)
+                RETURN em.subject AS subject, m.text AS text, m.timestamp AS timestamp"""
+        res2 = self.engine.execute_cypher(q2)
+        self.assertGreater(len(res2.rows), 0, "Should find EmailMessage composed_of Message")
+
+        # 3. Topic query: Message has Topic
+        q3 = """MATCH (m:Message)-[:has]->(t:Topic)
+                RETURN t.name AS topic, m.text AS text"""
+        res3 = self.engine.execute_cypher(q3)
+        self.assertGreater(len(res3.rows), 0, "Should find Messages associated with Topics")
+
+        # 4. Received query: Person received Message
+        q4 = """MATCH (p:Person)-[:received]->(m:Message)
+                RETURN p.name AS recipient, m.text AS text"""
+        res4 = self.engine.execute_cypher(q4)
+        self.assertGreater(len(res4.rows), 0, "Should find Messages received by Person")
+
+    def test_72_cleanup_expired_data_and_schema_half_life(self):
+        """Verifies schema half-life defaults, date resolution, exemptions, and batched cleanup."""
+        # 1. Verify schema defaults are registered
+        msg_info = self.engine.get_node_type_info("Message")
+        self.assertIsNotNone(msg_info)
+        self.assertEqual(msg_info.get("half_life"), 2592000)
+        self.assertEqual(msg_info.get("date_fields"), ["timestamp", "date"])
+
+        person_info = self.engine.get_node_type_info("Person")
+        self.assertIsNotNone(person_info)
+        self.assertEqual(person_info.get("half_life"), 788940000)
+        self.assertEqual(person_info.get("date_fields"), ["birth_date"])
+
+        attachment_info = self.engine.get_node_type_info("MediaAttachment")
+        self.assertEqual(attachment_info.get("half_life"), 864000)
+
+        # 2. Verify get_effective_half_life and exemptions
+        self.assertEqual(self.engine.get_effective_half_life("Message"), 2592000)
+        self.assertIsNone(self.engine.get_effective_half_life("Message", node_props={"pinned": True}))
+        self.assertIsNone(self.engine.get_effective_half_life("Message", node_props={"is_starred": True}))
+        self.assertEqual(self.engine.get_effective_half_life("Message", node_props={"half_life": 500}), 500)
+
+        # 3. Insert test nodes with various dates & statuses
+        old_id = self.engine.upsert_node(
+            node_type="Message",
+            properties={"text": "Old ephemeral chat", "timestamp": "2020-01-01T12:00:00"}
+        )
+        pinned_id = self.engine.upsert_node(
+            node_type="Message",
+            properties={"text": "Old pinned chat", "timestamp": "2020-01-01T12:00:00", "pinned": True}
+        )
+        starred_id = self.engine.upsert_node(
+            node_type="Message",
+            properties={"text": "Old starred chat", "timestamp": "2020-01-01T12:00:00", "is_starred": True}
+        )
+        recent_id = self.engine.upsert_node(
+            node_type="Message",
+            properties={"text": "Recent chat", "timestamp": "2026-10-11T12:00:00"}
+        )
+        topic_id = self.engine.upsert_node(node_type="Topic", name="CleanupTestTopic")
+        self.engine.upsert_edge(old_id, topic_id, "has")
+        self.engine.upsert_edge(pinned_id, topic_id, "has")
+
+        # 4. Test dry_run=True
+        preview = self.engine.cleanup_expired_data(n=7.0, dry_run=True, node_types=["Message"])
+        self.assertGreaterEqual(preview["total_nodes_deleted"], 1)
+        self.assertGreaterEqual(preview["total_edges_deleted"], 1)
+
+        # Confirm old_id still exists in DB
+        self.assertIsNotNone(self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (old_id,)).fetchone())
+
+        # 5. Test dry_run=False execution
+        res = self.engine.cleanup_expired_data(n=7.0, dry_run=False, node_types=["Message"])
+        self.assertGreaterEqual(res["total_nodes_deleted"], 1)
+        self.assertGreaterEqual(res["total_edges_deleted"], 1)
+
+        # Old unpinned message must be DELETED
+        self.assertIsNone(self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (old_id,)).fetchone())
+        # Attached edge must be CASCADE DELETED
+        self.assertIsNone(self.engine.conn.execute(
+            "SELECT id FROM edges WHERE source_id = ? AND target_id = ?;", (old_id, topic_id)
+        ).fetchone())
+
+        # Pinned, starred, and recent messages must SURVIVE
+        self.assertIsNotNone(self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (pinned_id,)).fetchone())
+        self.assertIsNotNone(self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (starred_id,)).fetchone())
+        self.assertIsNotNone(self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (recent_id,)).fetchone())
+        # Pinned message edge must survive
+        self.assertIsNotNone(self.engine.conn.execute(
+            "SELECT id FROM edges WHERE source_id = ? AND target_id = ?;", (pinned_id, topic_id)
+        ).fetchone())
+
+        # Cleanup test nodes
+        self.engine.delete_node(pinned_id)
+        self.engine.delete_node(starred_id)
+        self.engine.delete_node(recent_id)
+        self.engine.delete_node(topic_id)
+
+    def test_73_optional_match_cypher(self):
+        """Verifies openCypher OPTIONAL MATCH compilation and left-outer-join semantics."""
+        # 1. Setup test nodes
+        p1 = self.engine.upsert_node(
+            node_type="Person",
+            name="Joanne Smith",
+            properties={"first_name": "Joanne", "last_name": "Smith", "tag": "test_opt"}
+        )
+        p2 = self.engine.upsert_node(
+            node_type="Person",
+            name="Joanne Miller",
+            properties={"first_name": "Joanne", "last_name": "Miller", "tag": "test_opt"}
+        )
+        addr1 = self.engine.upsert_node(
+            node_type="PostalAddress",
+            name="100 Main Street",
+            properties={"street": "100 Main Street"}
+        )
+        comp1 = self.engine.upsert_node(
+            node_type="Organization",
+            name="Acme Tech",
+            properties={"industry": "Technology"}
+        )
+        self.engine.upsert_edge(p1, addr1, "has_address")
+        self.engine.upsert_edge(p1, comp1, "member_of")
+
+        try:
+            # 2. Basic OPTIONAL MATCH preserving nodes without downstream relationships
+            q1 = """
+            MATCH (p:Person)
+            WHERE p.tag = 'test_opt'
+            OPTIONAL MATCH (p)-[:has_address]->(addr:PostalAddress)
+            RETURN p.name AS person_name, addr.name AS address
+            ORDER BY p.name
+            """
+            res1 = self.engine.execute_cypher(q1)
+            self.assertEqual(len(res1.rows), 2)
+            self.assertEqual(res1.rows[0]["person_name"], "Joanne Miller")
+            self.assertIsNone(res1.rows[0]["address"])
+            self.assertEqual(res1.rows[1]["person_name"], "Joanne Smith")
+            self.assertEqual(res1.rows[1]["address"], "100 Main Street")
+
+            # 3. OPTIONAL MATCH with predicate in optional WHERE clause
+            q2 = """
+            MATCH (p:Person)
+            WHERE p.tag = 'test_opt'
+            OPTIONAL MATCH (p)-[:member_of]->(org:Organization)
+            WHERE org.industry = 'Finance'
+            RETURN p.name AS person_name, org.name AS org_name
+            ORDER BY p.name
+            """
+            res2 = self.engine.execute_cypher(q2)
+            self.assertEqual(len(res2.rows), 2)
+            # Neither worked in Finance, so org_name should be None for both, but persons preserved
+            self.assertIsNone(res2.rows[0]["org_name"])
+            self.assertIsNone(res2.rows[1]["org_name"])
+
+            # 4. Multi-hop multiple OPTIONAL MATCH clauses
+            q3 = """
+            MATCH (p:Person)
+            WHERE p.tag = 'test_opt'
+            OPTIONAL MATCH (p)-[:has_address]->(addr:PostalAddress)
+            OPTIONAL MATCH (p)-[:member_of]->(org:Organization)
+            RETURN p.name AS person_name, addr.name AS address, org.name AS org_name
+            ORDER BY p.name
+            """
+            res3 = self.engine.execute_cypher(q3)
+            self.assertEqual(len(res3.rows), 2)
+            self.assertEqual(res3.rows[0], {"person_name": "Joanne Miller", "address": None, "org_name": None})
+            self.assertEqual(res3.rows[1], {"person_name": "Joanne Smith", "address": "100 Main Street", "org_name": "Acme Tech"})
+        finally:
+            self.engine.delete_node(p1)
+            self.engine.delete_node(p2)
+            self.engine.delete_node(addr1)
+            self.engine.delete_node(comp1)
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
 
