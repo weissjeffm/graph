@@ -14,18 +14,94 @@ Ontological Design Conventions:
 - Whole-to-Part: Use part_of to link components back to their containing whole (e.g. Structure part_of RealEstateProperty).
 """
 
+import hashlib
 import json
 import os
 import re
 import sqlite3
+import time
 import uuid
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
+
+try:
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.exceptions import InvalidSignature
+    HAS_CRYPTOGRAPHY = True
+except ImportError:
+    HAS_CRYPTOGRAPHY = False
+
+
+NUM_IDENTITY_BUCKETS = 256
+EMPTY_BUCKET_HASH = hashlib.sha256(b"").hexdigest()
+
+
+def _normalize_json_props(val: Any) -> str:
+    """Returns canonical sorted JSON string for deterministic hashing and comparisons."""
+    if isinstance(val, str):
+        try:
+            val = json.loads(val)
+        except Exception:
+            return val
+    if not val:
+        return "{}"
+    return json.dumps(val, sort_keys=True, separators=(',', ':'))
+
+
+def _compute_node_hash(node_type: str, name: str, properties: Any) -> str:
+    canon_props = _normalize_json_props(properties)
+    content = f"{node_type or ''}:{name or ''}:{canon_props}"
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def _compute_edge_hash(source_id: str, relation: str, target_id: str, properties: Any) -> str:
+    canon_props = _normalize_json_props(properties)
+    content = f"{source_id}:{relation}:{target_id}:{canon_props}"
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def _edge_key(source_id: str, relation: str, target_id: str, properties: Any) -> str:
+    canon_props = _normalize_json_props(properties)
+    h = hashlib.sha256(canon_props.encode("utf-8")).hexdigest()[:8]
+    return f"{source_id}|{relation}|{target_id}|{h}"
+
+
+def _parse_epoch(val: Any) -> Optional[int]:
+    """Converts ISO 8601 strings, epoch timestamps, or integers to unix epoch seconds."""
+    if val is None:
+        return None
+    if isinstance(val, (int, float)):
+        if val > 1e11:  # Milliseconds
+            return int(val / 1000)
+        return int(val)
+    if isinstance(val, str):
+        val = val.strip()
+        if not val:
+            return None
+        try:
+            num = float(val)
+            if num > 1e11:
+                return int(num / 1000)
+            return int(num)
+        except ValueError:
+            pass
+        try:
+            dt = datetime.fromisoformat(val)
+            return int(dt.timestamp())
+        except Exception:
+            pass
+    return None
 
 
 class GraphEngine:
-    def __init__(self, db_path: str = "graph.db", auto_init: bool = True):
-        self.db_path = db_path
-        self.conn = sqlite3.connect(db_path, timeout=30.0)
+    def __init__(self, db_path: Union[str, sqlite3.Connection] = "graph.db", auto_init: bool = True):
+        if isinstance(db_path, sqlite3.Connection):
+            self.db_path = None
+            self.conn = db_path
+        else:
+            self.db_path = str(db_path)
+            self.conn = sqlite3.connect(self.db_path, timeout=30.0)
         self.conn.row_factory = sqlite3.Row
         self._configure_db()
         self._macro_cache: Dict[str, Dict[str, str]] = {}
@@ -33,6 +109,8 @@ class GraphEngine:
         self._registered_relations_cache: Set[str] = set()
         self._symmetric_cache: Set[str] = set()
         self._inverses_cache: Dict[str, str] = {}
+        self._identity_id_cache: Dict[str, int] = {}
+        self._identity_name_cache: Dict[int, str] = {}
         if auto_init:
             self.ensure_initialized()
 
@@ -41,6 +119,7 @@ class GraphEngine:
         self.conn.execute("PRAGMA foreign_keys = ON;")
         self.conn.execute("PRAGMA journal_mode = WAL;")
         self.conn.execute("PRAGMA synchronous = NORMAL;")
+        self.conn.create_function("parse_epoch", 1, _parse_epoch)
 
     def _resolve_type_node_id(self, target: str) -> Optional[str]:
         """Resolves a type identifier (name, slug, or explicit node_id) to an existing schema node ID."""
@@ -77,6 +156,7 @@ class GraphEngine:
                 self.refresh_format_cache()
                 self.refresh_relation_cache()
                 self.migrate_named_queries_to_functions()
+            self.migrate_identities_schema()
         except Exception:
             pass
 
@@ -112,6 +192,404 @@ class GraphEngine:
             self.conn.commit()
         except Exception:
             self.conn.rollback()
+
+    def migrate_identities_schema(self):
+        """Ensures identities, identity_buckets, identity_items tables and identity_id columns exist."""
+        try:
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS identities (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    identifier TEXT UNIQUE NOT NULL,
+                    kind TEXT DEFAULT 'stream',
+                    pubkey TEXT,
+                    root_hash TEXT,
+                    signature TEXT,
+                    version INTEGER DEFAULT 1,
+                    properties JSON DEFAULT '{}',
+                    created_at INTEGER DEFAULT (unixepoch()),
+                    updated_at INTEGER DEFAULT (unixepoch())
+                );
+            """)
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_identities_identifier ON identities(identifier);")
+
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS identity_buckets (
+                    identity_id INTEGER NOT NULL REFERENCES identities(id) ON DELETE CASCADE,
+                    bucket_id INTEGER NOT NULL,
+                    bucket_hash TEXT NOT NULL,
+                    PRIMARY KEY (identity_id, bucket_id)
+                );
+            """)
+
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS identity_items (
+                    identity_id INTEGER NOT NULL REFERENCES identities(id) ON DELETE CASCADE,
+                    item_key TEXT NOT NULL,
+                    bucket_id INTEGER NOT NULL,
+                    item_hash TEXT NOT NULL,
+                    PRIMARY KEY (identity_id, item_key)
+                );
+            """)
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_identity_items_bucket ON identity_items(identity_id, bucket_id);")
+
+            node_cols = [r["name"] for r in self.conn.execute("PRAGMA table_info(nodes);").fetchall()]
+            if "identity_id" not in node_cols:
+                self.conn.execute("ALTER TABLE nodes ADD COLUMN identity_id INTEGER REFERENCES identities(id);")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_nodes_identity ON nodes(identity_id);")
+
+            edge_cols = [r["name"] for r in self.conn.execute("PRAGMA table_info(edges);").fetchall()]
+            if "identity_id" not in edge_cols:
+                self.conn.execute("ALTER TABLE edges ADD COLUMN identity_id INTEGER REFERENCES identities(id);")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_edges_identity ON edges(identity_id);")
+
+            stream_rows = self.conn.execute("""
+                SELECT DISTINCT json_extract(properties, '$.stream_id') AS sid
+                FROM nodes
+                WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NOT NULL
+                UNION
+                SELECT DISTINCT json_extract(properties, '$.stream_id') AS sid
+                FROM edges
+                WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NOT NULL;
+            """).fetchall()
+
+            for r in stream_rows:
+                sid = r["sid"]
+                if sid:
+                    self.get_or_create_identity(identifier=sid, kind="stream")
+
+            self.conn.execute("""
+                UPDATE nodes
+                SET identity_id = (SELECT id FROM identities WHERE identifier = json_extract(nodes.properties, '$.stream_id'))
+                WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NOT NULL;
+            """)
+            self.conn.execute("""
+                UPDATE edges
+                SET identity_id = (SELECT id FROM identities WHERE identifier = json_extract(edges.properties, '$.stream_id'))
+                WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NOT NULL;
+            """)
+
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+
+    def get_or_create_identity(
+        self,
+        identifier: str,
+        kind: str = "stream",
+        pubkey: Optional[str] = None,
+        properties: Optional[Dict[str, Any]] = None,
+    ) -> int:
+        """Resolves or creates an identity in the identities table, returning its integer primary key."""
+        if not identifier:
+            raise ValueError("identifier must not be empty")
+        if identifier in self._identity_id_cache:
+            return self._identity_id_cache[identifier]
+
+        row = self.conn.execute("SELECT id FROM identities WHERE identifier = ?;", (identifier,)).fetchone()
+        if row:
+            ident_id = row["id"]
+            if pubkey:
+                self.conn.execute("UPDATE identities SET pubkey = ? WHERE id = ? AND pubkey IS NULL;", (pubkey, ident_id))
+                self.conn.commit()
+        else:
+            props_json = json.dumps(properties or {})
+            cur = self.conn.execute(
+                "INSERT INTO identities (identifier, kind, pubkey, properties) VALUES (?, ?, ?, ?);",
+                (identifier, kind, pubkey, props_json),
+            )
+            self.conn.commit()
+            ident_id = cur.lastrowid
+
+        self._identity_id_cache[identifier] = ident_id
+        self._identity_name_cache[ident_id] = identifier
+        return ident_id
+
+    def get_identity(self, identifier_or_id: Union[str, int]) -> Optional[Dict[str, Any]]:
+        """Retrieves an identity record by its integer ID or string identifier."""
+        if isinstance(identifier_or_id, int) or (isinstance(identifier_or_id, str) and identifier_or_id.isdigit()):
+            row = self.conn.execute("SELECT * FROM identities WHERE id = ?;", (int(identifier_or_id),)).fetchone()
+        else:
+            row = self.conn.execute("SELECT * FROM identities WHERE identifier = ?;", (str(identifier_or_id),)).fetchone()
+        if not row:
+            return None
+        res = dict(row)
+        res["properties"] = json.loads(res.get("properties") or "{}")
+        return res
+
+    def resolve_identity_id(self, identifier_or_id: Optional[Union[str, int]]) -> Optional[int]:
+        """Resolves an integer identity ID from an integer or string identifier."""
+        if identifier_or_id is None:
+            return None
+        if isinstance(identifier_or_id, int):
+            return identifier_or_id
+        if isinstance(identifier_or_id, str) and identifier_or_id.isdigit():
+            return int(identifier_or_id)
+        if identifier_or_id in self._identity_id_cache:
+            return self._identity_id_cache[identifier_or_id]
+        row = self.conn.execute("SELECT id FROM identities WHERE identifier = ?;", (identifier_or_id,)).fetchone()
+        if row:
+            ident_id = row["id"]
+            self._identity_id_cache[identifier_or_id] = ident_id
+            self._identity_name_cache[ident_id] = identifier_or_id
+            return ident_id
+        return None
+
+    def _get_bucket_id(self, item_key: str) -> int:
+        h = hashlib.sha256(item_key.encode("utf-8")).hexdigest()
+        return int(h[:4], 16) % NUM_IDENTITY_BUCKETS
+
+    def _update_identity_item(
+        self,
+        identity_id: int,
+        item_key: str,
+        item_hash: str,
+        auto_recompute_root: bool = True,
+    ):
+        """Updates an item in identity_items, recalculates its bucket hash, and optionally updates the root hash."""
+        bucket_id = self._get_bucket_id(item_key)
+        self.conn.execute("""
+            INSERT INTO identity_items (identity_id, item_key, bucket_id, item_hash)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(identity_id, item_key) DO UPDATE SET
+                bucket_id = excluded.bucket_id,
+                item_hash = excluded.item_hash;
+        """, (identity_id, item_key, bucket_id, item_hash))
+
+        self._recompute_bucket_hash(identity_id, bucket_id)
+        if auto_recompute_root:
+            self.recompute_identity_root_hash(identity_id)
+
+    def _delete_identity_item(
+        self,
+        identity_id: int,
+        item_key: str,
+        auto_recompute_root: bool = True,
+    ):
+        """Removes an item from identity_items, recalculates its bucket hash, and optionally updates the root hash."""
+        bucket_id = self._get_bucket_id(item_key)
+        self.conn.execute("""
+            DELETE FROM identity_items WHERE identity_id = ? AND item_key = ?;
+        """, (identity_id, item_key))
+
+        self._recompute_bucket_hash(identity_id, bucket_id)
+        if auto_recompute_root:
+            self.recompute_identity_root_hash(identity_id)
+
+    def _recompute_bucket_hash(self, identity_id: int, bucket_id: int) -> str:
+        """Recomputes and stores the bucket_hash for a specific bucket of an identity."""
+        rows = self.conn.execute("""
+            SELECT item_key, item_hash
+            FROM identity_items
+            WHERE identity_id = ? AND bucket_id = ?
+            ORDER BY item_key ASC;
+        """, (identity_id, bucket_id)).fetchall()
+
+        if not rows:
+            bucket_hash = EMPTY_BUCKET_HASH
+        else:
+            payload = "\n".join(f"{r['item_key']}:{r['item_hash']}" for r in rows).encode("utf-8")
+            bucket_hash = hashlib.sha256(payload).hexdigest()
+
+        self.conn.execute("""
+            INSERT INTO identity_buckets (identity_id, bucket_id, bucket_hash)
+            VALUES (?, ?, ?)
+            ON CONFLICT(identity_id, bucket_id) DO UPDATE SET
+                bucket_hash = excluded.bucket_hash;
+        """, (identity_id, bucket_id, bucket_hash))
+        return bucket_hash
+
+    def recompute_identity_root_hash(self, identity_id: int) -> str:
+        """
+        Assembles all 256 bucket hashes for an identity in order, computes the root hash,
+        and saves it to the identities table.
+        """
+        rows = self.conn.execute("""
+            SELECT bucket_id, bucket_hash
+            FROM identity_buckets
+            WHERE identity_id = ?;
+        """, (identity_id,)).fetchall()
+
+        bucket_map = {r["bucket_id"]: r["bucket_hash"] for r in rows}
+        concatenated = "".join(bucket_map.get(b, EMPTY_BUCKET_HASH) for b in range(NUM_IDENTITY_BUCKETS))
+        root_hash = hashlib.sha256(concatenated.encode("utf-8")).hexdigest()
+
+        self.conn.execute("""
+            UPDATE identities
+            SET root_hash = ?, updated_at = unixepoch()
+            WHERE id = ?;
+        """, (root_hash, identity_id))
+        return root_hash
+
+    def rebuild_identity_hashes(self, identity_id: int) -> str:
+        """
+        Full rebuild: scans all nodes and edges with this identity_id,
+        populates identity_items, recomputes all bucket hashes, and updates root_hash.
+        """
+        self.conn.execute("DELETE FROM identity_items WHERE identity_id = ?;", (identity_id,))
+        self.conn.execute("DELETE FROM identity_buckets WHERE identity_id = ?;", (identity_id,))
+
+        # Nodes
+        node_rows = self.conn.execute("""
+            SELECT id, type, name, properties
+            FROM nodes
+            WHERE identity_id = ?;
+        """, (identity_id,)).fetchall()
+
+        for nr in node_rows:
+            nh = _compute_node_hash(nr["type"], nr["name"], nr["properties"])
+            ikey = f"n:{nr['id']}"
+            bid = self._get_bucket_id(ikey)
+            self.conn.execute("""
+                INSERT INTO identity_items (identity_id, item_key, bucket_id, item_hash)
+                VALUES (?, ?, ?, ?);
+            """, (identity_id, ikey, bid, nh))
+
+        # Edges
+        edge_rows = self.conn.execute("""
+            SELECT source_id, relation, target_id, properties
+            FROM edges
+            WHERE identity_id = ?;
+        """, (identity_id,)).fetchall()
+
+        for er in edge_rows:
+            eh = _compute_edge_hash(er["source_id"], er["relation"], er["target_id"], er["properties"])
+            ekey = f"e:{_edge_key(er['source_id'], er['relation'], er['target_id'], er['properties'])}"
+            bid = self._get_bucket_id(ekey)
+            self.conn.execute("""
+                INSERT INTO identity_items (identity_id, item_key, bucket_id, item_hash)
+                VALUES (?, ?, ?, ?);
+            """, (identity_id, ekey, bid, eh))
+
+        distinct_buckets = self.conn.execute("""
+            SELECT DISTINCT bucket_id FROM identity_items WHERE identity_id = ?;
+        """, (identity_id,)).fetchall()
+
+        for b_row in distinct_buckets:
+            self._recompute_bucket_hash(identity_id, b_row["bucket_id"])
+
+        root_hash = self.recompute_identity_root_hash(identity_id)
+        self.conn.commit()
+        return root_hash
+
+    def sign_identity_state(
+        self,
+        identifier_or_id: Union[str, int],
+        private_key_hex_or_bytes: Union[str, bytes],
+    ) -> Dict[str, Any]:
+        """
+        Signs the current state root hash of an identity using Ed25519.
+        Updates root_hash, signature, pubkey, and increments version.
+        """
+        if not HAS_CRYPTOGRAPHY:
+            raise RuntimeError("cryptography library is required for Ed25519 signing")
+
+        ident = self.get_identity(identifier_or_id)
+        if not ident:
+            raise ValueError(f"Identity not found: {identifier_or_id}")
+
+        ident_id = ident["id"]
+        identifier = ident["identifier"]
+
+        if isinstance(private_key_hex_or_bytes, str):
+            priv_bytes = bytes.fromhex(private_key_hex_or_bytes.strip())
+        else:
+            priv_bytes = private_key_hex_or_bytes
+
+        priv_key = ed25519.Ed25519PrivateKey.from_private_bytes(priv_bytes)
+        pub_key = priv_key.public_key()
+        pub_hex = pub_key.public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw
+        ).hex()
+
+        root_hash = self.recompute_identity_root_hash(ident_id)
+
+        current_version = ident.get("version") or 1
+        new_version = current_version + 1 if ident.get("signature") else current_version
+
+        msg = f"{identifier}:{new_version}:{root_hash}".encode("utf-8")
+        signature_bytes = priv_key.sign(msg)
+        signature_hex = signature_bytes.hex()
+
+        self.conn.execute("""
+            UPDATE identities
+            SET root_hash = ?,
+                signature = ?,
+                pubkey = ?,
+                version = ?,
+                updated_at = unixepoch()
+            WHERE id = ?;
+        """, (root_hash, signature_hex, pub_hex, new_version, ident_id))
+        self.conn.commit()
+
+        return {
+            "identity_id": ident_id,
+            "identifier": identifier,
+            "version": new_version,
+            "root_hash": root_hash,
+            "pubkey": pub_hex,
+            "signature": signature_hex,
+        }
+
+    def verify_identity_authenticity(
+        self,
+        identifier_or_id: Union[str, int],
+        pubkey_hex: Optional[str] = None,
+        check_live_graph: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Verifies the cryptographic signature and optionally checks that live graph data
+        matches the signed root hash.
+        """
+        if not HAS_CRYPTOGRAPHY:
+            raise RuntimeError("cryptography library is required for Ed25519 verification")
+
+        ident = self.get_identity(identifier_or_id)
+        if not ident:
+            return {"valid": False, "reason": f"Identity not found: {identifier_or_id}"}
+
+        ident_id = ident["id"]
+        identifier = ident["identifier"]
+        version = ident.get("version", 1)
+        root_hash = ident.get("root_hash")
+        sig_hex = ident.get("signature")
+        stored_pubkey = pubkey_hex or ident.get("pubkey")
+
+        if not sig_hex:
+            return {"valid": False, "reason": "No signature found for identity"}
+        if not stored_pubkey:
+            return {"valid": False, "reason": "No public key provided or stored for identity"}
+        if not root_hash:
+            return {"valid": False, "reason": "No root hash found for identity"}
+
+        try:
+            pub_bytes = bytes.fromhex(stored_pubkey.strip())
+            pub_key = ed25519.Ed25519PublicKey.from_public_bytes(pub_bytes)
+            msg = f"{identifier}:{version}:{root_hash}".encode("utf-8")
+            pub_key.verify(bytes.fromhex(sig_hex.strip()), msg)
+        except InvalidSignature:
+            return {"valid": False, "reason": "Cryptographic signature verification failed"}
+        except Exception as e:
+            return {"valid": False, "reason": f"Signature decoding error: {e}"}
+
+        if check_live_graph:
+            live_root = self.rebuild_identity_hashes(ident_id)
+            if live_root != root_hash:
+                return {
+                    "valid": False,
+                    "reason": "Live graph data does not match signed root hash (tampered or out of sync)",
+                    "expected_root": root_hash,
+                    "live_root": live_root,
+                }
+
+        return {
+            "valid": True,
+            "identity_id": ident_id,
+            "identifier": identifier,
+            "version": version,
+            "root_hash": root_hash,
+            "pubkey": stored_pubkey,
+        }
 
     def init_schema(self, schema_file: Optional[str] = None):
         """Initializes database schema from schema.sql."""
@@ -186,6 +664,7 @@ class GraphEngine:
             )
 
         # Phase 1: Nodes
+        ident_id = None
         if stream_id:
             stream_name = data.get("name") or stream_id
             stream_props = {
@@ -201,7 +680,8 @@ class GraphEngine:
                 for n in data.get("nodes", [])
             )
             stream_type = "SchemaStream" if is_schema else "DataStream"
-            self.upsert_node(node_id=stream_id, node_type=stream_type, name=stream_name, properties=stream_props)
+            ident_id = self.get_or_create_identity(identifier=stream_id, kind=stream_type, pubkey=data.get("pubkey"))
+            self.upsert_node(node_id=stream_id, node_type=stream_type, name=stream_name, properties=stream_props, identity_id=ident_id)
             nodes_count += 1
 
         for n in data.get("nodes", []):
@@ -213,6 +693,7 @@ class GraphEngine:
                 node_type=n.get("type", "Concept"),
                 name=n.get("name"),
                 properties=n_props,
+                identity_id=ident_id,
             )
             nodes_count += 1
 
@@ -236,6 +717,7 @@ class GraphEngine:
                 node_type="QueryFunction",
                 name=q_name,
                 properties=q_props,
+                identity_id=ident_id,
             )
             nodes_count += 1
 
@@ -259,6 +741,7 @@ class GraphEngine:
                 node_type="QueryFunction",
                 name=f_name,
                 properties=f_props,
+                identity_id=ident_id,
             )
             nodes_count += 1
 
@@ -278,6 +761,7 @@ class GraphEngine:
                 node_type="PathSummary",
                 name=ps_summary,
                 properties=ps_props,
+                identity_id=ident_id,
             )
             nodes_count += 1
 
@@ -291,6 +775,7 @@ class GraphEngine:
                         target_id=n.get("id"),
                         relation="defines_type",
                         properties={"stream_id": stream_id},
+                        identity_id=ident_id,
                     )
                     edges_count += 1
                 elif ntype in ("RelationType", "DerivedRelation"):
@@ -299,6 +784,7 @@ class GraphEngine:
                         target_id=n.get("id"),
                         relation="defines_relation",
                         properties={"stream_id": stream_id},
+                        identity_id=ident_id,
                     )
                     edges_count += 1
 
@@ -311,6 +797,7 @@ class GraphEngine:
                     target_id=qid,
                     relation="defines_function",
                     properties={"stream_id": stream_id},
+                    identity_id=ident_id,
                 )
                 edges_count += 1
 
@@ -323,6 +810,7 @@ class GraphEngine:
                     target_id=fid,
                     relation="defines_function",
                     properties={"stream_id": stream_id},
+                    identity_id=ident_id,
                 )
                 edges_count += 1
                 for op in func.get("operates_on", []):
@@ -333,6 +821,7 @@ class GraphEngine:
                             target_id=op_id,
                             relation="operates_on",
                             properties={"stream_id": stream_id},
+                            identity_id=ident_id,
                         )
                         edges_count += 1
                 for ret in func.get("returns_type", []):
@@ -343,6 +832,7 @@ class GraphEngine:
                             target_id=ret_id,
                             relation="returns_type",
                             properties={"stream_id": stream_id},
+                            identity_id=ident_id,
                         )
                         edges_count += 1
 
@@ -355,12 +845,17 @@ class GraphEngine:
                     target_id=psid,
                     relation="defines_summary",
                     properties={"stream_id": stream_id},
+                    identity_id=ident_id,
                 )
                 edges_count += 1
 
             for dep_id in data.get("dependencies", []):
                 self.upsert_edge(
-                    source_id=stream_id, target_id=dep_id, relation="depends_on", properties={"stream_id": stream_id}
+                    source_id=stream_id,
+                    target_id=dep_id,
+                    relation="depends_on",
+                    properties={"stream_id": stream_id},
+                    identity_id=ident_id,
                 )
                 edges_count += 1
 
@@ -373,10 +868,19 @@ class GraphEngine:
                 target_id=e["target_id"],
                 relation=e["relation"],
                 properties=e_props,
+                identity_id=ident_id,
             )
             edges_count += 1
 
         self.conn.commit()
+        if ident_id:
+            self.rebuild_identity_hashes(ident_id)
+            if data.get("signature"):
+                self.conn.execute(
+                    "UPDATE identities SET signature = ?, version = ? WHERE id = ?;",
+                    (data["signature"], data.get("version", 1), ident_id),
+                )
+                self.conn.commit()
         self.refresh_macro_cache()
         self.refresh_format_cache()
         self.refresh_relation_cache()
@@ -1134,6 +1638,7 @@ class GraphEngine:
         node_type: str = "Concept",
         name: Optional[str] = None,
         properties: Optional[Dict[str, Any]] = None,
+        identity_id: Optional[Union[int, str]] = None,
     ) -> str:
         """
         Inserts or updates a node.
@@ -1143,6 +1648,12 @@ class GraphEngine:
         """
         if properties is None:
             properties = {}
+
+        if identity_id is None:
+            identity_id = properties.get("identity_id") or properties.get("stream_id")
+        resolved_identity_id = self.resolve_identity_id(identity_id) if identity_id is not None else None
+        if resolved_identity_id is None and identity_id is not None:
+            resolved_identity_id = self.get_or_create_identity(str(identity_id))
 
         if not node_id:
             raw_name = name or properties.get("name", "")
@@ -1166,18 +1677,19 @@ class GraphEngine:
 
         props_json = json.dumps(properties)
         sql = """
-        INSERT INTO nodes (id, type, name, properties, updated_at)
-        VALUES (?, ?, ?, ?, unixepoch())
+        INSERT INTO nodes (id, type, name, properties, identity_id, updated_at)
+        VALUES (?, ?, ?, ?, ?, unixepoch())
         ON CONFLICT(id) DO UPDATE SET
             type = excluded.type,
             name = excluded.name,
+            identity_id = COALESCE(excluded.identity_id, nodes.identity_id),
             properties = CASE
                 WHEN excluded.type IN ('NodeType', 'RelationType', 'DerivedRelation', 'ValueType', 'Type', 'SchemaStream', 'NamedQuery', 'PathSummary', 'QueryFunction') THEN excluded.properties
                 ELSE json_patch(COALESCE(nodes.properties, '{}'), excluded.properties)
             END,
             updated_at = unixepoch();
         """
-        self.conn.execute(sql, (node_id, node_type, name, props_json))
+        self.conn.execute(sql, (node_id, node_type, name, props_json, resolved_identity_id))
 
         # Auto-sync :has_field edges if creating a NodeType or ValueType with declared fields
         if node_type in ("NodeType", "ValueType") and "fields" in properties:
@@ -1257,40 +1769,72 @@ class GraphEngine:
         if node_type in ("RelationType", "DerivedRelation", "Type"):
             self.refresh_relation_cache()
 
+        actual_ident_id = resolved_identity_id
+        if not actual_ident_id:
+            row = self.conn.execute("SELECT identity_id FROM nodes WHERE id = ?;", (node_id,)).fetchone()
+            if row and row["identity_id"]:
+                actual_ident_id = row["identity_id"]
+        if actual_ident_id:
+            nh = _compute_node_hash(node_type, name, properties)
+            self._update_identity_item(actual_ident_id, f"n:{node_id}", nh)
+
         return node_id
 
-    def upsert_edge(self, source_id: str, target_id: str, relation: str, properties: Optional[Dict[str, Any]] = None):
+    def upsert_edge(
+        self,
+        source_id: str,
+        target_id: str,
+        relation: str,
+        properties: Optional[Dict[str, Any]] = None,
+        identity_id: Optional[Union[int, str]] = None,
+    ):
         props = properties or {}
         props_json = json.dumps(props)
         field_name = props.get("name")
 
+        if identity_id is None:
+            identity_id = props.get("identity_id") or props.get("stream_id")
+        resolved_identity_id = self.resolve_identity_id(identity_id) if identity_id is not None else None
+        if resolved_identity_id is None and identity_id is not None:
+            resolved_identity_id = self.get_or_create_identity(str(identity_id))
+
         if relation == "has_field" and field_name:
             existing = self.conn.execute(
-                "SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.name') = ? LIMIT 1;",
+                "SELECT id, identity_id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.name') = ? LIMIT 1;",
                 (source_id, target_id, relation, field_name),
             ).fetchone()
             if existing:
-                self.conn.execute("UPDATE edges SET properties = ? WHERE id = ?;", (props_json, existing["id"]))
-                return
+                self.conn.execute(
+                    "UPDATE edges SET properties = ?, identity_id = COALESCE(?, identity_id) WHERE id = ?;",
+                    (props_json, resolved_identity_id, existing["id"]),
+                )
             else:
                 self.conn.execute(
-                    "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
-                    (source_id, target_id, relation, props_json),
+                    "INSERT INTO edges (source_id, target_id, relation, properties, identity_id) VALUES (?, ?, ?, ?, ?);",
+                    (source_id, target_id, relation, props_json, resolved_identity_id),
                 )
-                return
-
-        # For regular domain edges, match on (source_id, target_id, relation)
-        existing = self.conn.execute(
-            "SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? LIMIT 1;",
-            (source_id, target_id, relation),
-        ).fetchone()
-        if existing:
-            self.conn.execute("UPDATE edges SET properties = ? WHERE id = ?;", (props_json, existing["id"]))
         else:
-            self.conn.execute(
-                "INSERT INTO edges (source_id, target_id, relation, properties) VALUES (?, ?, ?, ?);",
-                (source_id, target_id, relation, props_json),
-            )
+            # For regular domain edges, match on (source_id, target_id, relation)
+            existing = self.conn.execute(
+                "SELECT id, identity_id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? LIMIT 1;",
+                (source_id, target_id, relation),
+            ).fetchone()
+            if existing:
+                self.conn.execute(
+                    "UPDATE edges SET properties = ?, identity_id = COALESCE(?, identity_id) WHERE id = ?;",
+                    (props_json, resolved_identity_id, existing["id"]),
+                )
+            else:
+                self.conn.execute(
+                    "INSERT INTO edges (source_id, target_id, relation, properties, identity_id) VALUES (?, ?, ?, ?, ?);",
+                    (source_id, target_id, relation, props_json, resolved_identity_id),
+                )
+
+        target_ident_id = resolved_identity_id or (existing["identity_id"] if existing else None)
+        if target_ident_id:
+            eh = _compute_edge_hash(source_id, relation, target_id, props)
+            ekey = f"e:{_edge_key(source_id, relation, target_id, props)}"
+            self._update_identity_item(target_ident_id, ekey, eh)
 
     def search_fts(self, query_text: str, limit: int = 5) -> List[Dict[str, Any]]:
         """Finds candidate anchor nodes using FTS5 full-text search."""
@@ -2255,6 +2799,19 @@ class GraphEngine:
 
     def delete_node(self, node_id: str):
         """Deletes a node and its attached edges."""
+        node_row = self.conn.execute("SELECT identity_id FROM nodes WHERE id = ?;", (node_id,)).fetchone()
+        if node_row and node_row["identity_id"]:
+            self._delete_identity_item(node_row["identity_id"], f"n:{node_id}")
+
+        edge_rows = self.conn.execute(
+            "SELECT identity_id, source_id, relation, target_id, properties FROM edges WHERE source_id = ? OR target_id = ?;",
+            (node_id, node_id),
+        ).fetchall()
+        for er in edge_rows:
+            if er["identity_id"]:
+                ekey = f"e:{_edge_key(er['source_id'], er['relation'], er['target_id'], er['properties'])}"
+                self._delete_identity_item(er["identity_id"], ekey)
+
         self.conn.execute("DELETE FROM edges WHERE source_id = ? OR target_id = ?;", (node_id, node_id))
         self.conn.execute("DELETE FROM nodes WHERE id = ?;", (node_id,))
         self.conn.commit()
@@ -2264,12 +2821,16 @@ class GraphEngine:
     def delete_edge_by_id(self, edge_id: int):
         """Deletes a specific edge by its primary key ID."""
         edge = self.conn.execute(
-            "SELECT source_id, relation, properties FROM edges WHERE id = ?;", (edge_id,)
+            "SELECT source_id, relation, target_id, properties, identity_id FROM edges WHERE id = ?;", (edge_id,)
         ).fetchone()
-        if edge and edge["relation"] == "has_field":
-            props = json.loads(edge["properties"] or "{}")
-            if "name" in props:
-                self._remove_schema_field(edge["source_id"], props["name"])
+        if edge:
+            if edge["relation"] == "has_field":
+                props = json.loads(edge["properties"] or "{}")
+                if "name" in props:
+                    self._remove_schema_field(edge["source_id"], props["name"])
+            if edge["identity_id"]:
+                ekey = f"e:{_edge_key(edge['source_id'], edge['relation'], edge['target_id'], edge['properties'])}"
+                self._delete_identity_item(edge["identity_id"], ekey)
         self.conn.execute("DELETE FROM edges WHERE id = ?;", (edge_id,))
         self.conn.commit()
 
@@ -2286,28 +2847,21 @@ class GraphEngine:
             self.delete_edge_by_id(edge_id)
             return
 
+        query_sql = "SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?"
+        params = [source_id, target_id, relation]
         if relation == "has_field" and properties and "name" in properties:
-            self._remove_schema_field(source_id, properties["name"])
-            self.conn.execute(
-                "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.name') = ?;",
-                (source_id, target_id, relation, properties["name"]),
-            )
+            query_sql += " AND json_extract(properties, '$.name') = ?"
+            params.append(properties["name"])
         elif relation == "type_param" and properties and "param" in properties:
-            self.conn.execute(
-                "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND json_extract(properties, '$.param') = ?;",
-                (source_id, target_id, relation, properties["param"]),
-            )
+            query_sql += " AND json_extract(properties, '$.param') = ?"
+            params.append(properties["param"])
         elif properties:
-            self.conn.execute(
-                "DELETE FROM edges WHERE id IN (SELECT id FROM edges WHERE source_id = ? AND target_id = ? AND relation = ? AND properties = ? LIMIT 1);",
-                (source_id, target_id, relation, json.dumps(properties)),
-            )
-        else:
-            self.conn.execute(
-                "DELETE FROM edges WHERE source_id = ? AND target_id = ? AND relation = ?;",
-                (source_id, target_id, relation),
-            )
-        self.conn.commit()
+            query_sql += " AND properties = ?"
+            params.append(json.dumps(properties))
+
+        matching_edges = self.conn.execute(query_sql, params).fetchall()
+        for me in matching_edges:
+            self.delete_edge_by_id(me["id"])
 
     def _remove_schema_field(self, node_id: str, field_name: str):
         """Syncs deletion of a :has_field edge to the schema node's properties.fields dictionary if present."""
@@ -2534,6 +3088,226 @@ class GraphEngine:
 
         self.conn.commit()
         return phone_id
+
+    def get_node_type_info(self, type_name_or_id: str) -> Optional[Dict[str, Any]]:
+        """Retrieves schema NodeType definition properties (half_life, date_fields, format_string, etc.)."""
+        target_id = self._resolve_type_node_id(type_name_or_id)
+        if not target_id:
+            return None
+        row = self.conn.execute("SELECT id, name, properties FROM nodes WHERE id = ? LIMIT 1;", (target_id,)).fetchone()
+        if not row:
+            return None
+        props = json.loads(row["properties"] or "{}")
+        props["id"] = row["id"]
+        props["name"] = row["name"]
+        return props
+
+    def get_effective_half_life(
+        self,
+        node_type: str,
+        node_id: Optional[str] = None,
+        node_props: Optional[Dict[str, Any]] = None,
+    ) -> Optional[int]:
+        """
+        Calculates the effective half-life in seconds for a node or node type.
+        Extensible for future first-class ExpirationRule / RetentionRule nodes.
+        """
+        # 1. Node-level overrides
+        if node_props:
+            if node_props.get("is_starred") or node_props.get("pinned"):
+                return None  # Exempt from expiration
+            if "half_life" in node_props:
+                try:
+                    return int(node_props["half_life"])
+                except (ValueError, TypeError):
+                    pass
+
+        # 2. Extensibility hook for future first-class Rule nodes in graph
+        # (e.g. (:ExpirationRule)-[:applies_to]->(:NodeType))
+
+        # 3. Fall back to NodeType schema default
+        type_info = self.get_node_type_info(node_type)
+        if type_info and "half_life" in type_info and type_info["half_life"] is not None:
+            try:
+                return int(type_info["half_life"])
+            except (ValueError, TypeError):
+                pass
+        return None
+
+    def cleanup_expired_data(
+        self,
+        n: float = 7.0,
+        dry_run: bool = False,
+        node_types: Optional[List[str]] = None,
+        batch_size: int = 1000,
+        current_time: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """
+        Prunes expired data nodes and their connected edges based on schema half-life and threshold n.
+
+        Args:
+            n: Threshold multiplier for number of half-lives elapsed (e.g., 7.0 = <1% value remaining, 25.0 = conservative, 5.0 = aggressive).
+            dry_run: If True, calculates candidate counts and estimated edges without deleting.
+            node_types: Optional list of node types to restrict cleanup to.
+            batch_size: Chunk size for batched deletion to prevent memory bloat and long locks.
+            current_time: Optional unix epoch timestamp override (defaults to current time).
+
+        Returns:
+            Dictionary summarizing cleanup results per node type and overall totals.
+        """
+        now = current_time if current_time is not None else int(time.time())
+        meta_types = {
+            "NodeType", "RelationType", "DerivedRelation", "ValueType", "Type",
+            "SchemaStream", "DataStream", "QueryFunction", "PathSummary"
+        }
+
+        # Query all registered NodeTypes
+        rows = self.conn.execute("SELECT id, name, properties FROM nodes WHERE type = 'NodeType';").fetchall()
+
+        type_configs = []
+        for r in rows:
+            t_name = r["name"]
+            if not t_name or t_name in meta_types:
+                continue
+            if node_types and t_name not in node_types:
+                continue
+            p = json.loads(r["properties"] or "{}")
+            half_life = p.get("half_life")
+            if half_life is None:
+                continue
+            try:
+                hl_int = int(half_life)
+                if hl_int <= 0:
+                    continue
+            except (ValueError, TypeError):
+                continue
+
+            date_fields = p.get("date_fields")
+            if not date_fields:
+                single_df = p.get("date_field")
+                date_fields = [single_df] if single_df else ["created_at"]
+
+            type_configs.append({
+                "type": t_name,
+                "half_life": hl_int,
+                "date_fields": date_fields,
+            })
+
+        total_nodes = 0
+        total_edges = 0
+        details = {}
+
+        for cfg in type_configs:
+            t_name = cfg["type"]
+            hl = cfg["half_life"]
+            dfs = cfg["date_fields"]
+            cutoff = now - int(n * hl)
+
+            # Build SQL COALESCE expression for candidate date fields
+            coalesce_parts = []
+            for df in dfs:
+                if df == "created_at":
+                    coalesce_parts.append("created_at")
+                else:
+                    coalesce_parts.append(f"parse_epoch(json_extract(properties, '$.{df}'))")
+            if "created_at" not in dfs:
+                coalesce_parts.append("created_at")
+
+            if len(coalesce_parts) > 1:
+                date_expr = f"COALESCE({', '.join(coalesce_parts)})"
+            elif coalesce_parts:
+                date_expr = coalesce_parts[0]
+            else:
+                date_expr = "created_at"
+
+            # Base query filter ensuring node-level pinned/starred exemptions
+            where_clause = f"""
+                type = ?
+                AND {date_expr} <= ?
+                AND COALESCE(json_extract(properties, '$.is_starred'), 0) != 1
+                AND COALESCE(json_extract(properties, '$.pinned'), 0) != 1
+            """
+
+            if dry_run:
+                cnt_row = self.conn.execute(
+                    f"SELECT count(*) FROM nodes WHERE {where_clause};",
+                    (t_name, cutoff),
+                ).fetchone()
+                count = cnt_row[0] if cnt_row else 0
+
+                edge_cnt_row = self.conn.execute(
+                    f"""
+                    SELECT count(*) FROM edges WHERE source_id IN (
+                        SELECT id FROM nodes WHERE {where_clause}
+                    ) OR target_id IN (
+                        SELECT id FROM nodes WHERE {where_clause}
+                    );
+                    """,
+                    (t_name, cutoff, t_name, cutoff),
+                ).fetchone()
+                edge_count = edge_cnt_row[0] if edge_cnt_row else 0
+
+                details[t_name] = {
+                    "half_life": hl,
+                    "date_fields": dfs,
+                    "cutoff_timestamp": cutoff,
+                    "nodes_to_delete": count,
+                    "edges_to_delete": edge_count,
+                }
+                total_nodes += count
+                total_edges += edge_count
+            else:
+                deleted_for_type = 0
+                edges_deleted_for_type = 0
+
+                while True:
+                    batch_rows = self.conn.execute(
+                        f"SELECT id FROM nodes WHERE {where_clause} LIMIT ?;",
+                        (t_name, cutoff, batch_size),
+                    ).fetchall()
+                    if not batch_rows:
+                        break
+                    ids = [r["id"] for r in batch_rows]
+                    placeholders = ",".join("?" for _ in ids)
+
+                    # Count edges that will be cascaded
+                    edge_cnt_row = self.conn.execute(
+                        f"SELECT count(*) FROM edges WHERE source_id IN ({placeholders}) OR target_id IN ({placeholders});",
+                        ids + ids,
+                    ).fetchone()
+                    edge_batch_cnt = edge_cnt_row[0] if edge_cnt_row else 0
+
+                    # Delete nodes (foreign keys CASCADE deletes edges, triggers update nodes_fts)
+                    self.conn.execute(
+                        f"DELETE FROM nodes WHERE id IN ({placeholders});",
+                        ids,
+                    )
+                    self.conn.commit()
+
+                    deleted_for_type += len(ids)
+                    edges_deleted_for_type += edge_batch_cnt
+
+                    if len(ids) < batch_size:
+                        break
+
+                details[t_name] = {
+                    "half_life": hl,
+                    "date_fields": dfs,
+                    "cutoff_timestamp": cutoff,
+                    "nodes_deleted": deleted_for_type,
+                    "edges_deleted": edges_deleted_for_type,
+                }
+                total_nodes += deleted_for_type
+                total_edges += edges_deleted_for_type
+
+        return {
+            "n": n,
+            "dry_run": dry_run,
+            "current_time": now,
+            "total_nodes_deleted": total_nodes,
+            "total_edges_deleted": total_edges,
+            "details": details,
+        }
 
     def close(self):
         self.conn.close()

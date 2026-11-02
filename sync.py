@@ -28,6 +28,11 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
+try:
+    from graph_engine import GraphEngine
+except ImportError:
+    GraphEngine = None
+
 
 # --- 1. DATA MODELS & SERIALIZATION ---
 
@@ -87,6 +92,87 @@ class StreamSyncEngine:
             self._conn.close()
             self._conn = None
 
+    def _fetch_stream_nodes(self, conn: sqlite3.Connection, stream_id: str) -> List[sqlite3.Row]:
+        """Fetches nodes associated with a stream by identity_id or legacy properties."""
+        is_unpart = stream_id == "__unpartitioned__"
+        has_id_tbl = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='identities';").fetchone())
+        has_node_ident = bool(conn.execute("SELECT 1 FROM pragma_table_info('nodes') WHERE name='identity_id';").fetchone())
+
+        ident_id = None
+        if has_id_tbl and not is_unpart:
+            i_row = conn.execute("SELECT id FROM identities WHERE identifier = ?;", (stream_id,)).fetchone()
+            if i_row:
+                ident_id = i_row["id"]
+
+        if is_unpart:
+            if has_node_ident:
+                return conn.execute("""
+                    SELECT id, type, name, properties, created_at, updated_at
+                    FROM nodes
+                    WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NULL;
+                """).fetchall()
+            else:
+                return conn.execute("""
+                    SELECT id, type, name, properties, created_at, updated_at
+                    FROM nodes
+                    WHERE json_extract(properties, '$.stream_id') IS NULL;
+                """).fetchall()
+        else:
+            if has_node_ident and ident_id is not None:
+                return conn.execute("""
+                    SELECT id, type, name, properties, created_at, updated_at
+                    FROM nodes
+                    WHERE identity_id = ? OR json_extract(properties, '$.stream_id') = ? OR id = ?;
+                """, (ident_id, stream_id, stream_id)).fetchall()
+            else:
+                return conn.execute("""
+                    SELECT id, type, name, properties, created_at, updated_at
+                    FROM nodes
+                    WHERE json_extract(properties, '$.stream_id') = ? OR id = ?;
+                """, (stream_id, stream_id)).fetchall()
+
+    def _fetch_stream_edges(self, conn: sqlite3.Connection, stream_id: str) -> List[sqlite3.Row]:
+        """Fetches edges associated with a stream by identity_id or legacy properties."""
+        is_unpart = stream_id == "__unpartitioned__"
+        has_id_tbl = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='identities';").fetchone())
+        has_edge_ident = bool(conn.execute("SELECT 1 FROM pragma_table_info('edges') WHERE name='identity_id';").fetchone())
+
+        ident_id = None
+        if has_id_tbl and not is_unpart:
+            i_row = conn.execute("SELECT id FROM identities WHERE identifier = ?;", (stream_id,)).fetchone()
+            if i_row:
+                ident_id = i_row["id"]
+
+        if is_unpart:
+            if has_edge_ident:
+                return conn.execute("""
+                    SELECT source_id, target_id, relation, properties, created_at
+                    FROM edges
+                    WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NULL;
+                """).fetchall()
+            else:
+                return conn.execute("""
+                    SELECT source_id, target_id, relation, properties, created_at
+                    FROM edges
+                    WHERE json_extract(properties, '$.stream_id') IS NULL;
+                """).fetchall()
+        else:
+            if has_edge_ident and ident_id is not None:
+                return conn.execute("""
+                    SELECT source_id, target_id, relation, properties, created_at
+                    FROM edges
+                    WHERE identity_id = ?
+                       OR json_extract(properties, '$.stream_id') = ?
+                       OR (source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary', 'depends_on'));
+                """, (ident_id, stream_id, stream_id)).fetchall()
+            else:
+                return conn.execute("""
+                    SELECT source_id, target_id, relation, properties, created_at
+                    FROM edges
+                    WHERE json_extract(properties, '$.stream_id') = ?
+                       OR (source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary', 'depends_on'));
+                """, (stream_id, stream_id)).fetchall()
+
     # --- Discovery & Cataloging ---
 
     def list_streams(self) -> List[Dict[str, Any]]:
@@ -120,12 +206,40 @@ class StreamSyncEngine:
                     "icon": props.get("icon", "📦"),
                 }
 
+            has_id_tbl = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='identities';").fetchone())
+            has_node_ident = bool(conn.execute("SELECT 1 FROM pragma_table_info('nodes') WHERE name='identity_id';").fetchone())
+            has_edge_ident = bool(conn.execute("SELECT 1 FROM pragma_table_info('edges') WHERE name='identity_id';").fetchone())
+
+            if has_id_tbl:
+                i_rows = conn.execute("SELECT id, identifier, kind, pubkey FROM identities;").fetchall()
+                for ir in i_rows:
+                    ident = ir["identifier"]
+                    if ident not in streams_by_id:
+                        kind = ir["kind"] or "stream"
+                        streams_by_id[ident] = {
+                            "stream_id": ident,
+                            "stream_type": "IdentityStream" if kind == "stream" else f"{kind.capitalize()}Stream",
+                            "name": ident,
+                            "description": f"Authenticated {kind} identity: {ident}",
+                            "dependencies": [],
+                            "icon": "🔐" if ir["pubkey"] else "📦",
+                        }
+
             # 2. Count nodes per stream_id
-            node_counts = conn.execute("""
-                SELECT json_extract(properties, '$.stream_id') AS sid, count(*) AS cnt
-                FROM nodes
-                GROUP BY sid;
-            """).fetchall()
+            if has_id_tbl and has_node_ident:
+                node_counts = conn.execute("""
+                    SELECT COALESCE(i.identifier, json_extract(n.properties, '$.stream_id')) AS sid, count(*) AS cnt
+                    FROM nodes n
+                    LEFT JOIN identities i ON n.identity_id = i.id
+                    GROUP BY sid;
+                """).fetchall()
+            else:
+                node_counts = conn.execute("""
+                    SELECT json_extract(properties, '$.stream_id') AS sid, count(*) AS cnt
+                    FROM nodes
+                    GROUP BY sid;
+                """).fetchall()
+
             for r in node_counts:
                 sid = r["sid"]
                 if sid:
@@ -141,11 +255,20 @@ class StreamSyncEngine:
                     streams_by_id[sid]["node_count"] = r["cnt"]
 
             # 3. Count edges per stream_id
-            edge_counts = conn.execute("""
-                SELECT json_extract(properties, '$.stream_id') AS sid, count(*) AS cnt
-                FROM edges
-                GROUP BY sid;
-            """).fetchall()
+            if has_id_tbl and has_edge_ident:
+                edge_counts = conn.execute("""
+                    SELECT COALESCE(i.identifier, json_extract(e.properties, '$.stream_id')) AS sid, count(*) AS cnt
+                    FROM edges e
+                    LEFT JOIN identities i ON e.identity_id = i.id
+                    GROUP BY sid;
+                """).fetchall()
+            else:
+                edge_counts = conn.execute("""
+                    SELECT json_extract(properties, '$.stream_id') AS sid, count(*) AS cnt
+                    FROM edges
+                    GROUP BY sid;
+                """).fetchall()
+
             for r in edge_counts:
                 sid = r["sid"]
                 if sid and sid in streams_by_id:
@@ -157,12 +280,23 @@ class StreamSyncEngine:
                 sinfo.setdefault("edge_count", 0)
 
             # Check for unpartitioned entities (stream_id IS NULL)
-            unpart_nodes = conn.execute(
-                "SELECT count(*) AS cnt FROM nodes WHERE json_extract(properties, '$.stream_id') IS NULL;"
-            ).fetchone()["cnt"]
-            unpart_edges = conn.execute(
-                "SELECT count(*) AS cnt FROM edges WHERE json_extract(properties, '$.stream_id') IS NULL;"
-            ).fetchone()["cnt"]
+            if has_id_tbl and has_node_ident:
+                unpart_nodes = conn.execute(
+                    "SELECT count(*) AS cnt FROM nodes WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NULL;"
+                ).fetchone()["cnt"]
+            else:
+                unpart_nodes = conn.execute(
+                    "SELECT count(*) AS cnt FROM nodes WHERE json_extract(properties, '$.stream_id') IS NULL;"
+                ).fetchone()["cnt"]
+
+            if has_id_tbl and has_edge_ident:
+                unpart_edges = conn.execute(
+                    "SELECT count(*) AS cnt FROM edges WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NULL;"
+                ).fetchone()["cnt"]
+            else:
+                unpart_edges = conn.execute(
+                    "SELECT count(*) AS cnt FROM edges WHERE json_extract(properties, '$.stream_id') IS NULL;"
+                ).fetchone()["cnt"]
 
             results = list(streams_by_id.values())
             if unpart_nodes > 0 or unpart_edges > 0:
@@ -263,18 +397,7 @@ class StreamSyncEngine:
                     }
 
             # 2. Fetch Nodes
-            if is_unpart:
-                node_rows = conn.execute("""
-                    SELECT id, type, name, properties, created_at, updated_at
-                    FROM nodes
-                    WHERE json_extract(properties, '$.stream_id') IS NULL;
-                """).fetchall()
-            else:
-                node_rows = conn.execute("""
-                    SELECT id, type, name, properties, created_at, updated_at
-                    FROM nodes
-                    WHERE json_extract(properties, '$.stream_id') = ? OR id = ?;
-                """, (stream_id, stream_id)).fetchall()
+            node_rows = self._fetch_stream_nodes(conn, stream_id)
 
             nodes_digest: Dict[str, Dict[str, Any]] = {}
             max_updated_at = 0
@@ -291,19 +414,7 @@ class StreamSyncEngine:
                     nodes_digest[nid] = {"u": u, "h": nh}
 
             # 3. Fetch Edges
-            if is_unpart:
-                edge_rows = conn.execute("""
-                    SELECT source_id, target_id, relation, properties, created_at
-                    FROM edges
-                    WHERE json_extract(properties, '$.stream_id') IS NULL;
-                """).fetchall()
-            else:
-                edge_rows = conn.execute("""
-                    SELECT source_id, target_id, relation, properties, created_at
-                    FROM edges
-                    WHERE json_extract(properties, '$.stream_id') = ?
-                       OR (source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary', 'depends_on'));
-                """, (stream_id, stream_id)).fetchall()
+            edge_rows = self._fetch_stream_edges(conn, stream_id)
 
             edges_digest: Dict[str, Dict[str, Any]] = {}
             edge_hashes = []
@@ -339,6 +450,20 @@ class StreamSyncEngine:
                 "stream_hash": combined_hash,
                 "dependencies": dependencies,
             }
+
+            # Cryptographic identity authentication (if present in identities table)
+            if not is_unpart and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='identities';").fetchone():
+                i_row = conn.execute(
+                    "SELECT id, pubkey, signature, version, root_hash FROM identities WHERE identifier = ?;",
+                    (stream_id,),
+                ).fetchone()
+                if i_row:
+                    manifest["identity_id"] = i_row["id"]
+                    manifest["pubkey"] = i_row["pubkey"]
+                    manifest["signature"] = i_row["signature"]
+                    manifest["version"] = i_row["version"]
+                    manifest["root_hash"] = i_row["root_hash"]
+
             if include_items:
                 manifest["nodes"] = nodes_digest
                 manifest["edges"] = edges_digest
@@ -403,18 +528,7 @@ class StreamSyncEngine:
                     }
 
             # 2. Fetch All Local Nodes
-            if is_unpart:
-                node_rows = conn.execute("""
-                    SELECT id, type, name, properties, created_at, updated_at
-                    FROM nodes
-                    WHERE json_extract(properties, '$.stream_id') IS NULL;
-                """).fetchall()
-            else:
-                node_rows = conn.execute("""
-                    SELECT id, type, name, properties, created_at, updated_at
-                    FROM nodes
-                    WHERE json_extract(properties, '$.stream_id') = ? OR id = ?;
-                """, (stream_id, stream_id)).fetchall()
+            node_rows = self._fetch_stream_nodes(conn, stream_id)
 
             nodes_to_send: List[Dict[str, Any]] = []
             local_node_ids: Set[str] = set()
@@ -446,19 +560,7 @@ class StreamSyncEngine:
                     })
 
             # 3. Fetch All Local Edges
-            if is_unpart:
-                edge_rows = conn.execute("""
-                    SELECT source_id, target_id, relation, properties, created_at
-                    FROM edges
-                    WHERE json_extract(properties, '$.stream_id') IS NULL;
-                """).fetchall()
-            else:
-                edge_rows = conn.execute("""
-                    SELECT source_id, target_id, relation, properties, created_at
-                    FROM edges
-                    WHERE json_extract(properties, '$.stream_id') = ?
-                       OR (source_id = ? AND relation IN ('defines_type', 'defines_relation', 'defines_query', 'defines_function', 'defines_summary', 'depends_on'));
-                """, (stream_id, stream_id)).fetchall()
+            edge_rows = self._fetch_stream_edges(conn, stream_id)
 
             edges_to_send: List[Dict[str, Any]] = []
             external_endpoints: Set[str] = set()
@@ -505,9 +607,23 @@ class StreamSyncEngine:
                             "_is_stub": True,
                         })
 
+            ident_info = None
+            if not is_unpart and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='identities';").fetchone():
+                i_row = conn.execute("SELECT * FROM identities WHERE identifier = ?;", (stream_id,)).fetchone()
+                if i_row:
+                    ident_info = {
+                        "identifier": i_row["identifier"],
+                        "kind": i_row["kind"],
+                        "pubkey": i_row["pubkey"],
+                        "signature": i_row["signature"],
+                        "version": i_row["version"],
+                        "root_hash": i_row["root_hash"],
+                    }
+
             return {
                 "stream_id": stream_id,
                 "stream_node": stream_node,
+                "identity_info": ident_info,
                 "nodes": nodes_to_send,
                 "edges": edges_to_send,
                 "referenced_stubs": referenced_stubs,
@@ -540,6 +656,40 @@ class StreamSyncEngine:
 
         try:
             with conn:
+                target_ident_id = None
+                stream_id = delta.get("stream_id")
+                ident_info = delta.get("identity_info")
+                has_id_tbl = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='identities';").fetchone())
+
+                if stream_id and stream_id != "__unpartitioned__" and has_id_tbl:
+                    i_row = conn.execute("SELECT id FROM identities WHERE identifier = ?;", (stream_id,)).fetchone()
+                    if i_row:
+                        target_ident_id = i_row["id"]
+                    else:
+                        kind = ident_info.get("kind", "stream") if ident_info else "stream"
+                        pubkey = ident_info.get("pubkey") if ident_info else None
+                        cur = conn.execute("INSERT INTO identities (identifier, kind, pubkey) VALUES (?, ?, ?);", (stream_id, kind, pubkey))
+                        target_ident_id = cur.lastrowid
+                    if ident_info and ident_info.get("signature"):
+                        conn.execute("""
+                            UPDATE identities
+                            SET pubkey = COALESCE(?, pubkey),
+                                signature = ?,
+                                version = ?,
+                                root_hash = ?,
+                                updated_at = unixepoch()
+                            WHERE id = ?;
+                        """, (
+                            ident_info.get("pubkey"),
+                            ident_info["signature"],
+                            ident_info.get("version", 1),
+                            ident_info.get("root_hash"),
+                            target_ident_id
+                        ))
+
+                has_node_ident = bool(conn.execute("SELECT 1 FROM pragma_table_info('nodes') WHERE name='identity_id';").fetchone())
+                has_edge_ident = bool(conn.execute("SELECT 1 FROM pragma_table_info('edges') WHERE name='identity_id';").fetchone())
+
                 # 1. Insert Referenced Stubs first (ensures foreign key satisfaction)
                 for stub in delta.get("referenced_stubs", []):
                     sid = stub["id"]
@@ -563,30 +713,59 @@ class StreamSyncEngine:
                     s_created = stream_node.get("created_at") or int(time.time())
                     s_updated = stream_node.get("updated_at") or int(time.time())
                     if not existing:
-                        conn.execute("""
-                            INSERT INTO nodes (id, type, name, properties, created_at, updated_at)
-                            VALUES (?, ?, ?, ?, ?, ?);
-                        """, (
-                            sid,
-                            stream_node.get("type", "DataStream"),
-                            stream_node.get("name", sid),
-                            props_str,
-                            s_created,
-                            s_updated,
-                        ))
+                        if has_node_ident:
+                            conn.execute("""
+                                INSERT INTO nodes (id, type, name, properties, identity_id, created_at, updated_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?);
+                            """, (
+                                sid,
+                                stream_node.get("type", "DataStream"),
+                                stream_node.get("name", sid),
+                                props_str,
+                                target_ident_id,
+                                s_created,
+                                s_updated,
+                            ))
+                        else:
+                            conn.execute("""
+                                INSERT INTO nodes (id, type, name, properties, created_at, updated_at)
+                                VALUES (?, ?, ?, ?, ?, ?);
+                            """, (
+                                sid,
+                                stream_node.get("type", "DataStream"),
+                                stream_node.get("name", sid),
+                                props_str,
+                                s_created,
+                                s_updated,
+                            ))
                     elif bool(existing["is_stub"]) or (conflict_resolution == "lww" and (s_updated >= existing["updated_at"])):
-                        conn.execute("""
-                            UPDATE nodes
-                            SET type = ?, name = ?, properties = ?, created_at = ?, updated_at = ?
-                            WHERE id = ?;
-                        """, (
-                            stream_node.get("type", "DataStream"),
-                            stream_node.get("name", sid),
-                            props_str,
-                            s_created,
-                            s_updated,
-                            sid,
-                        ))
+                        if has_node_ident:
+                            conn.execute("""
+                                UPDATE nodes
+                                SET type = ?, name = ?, properties = ?, identity_id = COALESCE(?, identity_id), created_at = ?, updated_at = ?
+                                WHERE id = ?;
+                            """, (
+                                stream_node.get("type", "DataStream"),
+                                stream_node.get("name", sid),
+                                props_str,
+                                target_ident_id,
+                                s_created,
+                                s_updated,
+                                sid,
+                            ))
+                        else:
+                            conn.execute("""
+                                UPDATE nodes
+                                SET type = ?, name = ?, properties = ?, created_at = ?, updated_at = ?
+                                WHERE id = ?;
+                            """, (
+                                stream_node.get("type", "DataStream"),
+                                stream_node.get("name", sid),
+                                props_str,
+                                s_created,
+                                s_updated,
+                                sid,
+                            ))
 
                 # 3. Upsert Nodes with LWW Conflict Resolution
                 for n in delta.get("nodes", []):
@@ -599,19 +778,32 @@ class StreamSyncEngine:
 
                     existing = conn.execute("SELECT updated_at, json_extract(properties, '$._is_stub') AS is_stub FROM nodes WHERE id = ?;", (nid,)).fetchone()
                     if not existing:
-                        conn.execute("""
-                            INSERT INTO nodes (id, type, name, properties, created_at, updated_at)
-                            VALUES (?, ?, ?, ?, ?, ?);
-                        """, (nid, n_type, n_name, n_props, n_created, n_updated))
+                        if has_node_ident:
+                            conn.execute("""
+                                INSERT INTO nodes (id, type, name, properties, identity_id, created_at, updated_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?);
+                            """, (nid, n_type, n_name, n_props, target_ident_id, n_created, n_updated))
+                        else:
+                            conn.execute("""
+                                INSERT INTO nodes (id, type, name, properties, created_at, updated_at)
+                                VALUES (?, ?, ?, ?, ?, ?);
+                            """, (nid, n_type, n_name, n_props, n_created, n_updated))
                         nodes_inserted += 1
                     else:
                         is_stub = bool(existing["is_stub"])
                         if is_stub or (conflict_resolution == "lww" and (n_updated >= existing["updated_at"])):
-                            conn.execute("""
-                                UPDATE nodes
-                                SET type = ?, name = ?, properties = ?, created_at = ?, updated_at = ?
-                                WHERE id = ?;
-                            """, (n_type, n_name, n_props, n_created, n_updated, nid))
+                            if has_node_ident:
+                                conn.execute("""
+                                    UPDATE nodes
+                                    SET type = ?, name = ?, properties = ?, identity_id = COALESCE(?, identity_id), created_at = ?, updated_at = ?
+                                    WHERE id = ?;
+                                """, (n_type, n_name, n_props, target_ident_id, n_created, n_updated, nid))
+                            else:
+                                conn.execute("""
+                                    UPDATE nodes
+                                    SET type = ?, name = ?, properties = ?, created_at = ?, updated_at = ?
+                                    WHERE id = ?;
+                                """, (n_type, n_name, n_props, n_created, n_updated, nid))
                             nodes_updated += 1
 
                 # 4. Insert Edges (Idempotent via unique constraint)
@@ -628,12 +820,25 @@ class StreamSyncEngine:
                     ).fetchone()["cnt"] == (1 if src == tgt else 2)
 
                     if endpoints_exist:
-                        cur = conn.execute("""
-                            INSERT OR IGNORE INTO edges (source_id, target_id, relation, properties, created_at)
-                            VALUES (?, ?, ?, ?, ?);
-                        """, (src, tgt, rel, e_props, e_created))
+                        if has_edge_ident:
+                            cur = conn.execute("""
+                                INSERT OR IGNORE INTO edges (source_id, target_id, relation, properties, identity_id, created_at)
+                                VALUES (?, ?, ?, ?, ?, ?);
+                            """, (src, tgt, rel, e_props, target_ident_id, e_created))
+                        else:
+                            cur = conn.execute("""
+                                INSERT OR IGNORE INTO edges (source_id, target_id, relation, properties, created_at)
+                                VALUES (?, ?, ?, ?, ?);
+                            """, (src, tgt, rel, e_props, e_created))
                         if cur.rowcount > 0:
                             edges_inserted += 1
+
+                if GraphEngine and target_ident_id:
+                    try:
+                        g = GraphEngine(conn, auto_init=False)
+                        g.rebuild_identity_hashes(target_ident_id)
+                    except Exception:
+                        pass
 
             return {
                 "status": "ok",
@@ -691,8 +896,13 @@ class StreamSyncEngine:
             except Exception:
                 tgt_manifest = None
 
-            # CRDT Optimization: If stream hashes match, 0 transfer needed
-            if tgt_manifest and src_manifest["stream_hash"] == tgt_manifest["stream_hash"]:
+            # CRDT Optimization: If stream hashes match and identity signatures match, 0 transfer needed
+            if (
+                tgt_manifest
+                and src_manifest["stream_hash"] == tgt_manifest["stream_hash"]
+                and src_manifest.get("root_hash") == tgt_manifest.get("root_hash")
+                and src_manifest.get("signature") == tgt_manifest.get("signature")
+            ):
                 results.append({
                     "stream_id": sid,
                     "status": "already_in_sync",
@@ -714,7 +924,12 @@ class StreamSyncEngine:
                 tgt_manifest = target.get_stream_manifest(sid, include_items=True)
                 src_manifest = self.get_stream_manifest(sid, include_items=True)
 
-                if src_manifest and tgt_manifest["stream_hash"] == src_manifest["stream_hash"]:
+                if (
+                    src_manifest
+                    and tgt_manifest["stream_hash"] == src_manifest["stream_hash"]
+                    and tgt_manifest.get("root_hash") == src_manifest.get("root_hash")
+                    and tgt_manifest.get("signature") == src_manifest.get("signature")
+                ):
                     continue
 
                 rev_delta = target.compute_stream_delta(sid, target_manifest=src_manifest)
@@ -762,6 +977,19 @@ class StreamSyncEngine:
             res = self.apply_stream_delta(delta)
             results.append(res)
         return results
+
+    def verify_stream_authenticity(self, stream_id: str, pubkey: Optional[str] = None) -> Dict[str, Any]:
+        """Verifies the cryptographic Ed25519 signature and live graph state of a synchronized stream."""
+        if not GraphEngine:
+            return {"valid": False, "reason": "GraphEngine not available"}
+        conn = self.get_connection()
+        should_close = self._conn is None
+        try:
+            g = GraphEngine(conn, auto_init=False)
+            return g.verify_identity_authenticity(stream_id, pubkey_hex=pubkey)
+        finally:
+            if should_close:
+                conn.close()
 
 
 # --- 3. REMOTE HTTP SYNC CLIENT ---

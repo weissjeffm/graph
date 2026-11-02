@@ -1126,6 +1126,10 @@ class CypherCompiler:
             return f"COALESCE(NULLIF(n_{var}.name, ''), json_extract(n_{var}.properties, '$.name'))"
         elif prop == "properties":
             return f"n_{var}.properties"
+        elif prop == "identity_id":
+            return f"n_{var}.identity_id"
+        elif prop in ("identity", "stream_id"):
+            return f"COALESCE((SELECT identifier FROM identities WHERE id = n_{var}.identity_id), json_extract(n_{var}.properties, '$.stream_id'))"
         else:
             return f"json_extract(n_{var}.properties, '$.{prop}')"
 
@@ -1147,6 +1151,10 @@ class CypherCompiler:
             return f"e_{var}.source_id"
         elif prop == "target_id":
             return f"e_{var}.target_id"
+        elif prop == "identity_id":
+            return f"e_{var}.identity_id"
+        elif prop in ("identity", "stream_id"):
+            return f"COALESCE((SELECT identifier FROM identities WHERE id = e_{var}.identity_id), json_extract(e_{var}.properties, '$.stream_id'))"
         else:
             return f"json_extract(e_{var}.properties, '$.{prop}')"
 

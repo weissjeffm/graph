@@ -4452,6 +4452,135 @@ Here are the revised hitchhiker guide sections.
             self.engine.delete_node(addr1)
             self.engine.delete_node(comp1)
 
+    def test_74_identity_registry_and_signed_state_roots(self):
+        """Verifies unified identities registry, compact integer attribution, bucketed state hashing, and Ed25519 signing/verification."""
+        from cryptography.hazmat.primitives.asymmetric import ed25519
+        from cryptography.hazmat.primitives import serialization
+
+        # 1. Verify schema tables and columns
+        id_tbl = self.engine.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='identities';").fetchone()
+        self.assertIsNotNone(id_tbl, "identities table must exist")
+        bucket_tbl = self.engine.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='identity_buckets';").fetchone()
+        self.assertIsNotNone(bucket_tbl, "identity_buckets table must exist")
+        items_tbl = self.engine.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='identity_items';").fetchone()
+        self.assertIsNotNone(items_tbl, "identity_items table must exist")
+
+        node_cols = [r["name"] for r in self.engine.conn.execute("PRAGMA table_info(nodes);").fetchall()]
+        self.assertIn("identity_id", node_cols, "nodes table must have identity_id column")
+        edge_cols = [r["name"] for r in self.engine.conn.execute("PRAGMA table_info(edges);").fetchall()]
+        self.assertIn("identity_id", edge_cols, "edges table must have identity_id column")
+
+        # 2. Register identity and test interning
+        ident_str = "stream:test_signed_actor_74"
+        ident_id = self.engine.get_or_create_identity(ident_str, kind="stream")
+        self.assertIsInstance(ident_id, int)
+        self.assertGreater(ident_id, 0)
+        # Idempotence check
+        self.assertEqual(self.engine.get_or_create_identity(ident_str), ident_id)
+        # Retrieval check
+        rec = self.engine.get_identity(ident_id)
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec["identifier"], ident_str)
+
+        # 3. Attributed Graph Insertions
+        p1 = self.engine.upsert_node(
+            node_type="Person",
+            name="Alice Verified",
+            properties={"role": "Lead Architect", "tag": "test_74"},
+            identity_id=ident_id,
+        )
+        p2 = self.engine.upsert_node(
+            node_type="Person",
+            name="Bob Verified",
+            properties={"role": "Security Researcher", "tag": "test_74"},
+            identity_id=ident_id,
+        )
+        self.engine.upsert_edge(p1, p2, "collaborates_with", properties={"project": "CryptoGraph"}, identity_id=ident_id)
+
+        try:
+            # Check integer foreign key on nodes and edges
+            n1_row = self.engine.conn.execute("SELECT identity_id FROM nodes WHERE id = ?;", (p1,)).fetchone()
+            self.assertEqual(n1_row["identity_id"], ident_id)
+            n2_row = self.engine.conn.execute("SELECT identity_id FROM nodes WHERE id = ?;", (p2,)).fetchone()
+            self.assertEqual(n2_row["identity_id"], ident_id)
+            e_row = self.engine.conn.execute("SELECT identity_id FROM edges WHERE source_id = ? AND target_id = ?;", (p1, p2)).fetchone()
+            self.assertEqual(e_row["identity_id"], ident_id)
+
+            # 4. Verify bucketed items and initial root hash
+            item_count = self.engine.conn.execute("SELECT count(*) AS c FROM identity_items WHERE identity_id = ?;", (ident_id,)).fetchone()["c"]
+            self.assertEqual(item_count, 3, "2 nodes and 1 edge must be tracked in identity_items")
+            initial_ident = self.engine.get_identity(ident_id)
+            self.assertIsNotNone(initial_ident["root_hash"])
+
+            # 5. Ed25519 Key Generation and Signing
+            priv_key = ed25519.Ed25519PrivateKey.generate()
+            priv_hex = priv_key.private_bytes(
+                encoding=serialization.Encoding.Raw,
+                format=serialization.PrivateFormat.Raw,
+                encryption_algorithm=serialization.NoEncryption(),
+            ).hex()
+
+            sign_res = self.engine.sign_identity_state(ident_id, priv_hex)
+            self.assertEqual(sign_res["version"], 1)
+            self.assertIsNotNone(sign_res["signature"])
+            self.assertIsNotNone(sign_res["pubkey"])
+
+            # 6. Verify Authenticity against Live Graph
+            ver_res = self.engine.verify_identity_authenticity(ident_id)
+            self.assertTrue(ver_res["valid"], f"Authenticity verification should pass: {ver_res}")
+            self.assertEqual(ver_res["root_hash"], sign_res["root_hash"])
+
+            # 7. In-place Update and Re-signing
+            self.engine.upsert_node(
+                node_id=p1,
+                node_type="Person",
+                name="Alice Verified Principal",
+                properties={"role": "Chief Architect", "tag": "test_74"},
+                identity_id=ident_id,
+            )
+            # Prior signature should fail live check because state changed
+            pre_resign_ver = self.engine.verify_identity_authenticity(ident_id)
+            self.assertFalse(pre_resign_ver["valid"], "Prior signature should not match modified live state")
+
+            # Re-sign updated state
+            sign2_res = self.engine.sign_identity_state(ident_id, priv_hex)
+            self.assertEqual(sign2_res["version"], 2, "Version must increment on second sign")
+            post_resign_ver = self.engine.verify_identity_authenticity(ident_id)
+            self.assertTrue(post_resign_ver["valid"], "Signature over updated state must verify")
+
+            # 8. Tamper Detection (Direct SQLite mutation)
+            self.engine.conn.execute("UPDATE nodes SET name = 'Tampered Alice' WHERE id = ?;", (p1,))
+            self.engine.conn.commit()
+            tamper_ver = self.engine.verify_identity_authenticity(ident_id)
+            self.assertFalse(tamper_ver["valid"])
+            self.assertIn("Live graph data does not match", tamper_ver["reason"])
+
+            # Revert tamper and re-sign for cypher tests
+            self.engine.conn.execute("UPDATE nodes SET name = 'Alice Verified Principal' WHERE id = ?;", (p1,))
+            self.engine.conn.commit()
+            self.engine.sign_identity_state(ident_id, priv_hex)
+
+            # 9. openCypher Integration
+            # Query by integer identity_id
+            q1 = f"MATCH (p:Person) WHERE p.identity_id = {ident_id} RETURN p.name, p.identity ORDER BY p.name"
+            res1 = self.engine.execute_cypher(q1)
+            self.assertEqual(len(res1.rows), 2)
+            self.assertEqual(res1.rows[0]["p.name"], "Alice Verified Principal")
+            self.assertEqual(res1.rows[0]["p.identity"], ident_str)
+
+            # Query by string identity
+            q2 = f"MATCH (p:Person) WHERE p.identity = '{ident_str}' RETURN p.name, p.identity_id ORDER BY p.name"
+            res2 = self.engine.execute_cypher(q2)
+            self.assertEqual(len(res2.rows), 2)
+            self.assertEqual(res2.rows[0]["p.name"], "Alice Verified Principal")
+            self.assertEqual(res2.rows[0]["p.identity_id"], ident_id)
+
+        finally:
+            self.engine.delete_node(p1)
+            self.engine.delete_node(p2)
+            self.engine.conn.execute("DELETE FROM identities WHERE id = ?;", (ident_id,))
+            self.engine.conn.commit()
+
 
 if __name__ == "__main__":
     unittest.main()

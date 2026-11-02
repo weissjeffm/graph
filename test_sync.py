@@ -248,6 +248,53 @@ class TestStreamSyncEngine(unittest.TestCase):
         tgt_man = self.tgt_engine.get_stream_manifest("stream_bundle_test")
         self.assertEqual(src_man["stream_hash"], tgt_man["stream_hash"])
 
+    def test_authenticated_stream_sync_and_verification(self):
+        """Verifies end-to-end synchronization of a cryptographically signed stream and authenticity validation."""
+        from graph_engine import GraphEngine
+        from cryptography.hazmat.primitives.asymmetric import ed25519
+        from cryptography.hazmat.primitives import serialization
+
+        # 1. Author (Alice) creates signed stream on source database
+        g_src = GraphEngine(self.src_db, auto_init=False)
+        sid = "stream:alice_authenticated_sync"
+        alice_ident_id = g_src.get_or_create_identity(sid, kind="stream")
+
+        n1 = g_src.upsert_node(node_id="person_alice_sync", node_type="Person", name="Alice Sync", properties={"team": "Core"}, identity_id=alice_ident_id)
+        n2 = g_src.upsert_node(node_id="person_bob_sync", node_type="Person", name="Bob Sync", properties={"team": "Core"}, identity_id=alice_ident_id)
+        g_src.upsert_edge(n1, n2, "reports_to", properties={"role": "Lead"}, identity_id=alice_ident_id)
+
+        priv_key = ed25519.Ed25519PrivateKey.generate()
+        priv_hex = priv_key.private_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PrivateFormat.Raw,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).hex()
+
+        sign_res = g_src.sign_identity_state(alice_ident_id, priv_hex)
+        self.assertEqual(sign_res["version"], 1)
+        src_ver = g_src.verify_identity_authenticity(alice_ident_id)
+        self.assertTrue(src_ver["valid"])
+        g_src.close()
+
+        # 2. Sync to target database (e.g. downloaded by third party or intermediate relay)
+        sync_res = self.src_engine.sync_to_database(self.tgt_engine, streams=[sid])
+        self.assertEqual(len(sync_res["forward_sync"]), 1)
+
+        # 3. Target verifies authenticity against Alice's public key
+        tgt_ver = self.tgt_engine.verify_stream_authenticity(sid)
+        self.assertTrue(tgt_ver["valid"], f"Target verification failed: {tgt_ver}")
+        self.assertEqual(tgt_ver["root_hash"], sign_res["root_hash"])
+        self.assertEqual(tgt_ver["pubkey"], sign_res["pubkey"])
+
+        # 4. Tamper test on target (intermediate party modifies data)
+        tgt_conn = self.tgt_engine.get_connection()
+        with tgt_conn:
+            tgt_conn.execute("UPDATE nodes SET name = 'Attacker' WHERE id = 'person_alice_sync';")
+
+        tamper_ver = self.tgt_engine.verify_stream_authenticity(sid)
+        self.assertFalse(tamper_ver["valid"], "Tampered data on target must fail authenticity check")
+        self.assertIn("Live graph data does not match", tamper_ver["reason"])
+
 
 class TestHTTPServerStreamSync(unittest.TestCase):
     """Integration test verifying HTTP push, pull, and sync using an in-process server."""
