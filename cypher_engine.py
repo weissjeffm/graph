@@ -3159,25 +3159,67 @@ def execute_cypher(
         if m_ret:
             ret_content = m_ret.group(1).strip()
             is_distinct = bool(re.match(r"^\s*DISTINCT\b", ret_content, re.IGNORECASE))
-            final_cols = None
-            projected_rows = []
-            for r in filtered_rows:
-                cols, prow = project_row(r, ret_content)
-                if final_cols is None:
-                    final_cols = cols
-                projected_rows.append(prow)
-            if is_distinct:
-                seen_keys = set()
-                deduped = []
-                for pr in projected_rows:
-                    k = tuple((col, json.dumps(pr.get(col), sort_keys=True) if isinstance(pr.get(col), (dict, list)) else pr.get(col)) for col in (final_cols or []))
-                    if k not in seen_keys:
-                        seen_keys.add(k)
-                        deduped.append(pr)
-                final_rows = deduped
+            has_agg = bool(re.search(r"\b(count|sum|avg|min|max|collect)\s*\(", ret_content, re.IGNORECASE))
+            if has_agg:
+                tokens = split_top_level_commas(re.sub(r"^\s*DISTINCT\s+", "", ret_content, flags=re.IGNORECASE))
+                final_cols = []
+                agg_dict = {}
+                for tok in tokens:
+                    tok = tok.strip()
+                    m_as = re.match(r"^(.*?)\s+AS\s+([a-zA-Z0-9_]+)$", tok, re.IGNORECASE)
+                    if m_as:
+                        expr = m_as.group(1).strip()
+                        alias = m_as.group(2).strip()
+                    else:
+                        expr = tok
+                        alias = tok
+                    final_cols.append(alias)
+                    m_cnt = re.match(r"^count\s*\((.*?)\)$", expr, re.IGNORECASE)
+                    if m_cnt:
+                        inner = m_cnt.group(1).strip()
+                        is_cnt_distinct = bool(re.match(r"^DISTINCT\s+", inner, re.IGNORECASE))
+                        inner_expr = re.sub(r"^DISTINCT\s+", "", inner, flags=re.IGNORECASE).strip()
+                        if inner_expr in ("*", ""):
+                            agg_dict[alias] = len(filtered_rows)
+                        else:
+                            vals = [eval_row_expr(r, inner_expr) for r in filtered_rows]
+                            vals = [v for v in vals if v is not None]
+                            if is_cnt_distinct:
+                                vals = list(set(vals))
+                            agg_dict[alias] = len(vals)
+                    elif re.match(r"^collect\s*\((.*?)\)$", expr, re.IGNORECASE):
+                        m_col = re.match(r"^collect\s*\((.*?)\)$", expr, re.IGNORECASE)
+                        inner = m_col.group(1).strip()
+                        is_col_distinct = bool(re.match(r"^DISTINCT\s+", inner, re.IGNORECASE))
+                        inner_expr = re.sub(r"^DISTINCT\s+", "", inner, flags=re.IGNORECASE).strip()
+                        vals = [eval_row_expr(r, inner_expr) for r in filtered_rows if eval_row_expr(r, inner_expr) is not None]
+                        if is_col_distinct:
+                            vals = list(set(vals))
+                        agg_dict[alias] = vals
+                    else:
+                        agg_dict[alias] = eval_row_expr(filtered_rows[0], expr) if filtered_rows else None
+                final_rows = [agg_dict]
+                columns = final_cols
             else:
-                final_rows = projected_rows
-            columns = final_cols or []
+                final_cols = None
+                projected_rows = []
+                for r in filtered_rows:
+                    cols, prow = project_row(r, ret_content)
+                    if final_cols is None:
+                        final_cols = cols
+                    projected_rows.append(prow)
+                if is_distinct:
+                    seen_keys = set()
+                    deduped = []
+                    for pr in projected_rows:
+                        k = tuple((col, json.dumps(pr.get(col), sort_keys=True) if isinstance(pr.get(col), (dict, list)) else pr.get(col)) for col in (final_cols or []))
+                        if k not in seen_keys:
+                            seen_keys.add(k)
+                            deduped.append(pr)
+                    final_rows = deduped
+                else:
+                    final_rows = projected_rows
+                columns = final_cols or []
         else:
             columns = yield_vars if yield_vars else (list(filtered_rows[0].keys()) if filtered_rows else [])
             final_rows = [

@@ -12,7 +12,12 @@
       "type": "NodeType",
       "name": "Person",
       "properties": {
-        "aliases": ["Individual", "Human", "Contact", "Party"],
+        "aliases": [
+          "Individual",
+          "Human",
+          "Contact",
+          "Party"
+        ],
         "description": "An individual human being.",
         "format_string": "$first_name $last_name",
         "fields": {
@@ -25,7 +30,11 @@
           "gender": "string (optional)",
           "phone": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "birth_date"
+        ]
       }
     },
     {
@@ -33,7 +42,11 @@
       "type": "RelationType",
       "name": "child_of",
       "properties": {
-        "aliases": ["offspring_of", "son_of", "daughter_of"],
+        "aliases": [
+          "offspring_of",
+          "son_of",
+          "daughter_of"
+        ],
         "description": "Biological or legal offspring relationship.",
         "inverse": "parent_of",
         "is_core": true
@@ -44,7 +57,12 @@
       "type": "RelationType",
       "name": "spouse_of",
       "properties": {
-        "aliases": ["married_to", "partner_of", "husband_of", "wife_of"],
+        "aliases": [
+          "married_to",
+          "partner_of",
+          "husband_of",
+          "wife_of"
+        ],
         "description": "Marital or romantic partner relationship.",
         "symmetric": true,
         "is_core": true
@@ -55,7 +73,10 @@
       "type": "RelationType",
       "name": "lives_at",
       "properties": {
-        "aliases": ["resides_at", "home_at"],
+        "aliases": [
+          "resides_at",
+          "home_at"
+        ],
         "description": "Indicates residence or domicile of a person.",
         "inverse": "resident",
         "is_core": true
@@ -66,7 +87,10 @@
       "type": "RelationType",
       "name": "sibling_of",
       "properties": {
-        "aliases": ["brother_of", "sister_of"],
+        "aliases": [
+          "brother_of",
+          "sister_of"
+        ],
         "description": "Biological or legal sibling relationship shortcut. Use when parents are unmodeled, unknown, or omitted from the graph, or as an explicit assertion between siblings.",
         "symmetric": true,
         "is_core": true
@@ -275,7 +299,7 @@
           "description": "First name of person"
         }
       },
-      "cypher": "MATCH (me:Person)-[:child_of]->(parent:Person)-[:child_of]->(gp:Person)<-[:child_of]-(au:Person)<-[:child_of]-(cousin:Person)\nWHERE me.first_name = $first_name AND parent.id <> au.id AND cousin.id <> me.id\nRETURN DISTINCT me.name AS person, cousin.name AS cousin, au.name AS aunt_or_uncle, gp.name AS grandparent"
+      "cypher": "CALL family.reachable_kin(first_name=$first_name) YIELD relative, relationship, hops, steps, path\nWHERE relationship = '1st_cousin'\nRETURN relative.name AS cousin, relationship, hops, path"
     }
   ],
   "functions": [
@@ -314,8 +338,12 @@
         }
       },
       "cypher": "MATCH p = (me:Person)-[r:child_of|parent_of|spouse_of|sibling_of*1..6]-(rel:Person)\nWHERE (me.first_name = $first_name OR me.name = $first_name OR me.id = $first_name) AND rel.id <> me.id\nRETURN DISTINCT rel AS relative, r.summary AS relationship, r.depth AS hops, r.steps AS steps, r.path AS path",
-      "operates_on": ["Person"],
-      "returns_type": ["Person"]
+      "operates_on": [
+        "Person"
+      ],
+      "returns_type": [
+        "Person"
+      ]
     },
     {
       "id": "func_family_blood_relatives",
@@ -345,8 +373,12 @@
         }
       },
       "cypher": "MATCH (origin:Person)-[r:child_of*1..$max_distance]-(relative:Person)\nWHERE origin.id = $person_id AND relative.id <> origin.id\nRETURN DISTINCT relative, r.depth AS distance",
-      "operates_on": ["Person"],
-      "returns_type": ["Person"]
+      "operates_on": [
+        "Person"
+      ],
+      "returns_type": [
+        "Person"
+      ]
     }
   ],
   "path_summaries": [

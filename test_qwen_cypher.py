@@ -107,10 +107,11 @@ SCHEMA_GUIDE = """Database Schema Reference:
     - (p:Person)-[:attends]->(e:CalendarEvent)
 
 Rules:
-1. Output ONLY the openCypher query inside a ```cypher ... ``` code block.
-2. If the user's question implies a single entity (e.g. Joanne), ALWAYS include the subject entity's identifier/name (e.g. p.id, p.name) in the RETURN clause.
-3. Use OPTIONAL MATCH for downstream hops so candidate entities lacking relationships are not silently filtered out.
-4. Use collect(DISTINCT ...) for multi-valued aggregations like parents or siblings.
+1. Output ONLY the openCypher query or procedure call (e.g. MATCH ... RETURN ... or CALL procedure(...) YIELD ...) inside a ```cypher ... ``` code block.
+2. If counting results from a procedure or query, invoke procedures directly and aggregate at the end (e.g. CALL query_family_cousins(first_name='Jeff') YIELD * RETURN count(*) AS first_cousin_count). Do NOT use CALL { ... } subqueries.
+3. If the user's question implies a single entity (e.g. Joanne), ALWAYS include the subject entity's identifier/name (e.g. p.id, p.name) in the RETURN clause.
+4. Use OPTIONAL MATCH for downstream hops so candidate entities lacking relationships are not silently filtered out.
+5. Use collect(DISTINCT ...) for multi-valued aggregations like parents or siblings.
 """
 
 
@@ -139,9 +140,14 @@ def run_test(engine: GraphEngine, query: str):
         lines = []
         for a in anchors:
             props = json.loads(a.get("properties") or "{}")
-            p_clean = {k: v for k, v in props.items() if not k.startswith("_") and k != "stream_id"}
-            lines.append(f"- [{a['type']}] '{a['name']}' (id: '{a['id']}'): {p_clean}")
-        anchor_str = "Known Relevant Graph Entities:\n" + "\n".join(lines) + "\n\n"
+            if a["type"] == "QueryFunction":
+                params = props.get("params", {})
+                param_sig = ", ".join(f"{k}='...'" for k in params.keys())
+                lines.append(f"- [Callable Procedure] CALL {a['id']}({param_sig}) YIELD * — {props.get('description', '')}")
+            else:
+                p_clean = {k: v for k, v in props.items() if not k.startswith("_") and k != "stream_id"}
+                lines.append(f"- [{a['type']}] '{a['name']}' (id: '{a['id']}'): {p_clean}")
+        anchor_str = "Known Relevant Graph Entities & Callable Procedures:\n" + "\n".join(lines) + "\n\n"
 
     sys_prompt = f"{SCHEMA_GUIDE}\n{anchor_str}"
 
@@ -212,7 +218,12 @@ def main():
     parser.add_argument("--batch", action="store_true", help="Run standard benchmark questions")
     args = parser.parse_args()
 
-    engine = GraphEngine("graph.db")
+    db_path = os.environ.get("GRAPH_DB_PATH") or (
+        "/home/jweiss/workspace/graph/graph.db"
+        if os.path.exists("/home/jweiss/workspace/graph/graph.db")
+        else "graph.db"
+    )
+    engine = GraphEngine(db_path)
 
     if args.batch:
         test_queries = [

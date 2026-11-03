@@ -14,6 +14,7 @@ Ontological Design Conventions:
 - Whole-to-Part: Use part_of to link components back to their containing whole (e.g. Structure part_of RealEstateProperty).
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -111,6 +112,8 @@ class GraphEngine:
         self._inverses_cache: Dict[str, str] = {}
         self._identity_id_cache: Dict[str, int] = {}
         self._identity_name_cache: Dict[int, str] = {}
+        self._batch_identity_mode: bool = False
+        self._batch_affected_buckets: Dict[int, Set[int]] = {}
         if auto_init:
             self.ensure_initialized()
 
@@ -242,6 +245,15 @@ class GraphEngine:
                 self.conn.execute("ALTER TABLE edges ADD COLUMN identity_id INTEGER REFERENCES identities(id);")
             self.conn.execute("CREATE INDEX IF NOT EXISTS idx_edges_identity ON edges(identity_id);")
 
+            # Ensure trg_nodes_update only triggers on actual text field modifications
+            self.conn.execute("DROP TRIGGER IF EXISTS trg_nodes_update;")
+            self.conn.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_nodes_update AFTER UPDATE OF type, name, properties ON nodes BEGIN
+                    DELETE FROM nodes_fts WHERE id = old.id;
+                    INSERT INTO nodes_fts (id, type, name, properties) VALUES (new.id, new.type, new.name, new.properties);
+                END;
+            """)
+
             stream_rows = self.conn.execute("""
                 SELECT DISTINCT json_extract(properties, '$.stream_id') AS sid
                 FROM nodes
@@ -257,17 +269,21 @@ class GraphEngine:
                 if sid:
                     self.get_or_create_identity(identifier=sid, kind="stream")
 
+            # Fast batch UPDATE FROM join
             self.conn.execute("""
                 UPDATE nodes
-                SET identity_id = (SELECT id FROM identities WHERE identifier = json_extract(nodes.properties, '$.stream_id'))
-                WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NOT NULL;
+                SET identity_id = i.id
+                FROM identities i
+                WHERE i.identifier = json_extract(nodes.properties, '$.stream_id')
+                  AND nodes.identity_id IS NULL;
             """)
             self.conn.execute("""
                 UPDATE edges
-                SET identity_id = (SELECT id FROM identities WHERE identifier = json_extract(edges.properties, '$.stream_id'))
-                WHERE identity_id IS NULL AND json_extract(properties, '$.stream_id') IS NOT NULL;
+                SET identity_id = i.id
+                FROM identities i
+                WHERE i.identifier = json_extract(edges.properties, '$.stream_id')
+                  AND edges.identity_id IS NULL;
             """)
-
             self.conn.commit()
         except Exception:
             self.conn.rollback()
@@ -338,6 +354,23 @@ class GraphEngine:
         h = hashlib.sha256(item_key.encode("utf-8")).hexdigest()
         return int(h[:4], 16) % NUM_IDENTITY_BUCKETS
 
+    @contextlib.contextmanager
+    def batch_identity_updates(self):
+        """Batches identity item hashing, deferring bucket & root hash recomputation until exit."""
+        old_mode = getattr(self, "_batch_identity_mode", False)
+        self._batch_identity_mode = True
+        try:
+            yield
+        finally:
+            if not old_mode:
+                self._batch_identity_mode = False
+                affected = getattr(self, "_batch_affected_buckets", {})
+                for ident_id, buckets in list(affected.items()):
+                    for b in buckets:
+                        self._recompute_bucket_hash(ident_id, b)
+                    self.recompute_identity_root_hash(ident_id)
+                affected.clear()
+
     def _update_identity_item(
         self,
         identity_id: int,
@@ -355,6 +388,10 @@ class GraphEngine:
                 item_hash = excluded.item_hash;
         """, (identity_id, item_key, bucket_id, item_hash))
 
+        if getattr(self, "_batch_identity_mode", False):
+            self._batch_affected_buckets.setdefault(identity_id, set()).add(bucket_id)
+            return
+
         self._recompute_bucket_hash(identity_id, bucket_id)
         if auto_recompute_root:
             self.recompute_identity_root_hash(identity_id)
@@ -370,6 +407,10 @@ class GraphEngine:
         self.conn.execute("""
             DELETE FROM identity_items WHERE identity_id = ? AND item_key = ?;
         """, (identity_id, item_key))
+
+        if getattr(self, "_batch_identity_mode", False):
+            self._batch_affected_buckets.setdefault(identity_id, set()).add(bucket_id)
+            return
 
         self._recompute_bucket_hash(identity_id, bucket_id)
         if auto_recompute_root:
@@ -605,6 +646,10 @@ class GraphEngine:
         Source can be a file path (str) or a parsed dictionary.
         Returns count of inserted nodes and edges: {'nodes': int, 'edges': int}.
         """
+        with self.batch_identity_updates():
+            return self._load_json_internal(source)
+
+    def _load_json_internal(self, source: Union[str, dict]) -> Dict[str, int]:
         if isinstance(source, str):
             with open(source, "r", encoding="utf-8") as f:
                 data = json.load(f)
