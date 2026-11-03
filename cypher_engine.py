@@ -335,6 +335,76 @@ def split_top_level_commas(text: str) -> List[str]:
         items.append("".join(current).strip())
     return [item for item in items if item]
 
+
+def split_top_level_and(text: str) -> List[str]:
+    items = []
+    current = []
+    depth_paren = 0
+    depth_bracket = 0
+    depth_brace = 0
+    in_single_quote = False
+    in_double_quote = False
+    i = 0
+    n = len(text)
+
+    while i < n:
+        ch = text[i]
+        if (in_single_quote or in_double_quote) and ch == '\\':
+            current.append(text[i:i+2])
+            i += 2
+            continue
+        if in_single_quote and ch == "'" and i + 1 < n and text[i+1] == "'":
+            current.append("''")
+            i += 2
+            continue
+        if ch == "'" and not in_double_quote:
+            in_single_quote = not in_single_quote
+            current.append(ch)
+        elif ch == '"' and not in_single_quote:
+            in_double_quote = not in_double_quote
+            current.append(ch)
+        elif in_single_quote or in_double_quote:
+            current.append(ch)
+        elif ch == '(':
+            depth_paren += 1
+            current.append(ch)
+        elif ch == ')':
+            depth_paren -= 1
+            current.append(ch)
+        elif ch == '[':
+            depth_bracket += 1
+            current.append(ch)
+        elif ch == ']':
+            depth_bracket -= 1
+            current.append(ch)
+        elif ch == '{':
+            depth_brace += 1
+            current.append(ch)
+        elif ch == '}':
+            depth_brace -= 1
+            current.append(ch)
+        elif (
+            depth_paren == 0
+            and depth_bracket == 0
+            and depth_brace == 0
+            and text[i:i+4].upper() == "AND "
+            and (i == 0 or text[i-1].isspace())
+        ):
+            part = "".join(current).strip()
+            if part:
+                items.append(part)
+            current = []
+            i += 4
+            continue
+        else:
+            current.append(ch)
+        i += 1
+    if current:
+        part = "".join(current).strip()
+        if part:
+            items.append(part)
+    return [item for item in items if item]
+
 class CypherQuery:
     def __init__(self):
         self.paths: List[List[Any]] = []
@@ -485,6 +555,7 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
             if len(as_parts) == 2:
                 query.unwinds.append((as_parts[0].strip(), as_parts[1].strip()))
         elif kw == "WHERE":
+            content = content.rstrip(";").strip()
             if last_path_idx is not None and last_path_idx in query.optional_path_indices:
                 if last_path_idx in query.path_where_clauses:
                     query.path_where_clauses[last_path_idx] = f"({query.path_where_clauses[last_path_idx]}) AND ({content})"
@@ -497,12 +568,13 @@ def parse_cypher(cypher_query: str) -> CypherQuery:
                     query.where_clause = content
             last_path_idx = None
         elif kw == "RETURN":
+            content = content.rstrip(";").strip()
             if content.upper().startswith("DISTINCT "):
                 query.distinct = True
                 content = content[9:].strip()
             query.return_items = split_top_level_commas(content)
         elif kw.startswith("ORDER"):
-            query.order_by = content
+            query.order_by = content.rstrip(";").strip()
         elif kw == "LIMIT":
             query.limit = int(content.strip().rstrip(";").strip())
         elif kw in ("SKIP", "OFFSET"):
@@ -631,6 +703,8 @@ class CypherCompiler:
         from_clause = ""
         join_clauses = []
         joined_nodes = set()
+        joined_edges = set()
+        known_vars = set(node_map.keys()) | set(edge_map.keys())
         self.optional_vars = set()
         optional_vars = self.optional_vars
         self.unwind_map: Dict[str, str] = {}
@@ -645,6 +719,30 @@ class CypherCompiler:
         for p_idx, path in enumerate(query.paths):
             is_optional = p_idx in query.optional_path_indices
             join_prefix = "LEFT JOIN " if is_optional else "JOIN "
+            pending_conds = []
+            if is_optional and p_idx in query.path_where_clauses:
+                pending_conds = split_top_level_and(query.path_where_clauses[p_idx])
+
+            def check_and_extract_conds(current_var: str, force_remaining: bool = False) -> List[str]:
+                if not pending_conds:
+                    return []
+                available = joined_nodes | joined_edges | {current_var}
+                matched = []
+                remaining = []
+                for cond in pending_conds:
+                    cond_vars = set(re.findall(r"\b([a-zA-Z_]\w*)\b", cond)) & known_vars
+                    if force_remaining or cond_vars.issubset(available):
+                        matched.append(cond)
+                    else:
+                        remaining.append(cond)
+                pending_conds[:] = remaining
+                res = []
+                for cond in matched:
+                    trans = self._translate_where(cond, node_map, edge_map, self.unwind_map)
+                    if trans:
+                        res.append(f"({trans})")
+                return res
+
             # path is [Node, Edge, Node, Edge, Node, ...]
             # If path has only 1 node, it is handled by from_clause or cross-join
             if len(path) == 1:
@@ -656,10 +754,7 @@ class CypherCompiler:
                             on_conds.append(f"n_{single_n.var}.type = '{single_n.label}'")
                         for prop_k, prop_v in single_n.props.items():
                             on_conds.append(f"{self._format_node_prop(single_n.var, prop_k)} = {self._format_literal(prop_v)}")
-                        if p_idx in query.path_where_clauses:
-                            path_where = self._translate_where(query.path_where_clauses[p_idx], node_map, edge_map, self.unwind_map)
-                            if path_where:
-                                on_conds.append(f"({path_where})")
+                        on_conds.extend(check_and_extract_conds(single_n.var, force_remaining=True))
                         join_clauses.append(f"LEFT JOIN nodes AS n_{single_n.var} ON {' AND '.join(on_conds)}")
                         optional_vars.add(single_n.var)
                     else:
@@ -671,6 +766,7 @@ class CypherCompiler:
                 curr_node: NodePattern = path[i - 1]
                 edge: EdgePattern = path[i]
                 next_node: NodePattern = path[i + 1]
+                is_last_hop = (i == len(path) - 2)
 
                 # Check if curr_node is joined
                 if curr_node.var not in joined_nodes:
@@ -829,28 +925,30 @@ class CypherCompiler:
                             f"vp_{edge.var}.end_id = n_{next_node.var}.id",
                             f"vp_{edge.var}.depth >= {edge.min_hops}"
                         ]
-                        if is_optional and p_idx in query.path_where_clauses:
-                            path_where = self._translate_where(query.path_where_clauses[p_idx], node_map, edge_map, self.unwind_map)
-                            if path_where:
-                                cte_conds.append(f"({path_where})")
+                        if is_optional:
+                            cte_conds.extend(check_and_extract_conds(edge.var, force_remaining=is_last_hop))
                         join_clauses.append(
                             f"{join_prefix}{target_cte} AS vp_{edge.var} ON {' AND '.join(cte_conds)}"
                         )
+                        joined_edges.add(edge.var)
                     else:
+                        cte_conds = [
+                            f"vp_{edge.var}.start_id = n_{curr_node.var}.id",
+                            f"vp_{edge.var}.depth >= {edge.min_hops}"
+                        ]
+                        if is_optional:
+                            cte_conds.extend(check_and_extract_conds(edge.var, force_remaining=False))
                         join_clauses.append(
-                            f"{join_prefix}{target_cte} AS vp_{edge.var} ON vp_{edge.var}.start_id = n_{curr_node.var}.id "
-                            f"AND vp_{edge.var}.depth >= {edge.min_hops}"
+                            f"{join_prefix}{target_cte} AS vp_{edge.var} ON {' AND '.join(cte_conds)}"
                         )
+                        joined_edges.add(edge.var)
                         node_on_conds = [f"n_{next_node.var}.id = vp_{edge.var}.end_id"]
                         if is_optional:
                             if next_node.label:
                                 node_on_conds.append(f"n_{next_node.var}.type = '{next_node.label}'")
                             for prop_k, prop_v in next_node.props.items():
                                 node_on_conds.append(f"{self._format_node_prop(next_node.var, prop_k)} = {self._format_literal(prop_v)}")
-                            if p_idx in query.path_where_clauses:
-                                path_where = self._translate_where(query.path_where_clauses[p_idx], node_map, edge_map, self.unwind_map)
-                                if path_where:
-                                    node_on_conds.append(f"({path_where})")
+                            node_on_conds.extend(check_and_extract_conds(next_node.var, force_remaining=is_last_hop))
                             optional_vars.add(next_node.var)
                         join_clauses.append(
                             f"{join_prefix}nodes AS n_{next_node.var} ON {' AND '.join(node_on_conds)}"
@@ -892,13 +990,14 @@ class CypherCompiler:
                     if is_optional:
                         for prop_k, prop_v in edge.props.items():
                             edge_conds.append(f"{self._format_edge_prop(edge.var, prop_k, edge)} = {self._format_literal(prop_v)}")
-                        if next_node.var in joined_nodes and p_idx in query.path_where_clauses:
-                            path_where = self._translate_where(query.path_where_clauses[p_idx], node_map, edge_map, self.unwind_map)
-                            if path_where:
-                                edge_conds.append(f"({path_where})")
+                        if next_node.var in joined_nodes:
+                            edge_conds.extend(check_and_extract_conds(edge.var, force_remaining=is_last_hop))
+                        else:
+                            edge_conds.extend(check_and_extract_conds(edge.var, force_remaining=False))
 
                     # Join edge table
                     join_clauses.append(f"{join_prefix}edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")
+                    joined_edges.add(edge.var)
 
                     # Join next node table if not yet joined
                     if next_node.var not in joined_nodes:
@@ -915,10 +1014,7 @@ class CypherCompiler:
                                 node_on_conds.append(f"n_{next_node.var}.type = '{next_node.label}'")
                             for prop_k, prop_v in next_node.props.items():
                                 node_on_conds.append(f"{self._format_node_prop(next_node.var, prop_k)} = {self._format_literal(prop_v)}")
-                            if p_idx in query.path_where_clauses:
-                                path_where = self._translate_where(query.path_where_clauses[p_idx], node_map, edge_map, self.unwind_map)
-                                if path_where:
-                                    node_on_conds.append(f"({path_where})")
+                            node_on_conds.extend(check_and_extract_conds(next_node.var, force_remaining=is_last_hop))
                             optional_vars.add(next_node.var)
 
                         join_clauses.append(f"{join_prefix}nodes AS n_{next_node.var} ON {' AND '.join(node_on_conds)}")
@@ -1010,6 +1106,47 @@ class CypherCompiler:
                         return_meta.append({"type": "path_entity", "var": e_var, "alias": alias})
                 continue
 
+            # Check for path helper expressions like nodes(p), relationships(p), [n in nodes(p) | ...], [r in relationships(p) | ...]
+            m_nodes = re.match(r"^\[\s*([a-zA-Z_]\w*)\s+IN\s+nodes\s*\(\s*([a-zA-Z_]\w*)\s*\)\s*\|\s*\1\.(?:name|id)\s*\]$", expr, re.IGNORECASE)
+            if not m_nodes:
+                m_nodes = re.match(r"^nodes\s*\(\s*([a-zA-Z_]\w*)\s*\)$", expr, re.IGNORECASE)
+            if m_nodes:
+                pv = m_nodes.group(2) if m_nodes.lastindex == 2 else m_nodes.group(1)
+                e_var = path_var_map.get(pv) or (pv if pv in edge_map else None)
+                if e_var and e_var in edge_map:
+                    edge = edge_map[e_var]
+                    if edge.is_var_length:
+                        select_exprs.append(f"vp_{e_var}.depth AS \"{alias}.__depth\"")
+                        select_exprs.append(f"vp_{e_var}.path_nodes AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"vp_{e_var}.path_edges AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_property", "prop": "nodes", "var": e_var, "alias": alias})
+                    else:
+                        select_exprs.append(f"1 AS \"{alias}.__depth\"")
+                        select_exprs.append(f"',' || e_{e_var}.source_id || ',' || e_{e_var}.target_id || ',' AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"',' || e_{e_var}.id || ',' AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_property", "prop": "nodes", "var": e_var, "alias": alias})
+                    continue
+
+            m_rels = re.match(r"^\[\s*([a-zA-Z_]\w*)\s+IN\s+relationships\s*\(\s*([a-zA-Z_]\w*)\s*\)\s*\|\s*type\s*\(\s*\1\s*\)\s*\]$", expr, re.IGNORECASE)
+            if not m_rels:
+                m_rels = re.match(r"^relationships\s*\(\s*([a-zA-Z_]\w*)\s*\)$", expr, re.IGNORECASE)
+            if m_rels:
+                pv = m_rels.group(2) if m_rels.lastindex == 2 else m_rels.group(1)
+                e_var = path_var_map.get(pv) or (pv if pv in edge_map else None)
+                if e_var and e_var in edge_map:
+                    edge = edge_map[e_var]
+                    if edge.is_var_length:
+                        select_exprs.append(f"vp_{e_var}.depth AS \"{alias}.__depth\"")
+                        select_exprs.append(f"vp_{e_var}.path_nodes AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"vp_{e_var}.path_edges AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_property", "prop": "relationships", "var": e_var, "alias": alias})
+                    else:
+                        select_exprs.append(f"1 AS \"{alias}.__depth\"")
+                        select_exprs.append(f"',' || e_{e_var}.source_id || ',' || e_{e_var}.target_id || ',' AS \"{alias}.__path_nodes\"")
+                        select_exprs.append(f"',' || e_{e_var}.id || ',' AS \"{alias}.__path_edges\"")
+                        return_meta.append({"type": "path_property", "prop": "relationships", "var": e_var, "alias": alias})
+                    continue
+
             # Check if expr is a path property (e.g. r.path, r.steps, p.path, p.steps)
             if "." in expr:
                 v, prop = expr.split(".", 1)
@@ -1067,15 +1204,37 @@ class CypherCompiler:
                 select_exprs.append(f"{sql_expr} AS \"{alias}\"")
                 return_meta.append({"type": "scalar", "alias": alias})
 
+        # Check if any select expression contains an aggregation function
+        agg_pattern = re.compile(r"\b(json_group_array|count|sum|avg|min|max|total|group_concat)\s*\(", re.IGNORECASE)
+        has_aggregates = any(agg_pattern.search(expr) for expr in select_exprs)
+
+        group_by_clause = ""
+        if has_aggregates:
+            group_keys = []
+            for item in query.return_items:
+                as_parts = re.split(r"\s+AS\s+", item, flags=re.IGNORECASE)
+                raw_expr = as_parts[0].strip()
+                if not agg_pattern.search(raw_expr) and not re.search(r"\bcollect\s*\(", raw_expr, re.IGNORECASE):
+                    sql_k = self._translate_expr(raw_expr, node_map, edge_map, unwind_map)
+                    group_keys.append(sql_k)
+            if group_keys:
+                group_by_clause = "GROUP BY " + ", ".join(dict.fromkeys(group_keys))
+
         # Also add hidden helper columns for tracking all matched nodes & edges on canvas
         for var in node_map:
-            select_exprs.append(f"n_{var}.id AS \"__nid_{var}\"")
+            if has_aggregates:
+                select_exprs.append(f"group_concat(DISTINCT n_{var}.id) AS \"__nid_{var}\"")
+            else:
+                select_exprs.append(f"n_{var}.id AS \"__nid_{var}\"")
         for var, edge in edge_map.items():
             if edge.is_var_length:
                 select_exprs.append(f"vp_{var}.path_nodes AS \"__path_nodes_{var}\"")
                 select_exprs.append(f"vp_{var}.path_edges AS \"__path_edges_{var}\"")
             else:
-                select_exprs.append(f"e_{var}.id AS \"__eid_{var}\"")
+                if has_aggregates:
+                    select_exprs.append(f"group_concat(DISTINCT e_{var}.id) AS \"__eid_{var}\"")
+                else:
+                    select_exprs.append(f"e_{var}.id AS \"__eid_{var}\"")
 
         distinct_kw = "DISTINCT " if query.distinct else ""
         select_clause = f"SELECT {distinct_kw}" + ", ".join(select_exprs)
@@ -1104,6 +1263,8 @@ class CypherCompiler:
             sql_parts.extend(join_clauses)
         if where_clause:
             sql_parts.append(where_clause)
+        if group_by_clause:
+            sql_parts.append(group_by_clause)
         if order_clause:
             sql_parts.append(order_clause)
         if limit_clause:
@@ -1301,6 +1462,37 @@ class CypherCompiler:
                 return f"vp_{e_var}.depth"
             return m.group(0)
         expr = re.sub(r"\blength\s*\(\s*([a-zA-Z_]\w*)\s*\)", repl_length, expr, flags=re.IGNORECASE)
+
+        # Replace collect(...) with json_group_array(...) FILTER (WHERE ... IS NOT NULL)
+        c_idx = 0
+        while True:
+            m = re.search(r"\bcollect\s*\(", expr[c_idx:], re.IGNORECASE)
+            if not m:
+                break
+            start = c_idx + m.start()
+            arg_start = c_idx + m.end()
+            depth = 1
+            pos = arg_start
+            while pos < len(expr) and depth > 0:
+                if expr[pos] == "(":
+                    depth += 1
+                elif expr[pos] == ")":
+                    depth -= 1
+                pos += 1
+            if depth != 0:
+                break
+            arg_str = expr[arg_start:pos-1].strip()
+            is_distinct = False
+            m_dist = re.match(r"^DISTINCT\s+", arg_str, re.IGNORECASE)
+            if m_dist:
+                is_distinct = True
+                arg_str = arg_str[m_dist.end():].strip()
+            trans_inner = self._translate_expr(arg_str, node_map, edge_map, unwind_map)
+            dist_kw = "DISTINCT " if is_distinct else ""
+            replacement = f"json_group_array({dist_kw}{trans_inner}) FILTER (WHERE {trans_inner} IS NOT NULL)"
+            expr = expr[:start] + replacement + expr[pos:]
+            c_idx = start + len(replacement)
+
         expr = re.sub(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", repl, expr)
 
         # 3. Replace standalone unwound variable references (e.g. WHERE prop != 'stream_id')
@@ -3271,9 +3463,13 @@ def execute_cypher(
         # Collect matched nodes and edges
         for k in r.keys():
             if k.startswith("__nid_") and r[k]:
-                matched_node_ids.add(r[k])
+                for nid in str(r[k]).split(","):
+                    if nid:
+                        matched_node_ids.add(nid)
             elif k.startswith("__eid_") and r[k]:
-                matched_edge_ids.add(r[k])
+                for eid in str(r[k]).split(","):
+                    if eid.isdigit():
+                        matched_edge_ids.add(int(eid))
             elif k.startswith("__path_nodes_") and r[k]:
                 for nid in r[k].split(","):
                     if nid:

@@ -4446,9 +4446,43 @@ Here are the revised hitchhiker guide sections.
             self.assertEqual(len(res3.rows), 2)
             self.assertEqual(res3.rows[0], {"person_name": "Joanne Miller", "address": None, "org_name": None})
             self.assertEqual(res3.rows[1], {"person_name": "Joanne Smith", "address": "100 Main Street", "org_name": "Acme Tech"})
+
+            # 5. Multi-hop OPTIONAL MATCH with predicate referencing terminal node
+            p3 = self.engine.upsert_node(
+                node_type="Person",
+                name="Joanne Kid",
+                properties={"first_name": "Kid", "tag": "test_opt"}
+            )
+            self.engine.upsert_edge(p3, p1, "child_of")
+            p4 = self.engine.upsert_node(
+                node_type="Person",
+                name="Joanne Sibling",
+                properties={"first_name": "Sibling", "tag": "test_opt"}
+            )
+            self.engine.upsert_edge(p4, p1, "child_of")
+
+            q4 = """
+            MATCH (p:Person {name: 'Joanne Kid'})
+            OPTIONAL MATCH (p)-[:child_of]->(parent:Person)<-[:child_of]-(sib:Person)
+            WHERE sib.id <> p.id
+            RETURN p.name AS child_name, collect(DISTINCT parent.name) AS parents, collect(DISTINCT sib.name) AS siblings
+            """
+            res4 = self.engine.execute_cypher(q4)
+            self.assertEqual(len(res4.rows), 1)
+            self.assertEqual(res4.rows[0]["child_name"], "Joanne Kid")
+            self.assertEqual(res4.rows[0]["parents"], ["Joanne Smith"])
+            self.assertEqual(res4.rows[0]["siblings"], ["Joanne Sibling"])
         finally:
             self.engine.delete_node(p1)
             self.engine.delete_node(p2)
+            try:
+                self.engine.delete_node(p3)
+            except Exception:
+                pass
+            try:
+                self.engine.delete_node(p4)
+            except Exception:
+                pass
             self.engine.delete_node(addr1)
             self.engine.delete_node(comp1)
 
