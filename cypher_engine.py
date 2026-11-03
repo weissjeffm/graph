@@ -1500,6 +1500,12 @@ class CypherCompiler:
             col = "key" if u_kinds.get(alias) == "keys" else "value"
             expr = re.sub(r"(?<![a-zA-Z0-9_\.])\b" + re.escape(alias) + r"\b(?![a-zA-Z0-9_\[\.])", f"{tbl}.{col}", expr)
 
+        # 4. Replace standalone node and edge variable references (e.g. WHERE n IS NULL or WHERE r IS NOT NULL)
+        for var in node_map:
+            expr = re.sub(r"(?<![a-zA-Z0-9_\.])\b" + re.escape(var) + r"\b(?![a-zA-Z0-9_\[\.])", f"n_{var}.id", expr)
+        for var in edge_map:
+            expr = re.sub(r"(?<![a-zA-Z0-9_\.])\b" + re.escape(var) + r"\b(?![a-zA-Z0-9_\[\.])", f"e_{var}.id", expr)
+
         return expr
 
     def _translate_where(self, where_str: str, node_map: Dict[str, NodePattern], edge_map: Dict[str, EdgePattern], unwind_map: Optional[Dict[str, str]] = None) -> str:
