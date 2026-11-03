@@ -29,16 +29,20 @@ RED = "\033[91m"
 RESET = "\033[0m"
 
 
-def call_qwen(messages: List[Dict[str, str]], temperature: float = 0.0, max_tokens: int = 4096) -> str:
+def call_qwen(messages: List[Dict[str, str]], temperature: float = 0.0, max_tokens: int = 4096, reasoning_effort: str = "low") -> str:
+    payload = {
+        "model": MODEL_NAME,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
+
     req = urllib.request.Request(
         LOCALAI_URL,
         headers={"Content-Type": "application/json"},
-        data=json.dumps({
-            "model": MODEL_NAME,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }).encode("utf-8"),
+        data=json.dumps(payload).encode("utf-8"),
     )
     with urllib.request.urlopen(req, timeout=180) as resp:
         data = json.loads(resp.read().decode("utf-8"))
