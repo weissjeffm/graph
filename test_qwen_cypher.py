@@ -89,7 +89,7 @@ def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str,
 SCHEMA_GUIDE = """Database Schema Reference:
 - Node Types:
   - (:Person {id, name, first_name, last_name, gender, birth_date})
-  - (:PhoneNumber {id, line_number, e164, number})
+  - (:PhoneNumber {id, name, line_number, e164})
   - (:EmailAddress {id, address, display_name})
   - (:PostalAddress {id, street_line1, address_type})
   - (:CalendarEvent {id, title, start_time, end_time, summary})
@@ -155,20 +155,47 @@ def run_test(engine: GraphEngine, query: str):
 
     sys_prompt = f"{SCHEMA_GUIDE}\n{anchor_str}"
 
-    # 2. Text2Cypher Generation with Qwen
+    # 2. Text2Cypher Generation with Qwen (with Pre-Execution Schema Validation & Self-Healing Retry)
     print(f"\n{BOLD}{MAGENTA}[2. Cypher Query Generation via {MODEL_NAME}]{RESET}")
-    t1 = time.time()
-    raw_cypher_resp = call_qwen([
+    max_retries = 2
+    llm_messages = [
         {"role": "system", "content": sys_prompt},
         {"role": "user", "content": f"Write an openCypher query to answer: {query}"}
-    ], temperature=0.0, max_tokens=4096)
-    t_llm1 = time.time() - t1
+    ]
 
-    # Extract Cypher block
-    m_cypher = re.search(r"```(?:cypher)?\s*(.*?)\s*```", raw_cypher_resp, re.DOTALL | re.IGNORECASE)
-    cypher_query = m_cypher.group(1).strip() if m_cypher else raw_cypher_resp.strip()
-    print(f"  • Latency: {t_llm1:.2f}s")
-    print(f"  • Generated Cypher:\n{CYAN}{cypher_query}{RESET}")
+    cypher_query = ""
+    for attempt in range(max_retries + 1):
+        t1 = time.time()
+        raw_cypher_resp = call_qwen(llm_messages, temperature=0.0, max_tokens=4096)
+        t_llm1 = time.time() - t1
+
+        # Extract Cypher block
+        m_cypher = re.search(r"```(?:cypher)?\s*(.*?)\s*```", raw_cypher_resp, re.DOTALL | re.IGNORECASE)
+        cypher_query = m_cypher.group(1).strip() if m_cypher else raw_cypher_resp.strip()
+        print(f"  • Latency: {t_llm1:.2f}s")
+        print(f"  • Generated Cypher:\n{CYAN}{cypher_query}{RESET}")
+
+        # Pre-execution Schema Sanity Check
+        schema_errors = engine.validate_cypher(cypher_query)
+        if not schema_errors:
+            break
+
+        if attempt < max_retries:
+            print(f"  {YELLOW}⚠️ Schema Validation Warning (Attempt {attempt + 1}/{max_retries + 1}):{RESET}")
+            for err in schema_errors:
+                print(f"    - {err}")
+            print(f"  {DIM}Requesting self-correction from {MODEL_NAME}...{RESET}")
+            llm_messages.append({"role": "assistant", "content": f"```cypher\n{cypher_query}\n```"})
+            feedback = (
+                "The openCypher query you generated contains schema errors:\n"
+                + "\n".join(f"- {err}" for err in schema_errors)
+                + "\nPlease rewrite the openCypher query, ensuring all properties and node labels strictly match the valid schema."
+            )
+            llm_messages.append({"role": "user", "content": feedback})
+        else:
+            print(f"  {RED}⚠️ Schema validation errors persisted after {max_retries + 1} attempts:{RESET}")
+            for err in schema_errors:
+                print(f"    - {err}")
 
     # 3. Database Execution
     print(f"\n{BOLD}{MAGENTA}[3. Database Execution Against graph.db]{RESET}")
@@ -194,13 +221,21 @@ def run_test(engine: GraphEngine, query: str):
     # 4. Answer Synthesis with Qwen
     print(f"\n{BOLD}{MAGENTA}[4. Answer Synthesis via {MODEL_NAME}]{RESET}")
     t3 = time.time()
+    if query_success:
+        if len(result_rows) > 40:
+            formatted_results = f"{json.dumps(result_rows[:40], default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 40 records.)"
+        else:
+            formatted_results = json.dumps(result_rows, default=str)
+    else:
+        formatted_results = f"Query failed with error: {error_msg}"
+
     synthesis_prompt = f"""User Question: {query}
 
 Database Query Executed:
 {cypher_query}
 
 Database Results:
-{json.dumps(result_rows, default=str) if query_success else f"Query failed with error: {error_msg}"}
+{formatted_results}
 
 Instruction:
 Answer the user's question clearly, concisely, and accurately based ONLY on the database query results.

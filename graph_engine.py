@@ -2076,6 +2076,76 @@ class GraphEngine:
             function_resolver=self.get_query_function_by_name,
         )
 
+    def validate_cypher(self, cypher_query: str) -> List[str]:
+        """
+        Sanity checks an openCypher query against the active graph schema before execution.
+        Returns a list of human- and LLM-friendly diagnostic errors if invalid syntax,
+        nonexistent node types, or nonexistent properties are detected.
+        Returns an empty list if validation passes.
+        """
+        import cypher_engine
+        import difflib
+
+        errors = []
+        q_stripped = cypher_query.strip()
+        if q_stripped.upper().startswith("CALL "):
+            return []
+
+        try:
+            ast = cypher_engine.parse_cypher(cypher_query)
+        except Exception as e:
+            return [f"Cypher Syntax Error: {e}"]
+
+        # 1. Map variables to node labels
+        var_labels: Dict[str, str] = {}
+        for path in ast.paths + ast.creates + ast.merges:
+            for elem in path:
+                if isinstance(elem, cypher_engine.NodePattern) and elem.var and elem.label:
+                    var_labels[elem.var] = elem.label
+
+        # 2. Check Node labels against registered schema types
+        vocab = self.get_schema_vocabulary()
+        known_node_types = set(vocab.get("node_types", []))
+        for var, label in var_labels.items():
+            if label not in known_node_types:
+                close = difflib.get_close_matches(label, list(known_node_types))
+                sug = f" Did you mean '{close[0]}'?" if close else ""
+                errors.append(f"Unknown Node label '{label}' on variable '{var}'.{sug}")
+
+        # 3. Collect all property dereferences (var.property)
+        text_chunks = [
+            ast.where_clause or "",
+            " ".join(ast.return_items),
+            ast.order_by or "",
+            " ".join(clause for clause in ast.path_where_clauses.values()),
+        ]
+        all_text = " ".join(text_chunks)
+        derefs = set(re.findall(r"\b([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\b", all_text))
+
+        # Check inline pattern properties
+        for path in ast.paths + ast.creates + ast.merges:
+            for elem in path:
+                if isinstance(elem, cypher_engine.NodePattern) and elem.var and elem.props:
+                    for p in elem.props.keys():
+                        derefs.add((elem.var, p))
+
+        # 4. Validate properties against schema fields
+        base_properties = {"id", "type", "name", "identity", "identity_id", "stream_id", "summary", "path"}
+        for var, prop in derefs:
+            if var in var_labels:
+                label = var_labels[var]
+                fields = self.get_type_fields(label)
+                valid_fields = base_properties.union({f["name"] for f in fields})
+                if prop not in valid_fields:
+                    close = difflib.get_close_matches(prop, [f["name"] for f in fields] + ["name"])
+                    sug = f" Did you mean '{close[0]}'?" if close else ""
+                    errors.append(
+                        f"Property '{prop}' does not exist on :{label} (variable '{var}').{sug} "
+                        f"Valid properties for :{label} are: {sorted([f['name'] for f in fields] + ['name', 'id'])}"
+                    )
+
+        return errors
+
     def get_path_summaries(self, stream_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """Returns registered PathSummary rules, optionally filtered by schema stream."""
         if stream_id:

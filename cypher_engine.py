@@ -1291,6 +1291,8 @@ class CypherCompiler:
             return f"n_{var}.identity_id"
         elif prop in ("identity", "stream_id"):
             return f"COALESCE((SELECT identifier FROM identities WHERE id = n_{var}.identity_id), json_extract(n_{var}.properties, '$.stream_id'))"
+        elif prop in ("number", "phone"):
+            return f"COALESCE(json_extract(n_{var}.properties, '$.line_number'), json_extract(n_{var}.properties, '$.e164'), json_extract(n_{var}.properties, '$.number'), json_extract(n_{var}.properties, '$.phone'))"
         else:
             return f"json_extract(n_{var}.properties, '$.{prop}')"
 
