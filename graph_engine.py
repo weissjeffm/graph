@@ -126,6 +126,7 @@ class GraphEngine:
         self.conn.create_function("contains", 2, lambda s, sub: False if s is None or sub is None else (str(sub).lower() in str(s).lower()))
         self.conn.create_function("startswith", 2, lambda s, pre: False if s is None or pre is None else str(s).lower().startswith(str(pre).lower()))
         self.conn.create_function("endswith", 2, lambda s, suf: False if s is None or suf is None else str(s).lower().endswith(str(suf).lower()))
+        self.conn.create_function("regexp", 2, lambda pat, val: False if pat is None or val is None else bool(re.search(str(pat), str(val))))
 
     def _resolve_type_node_id(self, target: str) -> Optional[str]:
         """Resolves a type identifier (name, slug, or explicit node_id) to an existing schema node ID."""
@@ -1237,10 +1238,11 @@ class GraphEngine:
         return {"nodes": 0, "edges": 0}
 
     def refresh_relation_cache(self):
-        """Caches registered RelationType names, symmetric flags, and declared inverses."""
+        """Caches registered RelationType names, symmetric flags, declared inverses, and aliases."""
         self._registered_relations_cache = set()
         self._symmetric_cache = set()
         self._inverses_cache = {}
+        self._aliases_cache = {}
         try:
             sql = "SELECT name, properties FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');"
             rows = self.conn.execute(sql).fetchall()
@@ -1253,6 +1255,11 @@ class GraphEngine:
                 inv = props.get("inverse")
                 if inv and isinstance(inv, str):
                     self._inverses_cache[inv] = name
+                aliases = props.get("aliases", [])
+                if isinstance(aliases, list):
+                    for a in aliases:
+                        if isinstance(a, str):
+                            self._aliases_cache[a] = name
         except sqlite3.OperationalError:
             pass
 
@@ -1261,6 +1268,12 @@ class GraphEngine:
         if not hasattr(self, "_inverses_cache") or not self._inverses_cache:
             self.refresh_relation_cache()
         return dict(self._inverses_cache)
+
+    def get_aliases_map(self) -> Dict[str, str]:
+        """Returns mapping from relation aliases to their canonical stored relation names."""
+        if not hasattr(self, "_aliases_cache") or not self._aliases_cache:
+            self.refresh_relation_cache()
+        return dict(self._aliases_cache)
 
     def is_registered_relation(self, relation: str) -> bool:
         """Checks whether a relation name is formally declared in the schema or as an inverse."""
@@ -2074,6 +2087,7 @@ class GraphEngine:
             inverses_map=self.get_inverses_map(),
             path_summaries=self.get_path_summaries(),
             function_resolver=self.get_query_function_by_name,
+            aliases_map=self.get_aliases_map(),
         )
 
     def validate_cypher(self, cypher_query: str) -> List[str]:

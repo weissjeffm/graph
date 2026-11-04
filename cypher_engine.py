@@ -674,8 +674,9 @@ class CypherResult:
         return f"<CypherResult columns={self.columns} count={len(self.rows)} time={self.execution_time_ms:.2f}ms>"
 
 class CypherCompiler:
-    def __init__(self, inverses_map: Optional[Dict[str, str]] = None):
+    def __init__(self, inverses_map: Optional[Dict[str, str]] = None, aliases_map: Optional[Dict[str, str]] = None):
         self.inverses_map = inverses_map or {}
+        self.aliases_map = aliases_map or {}
         self.node_var_count = 0
         self.edge_var_count = 0
 
@@ -762,6 +763,25 @@ class CypherCompiler:
                     joined_nodes.add(single_n.var)
                 continue
 
+            # If a 1-hop path has its target already joined but its source not joined,
+            # reorient the path so traversal starts from the already joined anchor.
+            if len(path) == 3:
+                n1, e, n2 = path
+                if isinstance(n1, NodePattern) and isinstance(n2, NodePattern) and isinstance(e, EdgePattern):
+                    if n1.var not in joined_nodes and n2.var in joined_nodes:
+                        flipped_dir = "<-" if e.direction == "->" else ("->" if e.direction == "<-" else "-")
+                        new_e = EdgePattern(
+                            var=e.var,
+                            relation=e.relation,
+                            direction=flipped_dir,
+                            props=e.props,
+                            is_var_length=e.is_var_length,
+                            min_hops=e.min_hops,
+                            max_hops=e.max_hops,
+                            is_shortest=e.is_shortest,
+                        )
+                        path = [n2, new_e, n1]
+
             for i in range(1, len(path), 2):
                 curr_node: NodePattern = path[i - 1]
                 edge: EdgePattern = path[i]
@@ -771,15 +791,22 @@ class CypherCompiler:
                 # Check if curr_node is joined
                 if curr_node.var not in joined_nodes:
                     if is_optional:
-                        join_clauses.append(f"LEFT JOIN nodes AS n_{curr_node.var} ON 1=1")
+                        on_conds = ["1=1"]
+                        if curr_node.label:
+                            on_conds.append(f"n_{curr_node.var}.type = '{curr_node.label}'")
+                        join_clauses.append(f"LEFT JOIN nodes AS n_{curr_node.var} ON {' AND '.join(on_conds)}")
                         optional_vars.add(curr_node.var)
                     else:
                         join_clauses.append(f"JOIN nodes AS n_{curr_node.var}")
                     joined_nodes.add(curr_node.var)
 
-                # Check for inverse relation alias
+                # Check for relation aliases (e.g. sent_message -> sent)
                 edge_rel = edge.relation
                 edge_dir = edge.direction
+                if edge_rel and "|" not in edge_rel and edge_rel in self.aliases_map:
+                    edge_rel = self.aliases_map[edge_rel]
+
+                # Check for inverse relation alias
                 if edge_rel and "|" not in edge_rel and edge_rel in self.inverses_map:
                     edge_rel = self.inverses_map[edge_rel]
                     if edge_dir == "->":
@@ -1600,6 +1627,9 @@ class CypherCompiler:
             right = match.group(2).strip()
             return f"{left} LIKE ('%' || {right})"
         s = re.sub(r"((?:[a-zA-Z_]\w*\s*\([^)]*\)|[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?))\s+ENDS\s+WITH\s+('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)", repl_ends, s, flags=re.IGNORECASE)
+
+        # Replace openCypher regex match operator =~ with SQLite REGEXP
+        s = re.sub(r"\s*=~\s*", " REGEXP ", s)
 
         # Replace boolean literals true/false
         s = re.sub(r"\btrue\b", "1", s, flags=re.IGNORECASE)
@@ -2441,6 +2471,15 @@ def evaluate_row_predicate(row: Dict[str, Any], predicate_str: str) -> bool:
         right_val = str(parse_literal_value(m_ends.group(2)) or "")
         return left_val.lower().endswith(right_val.lower())
 
+    m_regex = re.match(r"^(.*?)\s*=~\s*(.*)$", pred)
+    if m_regex:
+        left_val = str(eval_row_expr(row, m_regex.group(1).strip()) or "")
+        raw_pat = parse_literal_value(m_regex.group(2).strip()) or m_regex.group(2).strip().strip("'\"")
+        try:
+            return bool(re.search(str(raw_pat), left_val))
+        except Exception:
+            return False
+
     ops = [
         ("<=", lambda a, b: a <= b),
         (">=", lambda a, b: a >= b),
@@ -2988,6 +3027,7 @@ def execute_cypher(
     inverses_map: Optional[Dict[str, str]] = None,
     path_summaries: Optional[List[Dict[str, Any]]] = None,
     function_resolver=None,
+    aliases_map: Optional[Dict[str, str]] = None,
 ) -> CypherResult:
     start_time = time.perf_counter()
 
@@ -3306,7 +3346,7 @@ def execute_cypher(
             function_resolver=function_resolver,
         )
 
-    compiler = CypherCompiler(inverses_map=inverses_map)
+    compiler = CypherCompiler(inverses_map=inverses_map, aliases_map=aliases_map)
     sql, meta = compiler.compile(ast)
 
     # 3. Execute
@@ -3315,6 +3355,7 @@ def execute_cypher(
         conn.create_function("contains", 2, lambda s, sub: False if s is None or sub is None else (str(sub).lower() in str(s).lower()))
         conn.create_function("startswith", 2, lambda s, pre: False if s is None or pre is None else str(s).lower().startswith(str(pre).lower()))
         conn.create_function("endswith", 2, lambda s, suf: False if s is None or suf is None else str(s).lower().endswith(str(suf).lower()))
+        conn.create_function("regexp", 2, lambda pat, val: False if pat is None or val is None else bool(re.search(str(pat), str(val))))
     except Exception:
         pass
     cursor = conn.execute(sql)
@@ -3583,13 +3624,13 @@ def execute_cypher(
     )
 
 
-def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None, params: Optional[dict] = None) -> str:
+def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None, params: Optional[dict] = None, aliases_map: Optional[Dict[str, str]] = None) -> str:
     """Compiles a Cypher query string into an executable SQLite SQL string."""
     expanded = substitute_cypher_params(cypher_query, params)
     if expand_macros and macro_expander:
         expanded = macro_expander(expanded)
     ast = parse_cypher(expanded)
-    compiler = CypherCompiler(inverses_map=inverses_map)
+    compiler = CypherCompiler(inverses_map=inverses_map, aliases_map=aliases_map)
     sql, _ = compiler.compile(ast)
     return sql
 
