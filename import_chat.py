@@ -241,6 +241,15 @@ def build_graph_dataset(
     })
     add_edge(chat_id, "service_whatsapp", "hosted_by")
 
+    topic_id = f"topic_{slugify(chat_title)[:32]}"
+    add_node({
+        "id": topic_id,
+        "type": "Topic",
+        "name": chat_title,
+        "properties": {"name": chat_title}
+    })
+    add_edge(chat_id, topic_id, "has")
+
     # 3. Dynamic Participant resolution (Contact Info nodes instead of arbitrary new Person nodes)
     # Collect all unique authors across chat
     known_existing_persons: Dict[str, str] = {}
@@ -433,6 +442,15 @@ def build_graph_dataset(
             existing_pid = resolve_existing_person(author)
             if existing_pid:
                 add_edge(existing_pid, msg_id, "sent")
+
+            # In 1:1 conversation, connect recipient
+            if len(participant_addresses) == 2:
+                for other_author, other_addr in participant_addresses.items():
+                    if other_author != author:
+                        add_edge(other_addr, msg_id, "received")
+                        other_pid = resolve_existing_person(other_author)
+                        if other_pid:
+                            add_edge(other_pid, msg_id, "received")
 
         for doc_id in attached_docs:
             add_edge(doc_id, msg_id, "part_of")

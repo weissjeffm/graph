@@ -238,6 +238,8 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
             edge_props["stream_id"] = STREAM_ID
             edges.append({"source_id": src, "target_id": tgt, "relation": rel, "properties": edge_props})
 
+    addr_to_person_map: Dict[str, str] = {}
+
     def process_address(addr_info: Dict[str, str]) -> str:
         addr = addr_info["address"].lower().strip()
         aid = f"email_{slugify(addr)}"
@@ -277,6 +279,7 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
                     break
 
         if person_id:
+            addr_to_person_map[aid] = person_id
             parts = dname.split(None, 1)
             first = parts[0] if parts else dname
             last = parts[1] if len(parts) > 1 else ""
@@ -292,12 +295,16 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
 
         return aid
 
+    generic_msg_id_map: Dict[str, str] = {}
+
     # 1. First pass: Register all messages
     for msg in messages:
         m_id = msg["message_id"]
         safe_hash = hashlib.sha256(m_id.encode("utf-8")).hexdigest()[:12]
         node_id = f"email_msg_{safe_hash}"
+        generic_msg_id = f"msg_email_{safe_hash}"
         msg_id_map[m_id] = node_id
+        generic_msg_id_map[m_id] = generic_msg_id
 
         # Mailbox
         mbox_name = msg["mailbox"]
@@ -316,7 +323,26 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
             }
         )
 
-        # EmailMessage node
+        # Generic Message node
+        body_content = msg.get("body_text", "")
+        clean_body = body_content.replace("\n", " ").strip()
+        fallback_text = clean_body or (msg.get("subject") or "").strip() or f"(Email {safe_hash})"
+        msg_name = (fallback_text[:37] + "...") if len(fallback_text) > 40 else fallback_text
+        add_node(
+            {
+                "id": generic_msg_id,
+                "type": "Message",
+                "name": msg_name,
+                "properties": {
+                    "text": fallback_text,
+                    "timestamp": msg["sent_at"],
+                    "message_type": "email",
+                    "protocol": "email",
+                },
+            }
+        )
+
+        # EmailMessage node (holds email-specific attributes)
         add_node(
             {
                 "id": node_id,
@@ -329,31 +355,63 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
                     "in_reply_to": msg.get("in_reply_to"),
                     "is_read": msg["is_read"],
                     "is_starred": msg["is_starred"],
-                    "body_text": msg.get("body_text", ""),
+                    "body_text": body_content,
                 },
             }
         )
 
+        # Composition & Thread connections
+        add_edge(node_id, generic_msg_id, "composed_of")
         add_edge(node_id, mbox_id, "in_mailbox")
         add_edge(node_id, thr_id, "part_of")
+        add_edge(generic_msg_id, thr_id, "part_of")
+
+        # Subject Topic node
+        subj = (msg.get("subject") or "").strip()
+        if subj:
+            top_slug = slugify(subj)[:32]
+            top_hash = hashlib.sha256(subj.encode("utf-8")).hexdigest()[:8]
+            topic_id = f"topic_{top_slug}_{top_hash}"
+            add_node(
+                {
+                    "id": topic_id,
+                    "type": "Topic",
+                    "name": subj,
+                    "properties": {"name": subj},
+                }
+            )
+            add_edge(node_id, topic_id, "has")
+            add_edge(generic_msg_id, topic_id, "has")
 
         # Senders
         for s in msg.get("senders", []):
             s_aid = process_address(s)
             add_edge(node_id, s_aid, "from_sender")
+            add_edge(s_aid, generic_msg_id, "sent")
+            if s_aid in addr_to_person_map:
+                add_edge(addr_to_person_map[s_aid], generic_msg_id, "sent")
 
         # Recipients
         for t in msg.get("to_recipients", []):
             t_aid = process_address(t)
             add_edge(node_id, t_aid, "to_recipient")
+            add_edge(t_aid, generic_msg_id, "received")
+            if t_aid in addr_to_person_map:
+                add_edge(addr_to_person_map[t_aid], generic_msg_id, "received")
 
         for c in msg.get("cc_recipients", []):
             c_aid = process_address(c)
             add_edge(node_id, c_aid, "cc_recipient")
+            add_edge(c_aid, generic_msg_id, "received")
+            if c_aid in addr_to_person_map:
+                add_edge(addr_to_person_map[c_aid], generic_msg_id, "received")
 
         for b in msg.get("bcc_recipients", []):
             b_aid = process_address(b)
             add_edge(node_id, b_aid, "bcc_recipient")
+            add_edge(b_aid, generic_msg_id, "received")
+            if b_aid in addr_to_person_map:
+                add_edge(addr_to_person_map[b_aid], generic_msg_id, "received")
 
     # 2. Second pass: link replies_to
     for msg in messages:
@@ -363,11 +421,15 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
             parent_nid = msg_id_map[parent_mid]
             add_edge(curr_nid, parent_nid, "replies_to")
 
+            curr_gid = generic_msg_id_map[msg["message_id"]]
+            parent_gid = generic_msg_id_map[parent_mid]
+            add_edge(curr_gid, parent_gid, "replies_to")
+
     dataset = {
         "name": "Personal & Professional Emails",
         "description": f"Imported email messages ({len(messages)} items) with sender/recipient connections, mailboxes, threads, and domains.",
         "stream_id": STREAM_ID,
-        "dependencies": ["stream_schema_email_v1"],
+        "dependencies": ["stream_schema_email_v1", "stream_schema_communication_v1"],
         "nodes": nodes,
         "edges": edges,
     }
