@@ -35,7 +35,12 @@
           "valid_until": "datetime (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "valid_until",
+          "quote_date"
+        ]
       }
     },
     {
@@ -61,7 +66,11 @@
           "unit_price": "float (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -86,7 +95,12 @@
           "status": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "expiration_date",
+          "effective_date"
+        ]
       }
     },
     {
@@ -107,7 +121,12 @@
           "signed_at": "datetime (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "signed_at",
+          "created_at"
+        ]
       }
     },
     {
@@ -132,7 +151,12 @@
           "payment_status": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "due_date",
+          "issue_date"
+        ]
       }
     },
     {
@@ -165,7 +189,6 @@
         "stream_id": "stream_schema_contracts_and_proposals_v1"
       }
     },
-
     {
       "id": "rel_fulfills_quote",
       "type": "RelationType",

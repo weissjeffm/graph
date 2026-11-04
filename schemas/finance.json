@@ -33,7 +33,11 @@
           "website": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_finance_v1"
+        "stream_id": "stream_schema_finance_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -58,7 +62,11 @@
           "mask": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_finance_v1"
+        "stream_id": "stream_schema_finance_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -80,7 +88,11 @@
           "derivation_path": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_finance_v1"
+        "stream_id": "stream_schema_finance_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -106,7 +118,11 @@
           "description": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_finance_v1"
+        "stream_id": "stream_schema_finance_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "payment_date"
+        ]
       }
     },
     {

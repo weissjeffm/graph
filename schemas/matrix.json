@@ -31,7 +31,11 @@
           "display_name": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_matrix_v1"
+        "stream_id": "stream_schema_matrix_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     }
   ],
@@ -87,6 +91,24 @@
       "relation": "references",
       "properties": {
         "description": "Schema template: Message references MatrixAddress",
+        "stream_id": "stream_schema_matrix_v1"
+      }
+    },
+    {
+      "source_id": "node_matrix_address",
+      "target_id": "node_message",
+      "relation": "received",
+      "properties": {
+        "description": "Schema template: MatrixAddress received Message",
+        "stream_id": "stream_schema_matrix_v1"
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_topic",
+      "relation": "has",
+      "properties": {
+        "description": "Schema template: Matrix Room ChatSession has Topic",
         "stream_id": "stream_schema_matrix_v1"
       }
     },

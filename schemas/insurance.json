@@ -34,7 +34,12 @@
           "status": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "expiration_date",
+          "effective_date"
+        ]
       }
     },
     {
@@ -59,7 +64,12 @@
           "status": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "end_date",
+          "start_date"
+        ]
       }
     },
     {
@@ -83,7 +93,11 @@
           "description": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -107,7 +121,11 @@
           "phone": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -132,7 +150,11 @@
           "phone": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {

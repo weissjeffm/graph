@@ -6,7 +6,8 @@
   "dependencies": [
     "stream_schema_core_v1",
     "stream_schema_internet_and_web_v1",
-    "stream_schema_people_and_family_v1"
+    "stream_schema_people_and_family_v1",
+    "stream_schema_communication_v1"
   ],
   "nodes": [
     {
@@ -27,7 +28,11 @@
           "display_name": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -53,7 +58,11 @@
           "is_starred": "boolean (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "half_life": 2592000,
+        "date_fields": [
+          "sent_at"
+        ]
       }
     },
     {
@@ -74,7 +83,12 @@
           "last_activity": "datetime (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "half_life": 2592000,
+        "date_fields": [
+          "last_activity",
+          "created_at"
+        ]
       }
     },
     {
@@ -94,7 +108,11 @@
           "unread_count": "integer (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -282,6 +300,60 @@
       "relation": "has_attendee",
       "properties": {
         "description": "Schema template: CalendarEvent has_attendee EmailAddress",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_message",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: EmailMessage is composed_of Message",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_message",
+      "target_id": "node_topic",
+      "relation": "has",
+      "properties": {
+        "description": "Schema template: EmailMessage has Topic (subject)",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_address",
+      "target_id": "node_message",
+      "relation": "sent",
+      "properties": {
+        "description": "Schema template: EmailAddress sent Message",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_email_address",
+      "target_id": "node_message",
+      "relation": "received",
+      "properties": {
+        "description": "Schema template: EmailAddress received Message",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_email_thread",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Message is part_of EmailThread",
+        "stream_id": "stream_schema_email_v1"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_message",
+      "relation": "replies_to",
+      "properties": {
+        "description": "Schema template: Message replies_to earlier Message",
         "stream_id": "stream_schema_email_v1"
       }
     },

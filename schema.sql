@@ -82,7 +82,7 @@ CREATE TRIGGER IF NOT EXISTS trg_nodes_insert AFTER INSERT ON nodes BEGIN
     INSERT INTO nodes_fts (id, type, name, properties) VALUES (new.id, new.type, new.name, new.properties);
 END;
 
-CREATE TRIGGER IF NOT EXISTS trg_nodes_update AFTER UPDATE ON nodes BEGIN
+CREATE TRIGGER IF NOT EXISTS trg_nodes_update AFTER UPDATE OF type, name, properties ON nodes BEGIN
     DELETE FROM nodes_fts WHERE id = old.id;
     INSERT INTO nodes_fts (id, type, name, properties) VALUES (new.id, new.type, new.name, new.properties);
 END;

@@ -13,14 +13,21 @@
       "type": "NodeType",
       "name": "CountryCode",
       "properties": {
-        "aliases": ["CountryDialCode", "ISDCode"],
+        "aliases": [
+          "CountryDialCode",
+          "ISDCode"
+        ],
         "description": "ITU international telephone dial code standard (e.g. +1, +55).",
         "format_string": "$code",
         "fields": {
           "code": "string (required)",
           "plan": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -28,13 +35,21 @@
       "type": "NodeType",
       "name": "AreaCode",
       "properties": {
-        "aliases": ["STDCode", "NPA", "RegionalCode"],
+        "aliases": [
+          "STDCode",
+          "NPA",
+          "RegionalCode"
+        ],
         "description": "Geographic or functional telephone numbering area code (e.g. 212, 415).",
         "format_string": "($code)",
         "fields": {
           "code": "string (required)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -42,14 +57,22 @@
       "type": "NodeType",
       "name": "PhoneNumber",
       "properties": {
-        "aliases": ["Phone", "Telephone", "MSISDN"],
+        "aliases": [
+          "Phone",
+          "Telephone",
+          "MSISDN"
+        ],
         "description": "Subscriber telephone identity line number.",
         "format_string": "$line_number",
         "fields": {
           "line_number": "string (required)",
           "e164": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -57,7 +80,12 @@
       "type": "NodeType",
       "name": "TelecomCarrier",
       "properties": {
-        "aliases": ["Carrier", "Telco", "MobileNetworkOperator", "PhoneCompany"],
+        "aliases": [
+          "Carrier",
+          "Telco",
+          "MobileNetworkOperator",
+          "PhoneCompany"
+        ],
         "description": "Telecommunications service provider or network operator.",
         "format_string": "$name",
         "fields": {
@@ -65,16 +93,23 @@
           "website": "string (optional)",
           "support_phone": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
-
     {
       "id": "rel_reachable_by",
       "type": "RelationType",
       "name": "reachable_by",
       "properties": {
-        "aliases": ["contact_via", "accessible_at", "communicates_through"],
+        "aliases": [
+          "contact_via",
+          "accessible_at",
+          "communicates_through"
+        ],
         "description": "Communication reachability path from an entity to an endpoint.",
         "inverse": "reaches",
         "is_core": true

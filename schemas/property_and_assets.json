@@ -32,7 +32,11 @@
           "description": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "acquisition_date"
+        ]
       }
     },
     {
@@ -60,7 +64,11 @@
           "description": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "acquisition_date"
+        ]
       }
     },
     {
@@ -83,7 +91,11 @@
           "stories": "integer (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "built_year"
+        ]
       }
     },
     {
@@ -106,7 +118,11 @@
           "description": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     }
   ],

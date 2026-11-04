@@ -13,7 +13,12 @@
       "type": "NodeType",
       "name": "Role",
       "properties": {
-        "aliases": ["FunctionalRole", "Duty", "Position", "CapabilityRole"],
+        "aliases": [
+          "FunctionalRole",
+          "Duty",
+          "Position",
+          "CapabilityRole"
+        ],
         "description": "A generic domain role, function, or responsibility that can be assumed by a human, organization, or agent.",
         "format_string": "$name",
         "fields": {
@@ -22,7 +27,11 @@
           "scope": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_agents_and_workflows_v1"
+        "stream_id": "stream_schema_agents_and_workflows_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -30,7 +39,11 @@
       "type": "NodeType",
       "name": "AgentPersona",
       "properties": {
-        "aliases": ["Persona", "AgentProfile", "PromptProfile"],
+        "aliases": [
+          "Persona",
+          "AgentProfile",
+          "PromptProfile"
+        ],
         "description": "An LLM-specific operational persona that realizes a functional Role via specialized system prompts and model preferences.",
         "format_string": "$name",
         "fields": {
@@ -42,7 +55,11 @@
           "tone": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_agents_and_workflows_v1"
+        "stream_id": "stream_schema_agents_and_workflows_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -50,7 +67,11 @@
       "type": "NodeType",
       "name": "Workflow",
       "properties": {
-        "aliases": ["StateMachine", "Process", "Pipeline"],
+        "aliases": [
+          "StateMachine",
+          "Process",
+          "Pipeline"
+        ],
         "description": "A self-describing state machine or cognitive execution pipeline.",
         "format_string": "$name",
         "fields": {
@@ -60,7 +81,11 @@
           "is_default": "boolean (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_agents_and_workflows_v1"
+        "stream_id": "stream_schema_agents_and_workflows_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -68,7 +93,11 @@
       "type": "NodeType",
       "name": "State",
       "properties": {
-        "aliases": ["WorkflowState", "Step", "Stage"],
+        "aliases": [
+          "WorkflowState",
+          "Step",
+          "Stage"
+        ],
         "description": "A discrete state or phase within a Workflow.",
         "format_string": "$name",
         "fields": {
@@ -80,7 +109,11 @@
           "workflow_id": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_agents_and_workflows_v1"
+        "stream_id": "stream_schema_agents_and_workflows_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -88,7 +121,11 @@
       "type": "RelationType",
       "name": "transitions_to",
       "properties": {
-        "aliases": ["leads_to", "next_state", "advances_to"],
+        "aliases": [
+          "leads_to",
+          "next_state",
+          "advances_to"
+        ],
         "description": "Generic state transition edge connecting one State to another with optional conditions.",
         "is_core": true,
         "stream_id": "stream_schema_agents_and_workflows_v1"
@@ -290,91 +327,131 @@
       "source_id": "stream_schema_agents_and_workflows_v1",
       "target_id": "node_role",
       "relation": "defines_type",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "stream_schema_agents_and_workflows_v1",
       "target_id": "node_agent_persona",
       "relation": "defines_type",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "stream_schema_agents_and_workflows_v1",
       "target_id": "node_workflow",
       "relation": "defines_type",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "stream_schema_agents_and_workflows_v1",
       "target_id": "node_state",
       "relation": "defines_type",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "stream_schema_agents_and_workflows_v1",
       "target_id": "rel_transitions_to",
       "relation": "defines_relation",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "persona_executive_assistant",
       "target_id": "role_executive_assistant",
       "relation": "composed_of",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "persona_researcher",
       "target_id": "role_researcher",
       "relation": "composed_of",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "persona_therapist",
       "target_id": "role_therapist",
       "relation": "composed_of",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "persona_writing_partner",
       "target_id": "role_writing_partner",
       "relation": "composed_of",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "persona_security_auditor",
       "target_id": "role_security_auditor",
       "relation": "composed_of",
-      "properties": {"stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "state_grounding",
       "target_id": "state_planning",
       "relation": "transitions_to",
-      "properties": {"condition": "always", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "state_planning",
       "target_id": "state_action",
       "relation": "transitions_to",
-      "properties": {"condition": "needs_tools", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "condition": "needs_tools",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "state_planning",
       "target_id": "state_synthesizing",
       "relation": "transitions_to",
-      "properties": {"condition": "ready", "priority": 2, "stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "condition": "ready",
+        "priority": 2,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "state_action",
       "target_id": "state_fold",
       "relation": "transitions_to",
-      "properties": {"condition": "always", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     },
     {
       "source_id": "state_fold",
       "target_id": "state_planning",
       "relation": "transitions_to",
-      "properties": {"condition": "always", "priority": 1, "stream_id": "stream_schema_agents_and_workflows_v1"}
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     }
   ],
   "queries": [

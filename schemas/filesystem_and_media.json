@@ -26,7 +26,11 @@
           "depth": "integer (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -51,7 +55,12 @@
           "modified_at": "datetime (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "half_life": 864000,
+        "date_fields": [
+          "modified_at",
+          "created_at"
+        ]
       }
     },
     {
@@ -78,7 +87,11 @@
           "caption": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "half_life": 864000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -103,7 +116,11 @@
           "description": "string (optional)"
         },
         "is_core": false,
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "half_life": 864000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {

@@ -28,7 +28,11 @@
           "description": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_calendar_v1"
+        "stream_id": "stream_schema_calendar_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -57,7 +61,12 @@
           "url": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_calendar_v1"
+        "stream_id": "stream_schema_calendar_v1",
+        "half_life": 7776000,
+        "date_fields": [
+          "end_time",
+          "start_time"
+        ]
       }
     },
     {
@@ -77,7 +86,12 @@
           "count": "integer (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_calendar_v1"
+        "stream_id": "stream_schema_calendar_v1",
+        "half_life": 7776000,
+        "date_fields": [
+          "until",
+          "created_at"
+        ]
       }
     },
     {
@@ -207,7 +221,11 @@
           "method": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_calendar_v1"
+        "stream_id": "stream_schema_calendar_v1",
+        "half_life": 7776000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -822,8 +840,13 @@
           "description": "Calculated ISO-8601 occurrence start timestamp"
         }
       },
-      "operates_on": ["CalendarEvent", "RecurrenceRule"],
-      "returns_type": ["CalendarEvent"]
+      "operates_on": [
+        "CalendarEvent",
+        "RecurrenceRule"
+      ],
+      "returns_type": [
+        "CalendarEvent"
+      ]
     }
   ]
 }

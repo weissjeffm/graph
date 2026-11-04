@@ -34,7 +34,11 @@
           "country_code": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -54,7 +58,11 @@
           "street_type": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -74,7 +82,11 @@
           "name": "string (required)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -94,7 +106,11 @@
           "code": "string (required)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -113,7 +129,11 @@
           "name": "string (required)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -134,7 +154,11 @@
           "code": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -154,7 +178,11 @@
           "iso3": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -174,7 +202,11 @@
           "color": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -196,7 +228,11 @@
           "coordinates": "GeoPoint (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -216,7 +252,11 @@
           "name": "string (required)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {

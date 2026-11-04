@@ -13,7 +13,14 @@
       "type": "NodeType",
       "name": "Organization",
       "properties": {
-        "aliases": ["Group", "Company", "Team", "Club", "School", "Institution"],
+        "aliases": [
+          "Group",
+          "Company",
+          "Team",
+          "Club",
+          "School",
+          "Institution"
+        ],
         "description": "A collective group, institution, company, sports club, or team.",
         "format_string": "$name",
         "fields": {
@@ -23,7 +30,11 @@
           "category": "string (optional)",
           "grade": "number (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -31,7 +42,14 @@
       "type": "NodeType",
       "name": "Event",
       "properties": {
-        "aliases": ["Session", "Meeting", "Match", "Practice", "Appointment", "Game"],
+        "aliases": [
+          "Session",
+          "Meeting",
+          "Match",
+          "Practice",
+          "Appointment",
+          "Game"
+        ],
         "description": "A time-bound occurrence, scheduled gathering, practice, or match.",
         "format_string": "$title",
         "fields": {
@@ -45,7 +63,13 @@
           "ticket_price": "Money (optional)",
           "recurring_schedule": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 7776000,
+        "date_fields": [
+          "end_time",
+          "start_time",
+          "date"
+        ]
       }
     },
     {
@@ -53,19 +77,27 @@
       "type": "RelationType",
       "name": "member_of",
       "properties": {
-        "aliases": ["plays_for", "belongs_to", "part_of_team", "attends"],
+        "aliases": [
+          "plays_for",
+          "belongs_to",
+          "part_of_team",
+          "attends"
+        ],
         "description": "Indicates membership or athletic participation in an organization or team.",
         "inverse": "has_member",
         "is_core": true
       }
     },
-
     {
       "id": "rel_located_at",
       "type": "RelationType",
       "name": "located_at",
       "properties": {
-        "aliases": ["at_location", "venue_is", "hosted_at"],
+        "aliases": [
+          "at_location",
+          "venue_is",
+          "hosted_at"
+        ],
         "description": "Spatial connection of an event, match, or facility to a place.",
         "inverse": "location_of",
         "is_core": true
@@ -76,7 +108,10 @@
       "type": "RelationType",
       "name": "occurs_at",
       "properties": {
-        "aliases": ["happens_at", "scheduled_at"],
+        "aliases": [
+          "happens_at",
+          "scheduled_at"
+        ],
         "description": "Associates an event with a time, date, or schedule.",
         "inverse": "occurrence_of",
         "is_core": true
@@ -87,7 +122,11 @@
       "type": "RelationType",
       "name": "participant",
       "properties": {
-        "aliases": ["attends", "involved_in", "player_in"],
+        "aliases": [
+          "attends",
+          "involved_in",
+          "player_in"
+        ],
         "description": "Associates an event or match with an active athlete or person participant.",
         "inverse": "participates_in",
         "is_core": true

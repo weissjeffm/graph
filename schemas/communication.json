@@ -14,13 +14,21 @@
       "type": "NodeType",
       "name": "Service",
       "properties": {
-        "aliases": ["Platform", "MessagingPlatform", "Network"],
+        "aliases": [
+          "Platform",
+          "MessagingPlatform",
+          "Network"
+        ],
         "description": "Communication service or platform hosting conversations.",
         "format_string": "$name",
         "fields": {
           "name": "string (required)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -28,7 +36,11 @@
       "type": "NodeType",
       "name": "ChatSession",
       "properties": {
-        "aliases": ["Conversation", "Thread", "MessageHistory"],
+        "aliases": [
+          "Conversation",
+          "Thread",
+          "MessageHistory"
+        ],
         "description": "A communication thread (e.g. WhatsApp, Signal, email chain) holding ordered messages.",
         "format_string": "$title",
         "fields": {
@@ -40,7 +52,12 @@
           "messages": "JSON (optional)",
           "summary": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 2592000,
+        "date_fields": [
+          "date",
+          "created_at"
+        ]
       }
     },
     {
@@ -48,7 +65,10 @@
       "type": "NodeType",
       "name": "Message",
       "properties": {
-        "aliases": ["ChatMessage", "CommunicationEntry"],
+        "aliases": [
+          "ChatMessage",
+          "CommunicationEntry"
+        ],
         "description": "An individual chat message or communication entry.",
         "format_string": "$text",
         "fields": {
@@ -57,7 +77,12 @@
           "message_type": "string (optional)",
           "raw_vcard": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 2592000,
+        "date_fields": [
+          "timestamp",
+          "date"
+        ]
       }
     },
     {
@@ -65,7 +90,10 @@
       "type": "NodeType",
       "name": "MediaAttachment",
       "properties": {
-        "aliases": ["Attachment", "MediaFile"],
+        "aliases": [
+          "Attachment",
+          "MediaFile"
+        ],
         "description": "Media asset or document file attached to a message.",
         "format_string": "$filename",
         "fields": {
@@ -73,7 +101,33 @@
           "mime_type": "string (optional)",
           "file_path": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 864000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "node_topic",
+      "type": "NodeType",
+      "name": "Topic",
+      "properties": {
+        "aliases": [
+          "Subject",
+          "ConversationTopic",
+          "RoomTopic"
+        ],
+        "description": "Subject matter, conversational topic, or room topic header.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)"
+        },
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -81,7 +135,10 @@
       "type": "RelationType",
       "name": "hosted_by",
       "properties": {
-        "aliases": ["on_service", "runs_on"],
+        "aliases": [
+          "on_service",
+          "runs_on"
+        ],
         "description": "Indicates hosting of a conversation by a communication service.",
         "inverse": "hosts",
         "is_core": true
@@ -94,6 +151,20 @@
       "properties": {
         "description": "Indicates a person or agent dispatched a message.",
         "inverse": "sent_by",
+        "is_core": true
+      }
+    },
+    {
+      "id": "rel_received",
+      "type": "RelationType",
+      "name": "received",
+      "properties": {
+        "aliases": [
+          "received_message",
+          "got"
+        ],
+        "description": "Indicates a person or communication endpoint received a message.",
+        "inverse": "received_by",
         "is_core": true
       }
     },
@@ -282,6 +353,39 @@
         "name": "filename",
         "required": true
       }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_message",
+      "relation": "received",
+      "properties": {
+        "description": "Schema template: Person received Message"
+      }
+    },
+    {
+      "source_id": "node_chat_session",
+      "target_id": "node_topic",
+      "relation": "has",
+      "properties": {
+        "description": "Schema template: ChatSession has Topic"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_topic",
+      "relation": "has",
+      "properties": {
+        "description": "Schema template: Message has Topic"
+      }
+    },
+    {
+      "source_id": "node_topic",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "name",
+        "required": true
+      }
     }
   ],
   "queries": [
@@ -318,6 +422,45 @@
       "description": "Find chat sessions and their host service platforms.",
       "params": {},
       "cypher": "MATCH (c:ChatSession)-[:hosted_by]->(s:Service)\nRETURN c.name AS chat, s.name AS platform"
+    },
+    {
+      "id": "query_messages_by_person",
+      "name": "Messages Sent by Person Across All Protocols",
+      "description": "Find all messages sent by a person across any medium (chat, email, matrix).",
+      "params": {
+        "name": {
+          "type": "string",
+          "default": "Jeff Weiss",
+          "description": "Person name to find messages for"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:sent]->(m:Message)\nWHERE p.name CONTAINS $name\nRETURN p.name AS sender, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
+    },
+    {
+      "id": "query_messages_received_by_person",
+      "name": "Messages Received by Person Across All Protocols",
+      "description": "Find all messages received by a person across any medium.",
+      "params": {
+        "name": {
+          "type": "string",
+          "default": "Jeff Weiss",
+          "description": "Person name to find received messages for"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:received]->(m:Message)\nWHERE p.name CONTAINS $name\nRETURN p.name AS recipient, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
+    },
+    {
+      "id": "query_messages_search_all",
+      "name": "Universal Message Keyword Search",
+      "description": "Search message text across all communication channels.",
+      "params": {
+        "keyword": {
+          "type": "string",
+          "default": "practice",
+          "description": "Keyword to search in message text"
+        }
+      },
+      "cypher": "MATCH (p:Person)-[:sent]->(m:Message)\nWHERE m.text CONTAINS $keyword\nRETURN p.name AS sender, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
     }
   ]
 }

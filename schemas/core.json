@@ -236,6 +236,20 @@
       }
     },
     {
+      "id": "rel_has",
+      "type": "RelationType",
+      "name": "has",
+      "properties": {
+        "aliases": [
+          "possesses",
+          "has_feature",
+          "has_attribute"
+        ],
+        "description": "Universal possessive or associative relationship where the target entity type specifies the meaning (e.g. Message has Topic, Event has Reminder).",
+        "is_core": true
+      }
+    },
+    {
       "id": "rel_owns",
       "type": "RelationType",
       "name": "owns",
@@ -388,7 +402,9 @@
       "name": "List",
       "properties": {
         "is_generic": true,
-        "type_params": ["Item"],
+        "type_params": [
+          "Item"
+        ],
         "description": "Generic ordered sequence container of Item elements.",
         "is_core": true
       }
@@ -399,7 +415,9 @@
       "name": "Set",
       "properties": {
         "is_generic": true,
-        "type_params": ["Item"],
+        "type_params": [
+          "Item"
+        ],
         "description": "Generic unique collection container of Item elements.",
         "is_core": true
       }
@@ -410,7 +428,10 @@
       "name": "Map",
       "properties": {
         "is_generic": true,
-        "type_params": ["Key", "Value"],
+        "type_params": [
+          "Key",
+          "Value"
+        ],
         "description": "Generic key-value associative mapping container.",
         "is_core": true
       }
@@ -537,7 +558,12 @@
       "type": "NodeType",
       "name": "Concept",
       "properties": {
-        "aliases": ["Topic", "Category", "Tag", "Subject"],
+        "aliases": [
+          "Topic",
+          "Category",
+          "Tag",
+          "Subject"
+        ],
         "description": "An abstract classification, topic, or subject category.",
         "format_string": "$name",
         "fields": {
@@ -546,7 +572,11 @@
           "severity": "string (optional)",
           "description": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -554,7 +584,14 @@
       "type": "NodeType",
       "name": "Document",
       "properties": {
-        "aliases": ["File", "PDF", "Form", "Note", "Article", "Receipt"],
+        "aliases": [
+          "File",
+          "PDF",
+          "Form",
+          "Note",
+          "Article",
+          "Receipt"
+        ],
         "description": "A source artifact, file, or informational record.",
         "format_string": "$title",
         "fields": {
@@ -566,7 +603,11 @@
           "file_path": "string (optional)",
           "mime_type": "string (optional)"
         },
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -574,10 +615,18 @@
       "type": "NodeType",
       "name": "Dataset",
       "properties": {
-        "aliases": ["Table", "Spreadsheet", "Ledger"],
+        "aliases": [
+          "Table",
+          "Spreadsheet",
+          "Ledger"
+        ],
         "description": "A tabular dataset container holding rows/records.",
         "format_string": "$name",
-        "is_core": true
+        "is_core": true,
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -621,7 +670,10 @@
       "name": "TimeInterval",
       "properties": {
         "primitive": false,
-        "aliases": ["Interval", "Duration"],
+        "aliases": [
+          "Interval",
+          "Duration"
+        ],
         "description": "A temporal interval composed of a scalar amount and its TimeUnit.",
         "format_string": "$amount $unit",
         "fields": {

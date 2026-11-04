@@ -24,7 +24,11 @@
           "tld_type": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -46,7 +50,12 @@
           "expires_at": "datetime (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "expires_at",
+          "registered_at"
+        ]
       }
     },
     {
@@ -67,7 +76,11 @@
           "description": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -90,7 +103,12 @@
           "published_at": "datetime (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "half_life": 1209600,
+        "date_fields": [
+          "published_at",
+          "created_at"
+        ]
       }
     },
     {
