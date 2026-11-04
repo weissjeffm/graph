@@ -5,8 +5,10 @@ __pycache__/
 *.db-wal
 *.db-shm
 graph.db
+graph.db.*
 test_graph.db
 *.bak
+*.backup*
 *.db.bootstrap
 *.sqlite3*
 whatsapp_session*
