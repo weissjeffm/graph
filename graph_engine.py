@@ -1238,11 +1238,10 @@ class GraphEngine:
         return {"nodes": 0, "edges": 0}
 
     def refresh_relation_cache(self):
-        """Caches registered RelationType names, symmetric flags, declared inverses, and aliases."""
+        """Caches registered RelationType names, symmetric flags, and declared inverses."""
         self._registered_relations_cache = set()
         self._symmetric_cache = set()
         self._inverses_cache = {}
-        self._aliases_cache = {}
         try:
             sql = "SELECT name, properties FROM nodes WHERE type IN ('RelationType', 'DerivedRelation');"
             rows = self.conn.execute(sql).fetchall()
@@ -1255,11 +1254,6 @@ class GraphEngine:
                 inv = props.get("inverse")
                 if inv and isinstance(inv, str):
                     self._inverses_cache[inv] = name
-                aliases = props.get("aliases", [])
-                if isinstance(aliases, list):
-                    for a in aliases:
-                        if isinstance(a, str):
-                            self._aliases_cache[a] = name
         except sqlite3.OperationalError:
             pass
 
@@ -1268,12 +1262,6 @@ class GraphEngine:
         if not hasattr(self, "_inverses_cache") or not self._inverses_cache:
             self.refresh_relation_cache()
         return dict(self._inverses_cache)
-
-    def get_aliases_map(self) -> Dict[str, str]:
-        """Returns mapping from relation aliases to their canonical stored relation names."""
-        if not hasattr(self, "_aliases_cache") or not self._aliases_cache:
-            self.refresh_relation_cache()
-        return dict(self._aliases_cache)
 
     def is_registered_relation(self, relation: str) -> bool:
         """Checks whether a relation name is formally declared in the schema or as an inverse."""
@@ -2087,7 +2075,6 @@ class GraphEngine:
             inverses_map=self.get_inverses_map(),
             path_summaries=self.get_path_summaries(),
             function_resolver=self.get_query_function_by_name,
-            aliases_map=self.get_aliases_map(),
         )
 
     def validate_cypher(self, cypher_query: str) -> List[str]:
@@ -2126,11 +2113,10 @@ class GraphEngine:
                 sug = f" Did you mean '{close[0]}'?" if close else ""
                 errors.append(f"Unknown Node label '{label}' on variable '{var}'.{sug}")
 
-        # 3. Check Edge relationships against registered schema types, inverses, and aliases
+        # 3. Check Edge relationships against registered schema types and inverses
         known_relations = (
             set(vocab.get("edge_relations", []))
             | set(self.get_inverses_map().keys())
-            | set(self.get_aliases_map().keys())
         )
         for path in ast.paths + ast.creates + ast.merges:
             for elem in path:
@@ -2138,9 +2124,17 @@ class GraphEngine:
                     rels = [r.strip() for r in elem.relation.split("|") if r.strip()]
                     for r in rels:
                         if r not in known_relations:
-                            close = difflib.get_close_matches(r, list(known_relations))
-                            sug = f" Did you mean '{close[0]}'?" if close else ""
-                            errors.append(f"Unknown relationship type ':{r}'.{sug}")
+                            stem = r.replace("_message", "")
+                            if stem in known_relations:
+                                close = [stem]
+                            else:
+                                close = difflib.get_close_matches(r, list(known_relations), n=3, cutoff=0.4)
+                                if not close:
+                                    close = [k for k in known_relations if k in r or r in k][:3]
+                            sug = f" Did you mean ':{close[0]}'?" if close else ""
+                            errors.append(
+                                f"Unknown relationship type ':{r}'.{sug} Check the schema for valid relation names."
+                            )
 
         # 4. Collect all property dereferences (var.property)
         text_chunks = [

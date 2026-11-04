@@ -149,10 +149,6 @@
       "type": "RelationType",
       "name": "sent",
       "properties": {
-        "aliases": [
-          "sent_message",
-          "dispatched"
-        ],
         "description": "Indicates a person or agent dispatched a message.",
         "inverse": "sent_by",
         "is_core": true

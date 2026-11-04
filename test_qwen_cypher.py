@@ -93,9 +93,13 @@ SCHEMA_GUIDE = """Database Schema Reference:
   - (:EmailAddress {id, address, display_name})
   - (:PostalAddress {id, street_line1, address_type})
   - (:CalendarEvent {id, title, start_time, end_time, summary})
+  - (:Message {id, text, timestamp, protocol, message_type})
   - (:City {id, name}), (:StateOrProvince {id, name}), (:Country {id, name})
 
 - Relationships:
+  - Communication:
+    - (p:Person)-[:sent]->(m:Message)
+    - (p:Person)-[:received]->(m:Message)
   - Reachability:
     - (p:Person)-[:reachable_by]->(c:PhoneNumber | EmailAddress)
     - (p:Person)-[:has_address]->(a:PostalAddress)

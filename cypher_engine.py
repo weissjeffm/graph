@@ -674,9 +674,8 @@ class CypherResult:
         return f"<CypherResult columns={self.columns} count={len(self.rows)} time={self.execution_time_ms:.2f}ms>"
 
 class CypherCompiler:
-    def __init__(self, inverses_map: Optional[Dict[str, str]] = None, aliases_map: Optional[Dict[str, str]] = None):
+    def __init__(self, inverses_map: Optional[Dict[str, str]] = None):
         self.inverses_map = inverses_map or {}
-        self.aliases_map = aliases_map or {}
         self.node_var_count = 0
         self.edge_var_count = 0
 
@@ -800,11 +799,8 @@ class CypherCompiler:
                         join_clauses.append(f"JOIN nodes AS n_{curr_node.var}")
                     joined_nodes.add(curr_node.var)
 
-                # Check for relation aliases (e.g. sent_message -> sent)
                 edge_rel = edge.relation
                 edge_dir = edge.direction
-                if edge_rel and "|" not in edge_rel and edge_rel in self.aliases_map:
-                    edge_rel = self.aliases_map[edge_rel]
 
                 # Check for inverse relation alias
                 if edge_rel and "|" not in edge_rel and edge_rel in self.inverses_map:
@@ -3027,7 +3023,6 @@ def execute_cypher(
     inverses_map: Optional[Dict[str, str]] = None,
     path_summaries: Optional[List[Dict[str, Any]]] = None,
     function_resolver=None,
-    aliases_map: Optional[Dict[str, str]] = None,
 ) -> CypherResult:
     start_time = time.perf_counter()
 
@@ -3346,7 +3341,7 @@ def execute_cypher(
             function_resolver=function_resolver,
         )
 
-    compiler = CypherCompiler(inverses_map=inverses_map, aliases_map=aliases_map)
+    compiler = CypherCompiler(inverses_map=inverses_map)
     sql, meta = compiler.compile(ast)
 
     # 3. Execute
@@ -3624,13 +3619,13 @@ def execute_cypher(
     )
 
 
-def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None, params: Optional[dict] = None, aliases_map: Optional[Dict[str, str]] = None) -> str:
+def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None, params: Optional[dict] = None) -> str:
     """Compiles a Cypher query string into an executable SQLite SQL string."""
     expanded = substitute_cypher_params(cypher_query, params)
     if expand_macros and macro_expander:
         expanded = macro_expander(expanded)
     ast = parse_cypher(expanded)
-    compiler = CypherCompiler(inverses_map=inverses_map, aliases_map=aliases_map)
+    compiler = CypherCompiler(inverses_map=inverses_map)
     sql, _ = compiler.compile(ast)
     return sql
 
