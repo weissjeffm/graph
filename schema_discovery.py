@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""
+schema_discovery.py: Dynamic, Multi-Round Schema Discovery and Evaluation for Text2Cypher.
+
+Searches candidate schema types (NodeType, RelationType, QueryFunction) from graph.db
+using deterministic keyword & alias matching, evaluates sufficiency using an LLM
+evaluator ("Is This It?"), and resolves connecting template edges and property
+definitions from the database.
+"""
+
+from dataclasses import dataclass, field
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
+# ANSI styling
+BOLD = "\033[1m"
+CYAN = "\033[96m"
+GREEN = "\033[92m"
+YELLOW = "\033[93m"
+MAGENTA = "\033[95m"
+DIM = "\033[2m"
+RED = "\033[91m"
+RESET = "\033[0m"
+
+STOPWORDS = {
+    'how', 'many', 'what', 'who', 'whom', 'whose', 'where', 'when', 'why', 'which',
+    'is', 'are', 'was', 'were', 'be', 'been', 'being', 'do', 'does', 'did', 'done',
+    'can', 'could', 'would', 'should', 'will', 'shall', 'may', 'might', 'must',
+    'tell', 'me', 'us', 'please', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'about',
+    'my', 'our', 'your', 'his', 'her', 'their', 'its', 'the', 'a', 'an', 'and', 'or',
+    'that', 'this', 'these', 'those', 'show', 'find', 'list', 'get', 'give', 'everyone',
+    'someone', 'anyone', 'all', 'any', 'some', 'not', 'no', 'none', 'contain', 'contains',
+    'have', 'has', 'had', 'having', 'there', 'here', 'from', 'by', 'into', 'out',
+    'doesn', 'didn', 'don', 'won', 'wasn', 'weren', 'hasn', 'haven', 'hadn',
+    'shouldn', 'wouldn', 'couldn', 'isn', 'aren'
+}
+
+
+@dataclass
+class SchemaCandidate:
+    id: str
+    meta_type: str  # 'NodeType', 'RelationType', 'QueryFunction'
+    name: str
+    description: str
+    stream_id: str
+    aliases: List[str] = field(default_factory=list)
+    fields: Dict[str, str] = field(default_factory=dict)
+    inverse: Optional[str] = None
+    params: Dict[str, Any] = field(default_factory=dict)
+    score: int = 0
+
+
+@dataclass
+class EvaluationResult:
+    status: str  # 'SUFFICIENT', 'INSUFFICIENT', 'NO_HELP'
+    reason: str
+    useful_types: List[str] = field(default_factory=list)
+    missing_concepts: List[str] = field(default_factory=list)
+    suggested_keywords: List[str] = field(default_factory=list)
+
+
+@dataclass
+class DiscoveredSchema:
+    query: str
+    status: str
+    node_types: Dict[str, Dict[str, Any]]
+    template_edges: List[Dict[str, str]]
+    query_functions: Dict[str, Dict[str, Any]]
+    approved_relations: Set[str]
+    rounds_executed: int
+    evaluations: List[Dict[str, Any]]
+    schema_guide: str = ""
+
+
+def get_stems(word: str) -> List[str]:
+    """Return common English inflectional stems for word."""
+    stems = [word]
+    if word.endswith('ies') and len(word) > 4:
+        stems.append(word[:-3] + 'y')
+    elif word.endswith('es') and len(word) > 4:
+        stems.append(word[:-1])  # messages -> message
+        stems.append(word[:-2])  # boxes -> box
+    elif word.endswith('s') and not word.endswith('ss') and len(word) > 3:
+        stems.append(word[:-1])  # contacts -> contact
+    elif word.endswith('ing') and len(word) > 5:
+        stems.append(word[:-3])
+        stems.append(word[:-3] + 'e')
+    return list(dict.fromkeys(stems))
+
+
+def extract_keywords(query: str) -> List[str]:
+    """Extract search terms and stems from user query, excluding stopwords."""
+    raw_tokens = re.findall(r"\b[a-zA-Z0-9_-]+\b", query)
+    keywords: List[str] = []
+    for token in raw_tokens:
+        tl = token.lower()
+        if tl not in STOPWORDS and len(tl) >= 2:
+            for s in get_stems(tl):
+                if s not in keywords:
+                    keywords.append(s)
+
+    # Preserve explicit quoted phrases
+    for m in re.finditer(r'"([^"]+)"', query):
+        phrase = m.group(1).strip().lower()
+        if phrase and phrase not in keywords:
+            keywords.append(phrase)
+
+    return keywords
+
+
+class SchemaDiscoverer:
+    def __init__(self, conn: sqlite3.Connection, llm_caller: Callable[..., str]):
+        self.conn = conn
+        self.llm_caller = llm_caller
+
+    def search_candidate_types(self, keywords: List[str], limit_per_keyword: int = 6) -> List[SchemaCandidate]:
+        """Deterministic search on NodeType, RelationType, and QueryFunction."""
+        found: Dict[str, SchemaCandidate] = {}
+
+        for kw in keywords:
+            if not kw or len(kw) < 2 or kw in STOPWORDS:
+                continue
+
+            sql = """
+            SELECT id, type, name, properties
+            FROM nodes
+            WHERE type IN ('NodeType', 'RelationType', 'QueryFunction')
+              AND (
+                lower(name) = ?
+                OR json_extract(properties, '$.aliases') LIKE ?
+                OR lower(name) LIKE ?
+                OR json_extract(properties, '$.description') LIKE ?
+              )
+            LIMIT ?;
+            """
+            for row in self.conn.execute(sql, (kw, f'%"%{kw}%"%', f'%{kw}%', f'%{kw}%', limit_per_keyword)).fetchall():
+                node_id, meta_type, name, props_raw = row
+                props = json.loads(props_raw or '{}')
+                aliases = [str(a).lower() for a in props.get('aliases', [])]
+                name_lower = name.lower()
+
+                # Calculate ranking score
+                score = 30
+                if name_lower == kw:
+                    score = 100
+                elif any(kw == a for a in aliases):
+                    score = 85
+                elif kw in name_lower:
+                    score = 70
+                elif any(kw in a for a in aliases):
+                    score = 55
+                elif kw in props.get('description', '').lower():
+                    score = 40
+
+                if name not in found or score > found[name].score:
+                    found[name] = SchemaCandidate(
+                        id=node_id,
+                        meta_type=meta_type,
+                        name=name,
+                        description=props.get('description', '').strip(),
+                        stream_id=props.get('stream_id', ''),
+                        aliases=props.get('aliases', []),
+                        fields=props.get('fields', {}) if isinstance(props.get('fields'), dict) else {},
+                        inverse=props.get('inverse'),
+                        params=props.get('params', {}) if isinstance(props.get('params'), dict) else {},
+                        score=score
+                    )
+
+        # Sort by score descending
+        return sorted(found.values(), key=lambda c: c.score, reverse=True)
+
+    def evaluate_candidate_schema(
+        self,
+        query: str,
+        retained: Dict[str, SchemaCandidate],
+        new_candidates: List[SchemaCandidate],
+        missing_concepts: List[str]
+    ) -> EvaluationResult:
+        """Evaluate candidate schema types with LLM ("Is This It?")."""
+        eval_system_prompt = """You are a database schema evaluator for an openCypher property graph database.
+Your job is to evaluate whether a set of candidate schema types (NodeTypes, RelationTypes, and QueryFunctions) is sufficient to answer a user's question.
+
+Respond ONLY with a valid JSON object in this format:
+{
+  "status": "SUFFICIENT" | "INSUFFICIENT" | "NO_HELP",
+  "reason": "brief 1-2 sentence explanation",
+  "useful_types": ["exact names of candidate types, relations, or functions that are relevant and MUST be kept"],
+  "missing_concepts": ["brief list of concepts or relationships still needed to answer the question if not SUFFICIENT"],
+  "suggested_keywords": ["1-3 search keywords to find the missing schema types in the database in the next round"]
+}
+
+Status Definitions:
+- SUFFICIENT: The approved types provide all necessary entities, relationships, or callable functions to fully construct an openCypher query or procedure call answering the question.
+- INSUFFICIENT: Some candidate types are useful and should be kept, but essential entities, relationships, or properties are still missing.
+- NO_HELP: None of the new candidates in this round are relevant to the user question. Discard all new candidates.
+
+CRITICAL COMPLETENESS RULE:
+For queries involving an actor/subject and an item/attribute (e.g. 'who sent messages', 'contacts with phone number', 'events attended by person'), SUFFICIENT requires BOTH the subject node type (e.g. Person), the item/attribute node type (e.g. Message or PhoneNumber), and their connecting relationship (e.g. sent, reachable_by). If the subject node type is missing, you MUST return INSUFFICIENT and ask for it.
+"""
+
+        retained_str = ""
+        if retained:
+            lines = [f"- [{c.meta_type}] {c.name}: {c.description}" for c in retained.values()]
+            retained_str = "Approved Types Retained From Prior Rounds:\n" + "\n".join(lines) + "\n\n"
+
+        if new_candidates:
+            lines = [f"- [{c.meta_type}] {c.name}: {c.description}" for c in new_candidates]
+            candidates_str = "New Candidates Discovered in This Round:\n" + "\n".join(lines)
+        else:
+            candidates_str = "No database schema types directly matched the search tokens.\nPlease suggest 2-3 formal conceptual keywords or domain synonyms to search for."
+
+        missing_str = ""
+        if missing_concepts:
+            missing_str = "Still Missing From Previous Round: " + ", ".join(missing_concepts) + "\n\n"
+
+        user_prompt = f"""User Question: {query}
+
+{retained_str}{missing_str}{candidates_str}
+"""
+
+        raw_resp = self.llm_caller([
+            {"role": "system", "content": eval_system_prompt},
+            {"role": "user", "content": user_prompt}
+        ], temperature=0.0, max_tokens=1024)
+
+        # Parse JSON from response
+        cleaned = raw_resp.strip()
+        m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
+        if m:
+            cleaned = m.group(1).strip()
+        else:
+            m2 = re.search(r"(\{.*\})", cleaned, re.DOTALL)
+            if m2:
+                cleaned = m2.group(1).strip()
+
+        try:
+            data = json.loads(cleaned)
+        except Exception:
+            return EvaluationResult(
+                status="INSUFFICIENT",
+                reason=f"Failed to parse LLM JSON: {raw_resp[:80]}",
+                useful_types=[],
+                missing_concepts=["parsing error"],
+                suggested_keywords=["person", "relation"]
+            )
+
+        status = str(data.get("status", "INSUFFICIENT")).upper().strip()
+        if status not in ("SUFFICIENT", "INSUFFICIENT", "NO_HELP"):
+            status = "INSUFFICIENT"
+
+        return EvaluationResult(
+            status=status,
+            reason=str(data.get("reason", "")),
+            useful_types=data.get("useful_types", []) or [],
+            missing_concepts=data.get("missing_concepts", []) or [],
+            suggested_keywords=data.get("suggested_keywords", []) or []
+        )
+
+    def resolve_grounded_schema(
+        self,
+        query: str,
+        approved_candidates: Dict[str, SchemaCandidate],
+        evaluations: List[Dict[str, Any]],
+        rounds: int
+    ) -> DiscoveredSchema:
+        """Pull connecting template edges and property fields from graph.db for approved types."""
+        approved_node_names = [c.name for c in approved_candidates.values() if c.meta_type == 'NodeType']
+        approved_relations = {c.name for c in approved_candidates.values() if c.meta_type == 'RelationType'}
+        query_functions = {c.id: {"name": c.name, "description": c.description, "params": c.params}
+                           for c in approved_candidates.values() if c.meta_type == 'QueryFunction'}
+
+        # 1. Expand node types if approved_relations has template edges connecting to known nodes
+        if approved_relations and approved_node_names:
+            r_placeholders = ','.join('?' for _ in approved_relations)
+            n_placeholders = ','.join('?' for _ in approved_node_names)
+            sql_rel = f"""
+            SELECT n1.name, e.relation, n2.name, json_extract(e.properties, '$.description')
+            FROM edges e
+            JOIN nodes n1 ON e.source_id = n1.id
+            JOIN nodes n2 ON e.target_id = n2.id
+            WHERE n1.type = 'NodeType' AND n2.type = 'NodeType'
+              AND e.relation IN ({r_placeholders})
+              AND (n1.name IN ({n_placeholders}) OR n2.name IN ({n_placeholders}))
+            """
+            for row in self.conn.execute(sql_rel, list(approved_relations) + approved_node_names + approved_node_names).fetchall():
+                for endpoint in (row[0], row[2]):
+                    if endpoint not in approved_node_names:
+                        approved_node_names.append(endpoint)
+
+        # 2. Fetch exact node properties & descriptions
+        node_types: Dict[str, Dict[str, Any]] = {}
+        if approved_node_names:
+            placeholders = ','.join('?' for _ in approved_node_names)
+            sql = f"""
+            SELECT name, properties
+            FROM nodes
+            WHERE type = 'NodeType' AND name IN ({placeholders})
+            """
+            for row in self.conn.execute(sql, approved_node_names).fetchall():
+                props = json.loads(row[1] or '{}')
+                fields_dict = props.get('fields', {})
+                field_names = list(fields_dict.keys()) if isinstance(fields_dict, dict) else []
+                # Ensure essential fields like name and id are represented
+                if 'name' not in field_names:
+                    field_names.append('name')
+                if 'id' not in field_names:
+                    field_names.insert(0, 'id')
+
+                node_types[row[0]] = {
+                    'description': props.get('description', ''),
+                    'fields': field_names,
+                    'stream_id': props.get('stream_id', '')
+                }
+
+        # 3. Fetch template edges connecting the approved node types
+        template_edges: List[Dict[str, str]] = []
+        if approved_node_names:
+            placeholders = ','.join('?' for _ in approved_node_names)
+            sql = f"""
+            SELECT n1.name, e.relation, n2.name, json_extract(e.properties, '$.description')
+            FROM edges e
+            JOIN nodes n1 ON e.source_id = n1.id
+            JOIN nodes n2 ON e.target_id = n2.id
+            WHERE n1.type = 'NodeType' AND n2.type = 'NodeType'
+              AND n1.name IN ({placeholders})
+              AND n2.name IN ({placeholders})
+            """
+            for row in self.conn.execute(sql, approved_node_names + approved_node_names).fetchall():
+                template_edges.append({
+                    'source': row[0],
+                    'relation': row[1],
+                    'target': row[2],
+                    'description': row[3] or ''
+                })
+                approved_relations.add(row[1])
+
+        # 3. Build formatted schema guide for Cypher generation prompt
+        guide_lines = ["Database Schema Reference (Resolved for Query):"]
+        if node_types:
+            guide_lines.append("- Node Types & Properties:")
+            for nt_name, nt_info in node_types.items():
+                fields_str = ", ".join(nt_info['fields'])
+                guide_lines.append(f"  - (:{nt_name} {{{fields_str}}}) — {nt_info['description']}")
+
+        if template_edges:
+            guide_lines.append("\n- Allowed Template Relationships:")
+            for te in template_edges:
+                guide_lines.append(f"  - (:{te['source']})-[:{te['relation']}]->(:{te['target']})")
+
+        if query_functions:
+            guide_lines.append("\n- Callable Procedures:")
+            for fn_id, fn_info in query_functions.items():
+                params_sig = ", ".join(f"{k}='...'" for k in fn_info['params'].keys())
+                guide_lines.append(f"  - CALL {fn_id}({params_sig}) YIELD * — {fn_info['description']}")
+
+        # Cypher construction rules
+        guide_lines.append("""
+Rules:
+1. Output ONLY the openCypher query or procedure call inside a ```cypher ... ``` code block.
+2. Rely strictly on the allowed Node Types, Properties, and Template Relationships listed above.
+3. If counting results from a procedure or query, invoke procedures directly and aggregate at the end (e.g. CALL query_family_cousins(first_name='Jeff') YIELD * RETURN count(*) AS first_cousin_count). Do NOT use CALL { ... } subqueries.
+4. If the user's question implies a single entity (e.g. Joanne), ALWAYS include the subject entity's identifier/name (e.g. p.id, p.name) in the RETURN clause.
+5. Use OPTIONAL MATCH for downstream hops so candidate entities lacking relationships are not silently filtered out.
+6. Use collect(DISTINCT ...) for multi-valued aggregations like parents or siblings.
+7. Kinship paths: to find how two people are related, query variable-length kinship paths:
+   MATCH p = (a:Person {name: '...'})-[:child_of|parent_of|spouse_of*1..3]-(b:Person {name: '...'})
+   RETURN p.summary, p.path
+   (p.summary returns genealogical relationship titles like 'sister', 'brother', 'aunt', '1st_cousin').
+""")
+
+        schema_guide = "\n".join(guide_lines)
+
+        return DiscoveredSchema(
+            query=query,
+            status="SUFFICIENT",
+            node_types=node_types,
+            template_edges=template_edges,
+            query_functions=query_functions,
+            approved_relations=approved_relations,
+            rounds_executed=rounds,
+            evaluations=evaluations,
+            schema_guide=schema_guide
+        )
+
+    def discover_schema(self, query: str, max_rounds: int = 3, verbose: bool = True) -> DiscoveredSchema:
+        """Run the multi-round discovery and 'Is This It?' evaluation loop."""
+        if verbose:
+            print(f"\n{BOLD}{MAGENTA}[Schema Discovery Loop]{RESET}")
+
+        retained: Dict[str, SchemaCandidate] = {}
+        attempted_keywords: Set[str] = set()
+        evaluation_history: List[Dict[str, Any]] = []
+        missing_concepts: List[str] = []
+
+        current_keywords = extract_keywords(query)
+
+        final_status = "INSUFFICIENT"
+        for round_idx in range(1, max_rounds + 1):
+            t_round_start = time.time()
+            if verbose:
+                print(f"  {BOLD}Round {round_idx}/{max_rounds}{RESET} (Keywords: {current_keywords})")
+
+            # Mark keywords as attempted
+            for kw in current_keywords:
+                attempted_keywords.add(kw.lower())
+
+            # 1. Deterministic search for candidates
+            raw_candidates = self.search_candidate_types(current_keywords)
+            # Filter out candidates already retained
+            new_candidates = [c for c in raw_candidates if c.name not in retained][:8]
+
+            if verbose:
+                if new_candidates:
+                    print(f"    Found {len(new_candidates)} candidate(s): {', '.join(f'[{c.meta_type}] {c.name}' for c in new_candidates)}")
+                else:
+                    print(f"    {YELLOW}No direct candidate matches found for keywords.{RESET}")
+
+            # 2. Evaluate sufficiency ("Is This It?")
+            eval_res = self.evaluate_candidate_schema(query, retained, new_candidates, missing_concepts)
+            t_eval = time.time() - t_round_start
+            final_status = eval_res.status
+
+            eval_record = {
+                "round": round_idx,
+                "keywords": list(current_keywords),
+                "status": eval_res.status,
+                "reason": eval_res.reason,
+                "useful_types": eval_res.useful_types,
+                "missing_concepts": eval_res.missing_concepts,
+                "suggested_keywords": eval_res.suggested_keywords,
+                "latency_sec": round(t_eval, 2)
+            }
+            evaluation_history.append(eval_record)
+
+            if verbose:
+                status_color = GREEN if eval_res.status == "SUFFICIENT" else (YELLOW if eval_res.status == "INSUFFICIENT" else RED)
+                print(f"    • Evaluation: {status_color}{eval_res.status}{RESET} ({t_eval:.2f}s)")
+                print(f"    • Reason: {eval_res.reason}")
+
+            # 3. State transition
+            if eval_res.status == "SUFFICIENT":
+                # Add any useful types from this round into retained
+                new_map = {c.name: c for c in new_candidates}
+                for name in eval_res.useful_types:
+                    if name in new_map:
+                        retained[name] = new_map[name]
+                if verbose:
+                    print(f"    ✅ Schema approved after {round_idx} round(s)!")
+                break
+
+            elif eval_res.status == "INSUFFICIENT":
+                # Accumulate useful types
+                new_map = {c.name: c for c in new_candidates}
+                for name in eval_res.useful_types:
+                    if name in new_map:
+                        retained[name] = new_map[name]
+                        if verbose:
+                            print(f"    • Retained useful type: [{new_map[name].meta_type}] {name}")
+                missing_concepts = eval_res.missing_concepts
+
+                # Next round keywords: suggested keywords from LLM
+                next_kws: List[str] = []
+                for sk in eval_res.suggested_keywords:
+                    for token in re.findall(r"\b[a-zA-Z0-9_-]+\b", sk):
+                        tl = token.lower()
+                        if tl not in STOPWORDS and tl not in attempted_keywords and tl not in next_kws:
+                            next_kws.append(tl)
+                current_keywords = next_kws or ["person", "relation"]
+
+            elif eval_res.status == "NO_HELP":
+                # Discard all new candidates from this round (do not pollute retained)
+                if verbose:
+                    print(f"    • Discarded {len(new_candidates)} candidate(s) from round {round_idx} (NO_HELP)")
+
+                missing_concepts = eval_res.missing_concepts
+                # Next round keywords: suggested keywords from LLM
+                next_kws = []
+                for sk in eval_res.suggested_keywords:
+                    for token in re.findall(r"\b[a-zA-Z0-9_-]+\b", sk):
+                        tl = token.lower()
+                        if tl not in STOPWORDS and tl not in attempted_keywords and tl not in next_kws:
+                            next_kws.append(tl)
+                current_keywords = next_kws or ["person", "relation"]
+
+        # Check if we succeeded
+        if final_status != "SUFFICIENT" and not retained:
+            raise RuntimeError(
+                f"Schema discovery failed after {max_rounds} rounds. "
+                f"Missing concepts: {', '.join(missing_concepts) or 'unknown'}. "
+                f"Last reason: {evaluation_history[-1]['reason'] if evaluation_history else 'none'}"
+            )
+
+        return self.resolve_grounded_schema(query, retained, evaluation_history, len(evaluation_history))

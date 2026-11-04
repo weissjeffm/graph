@@ -14,6 +14,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 from graph_engine import GraphEngine
+from schema_discovery import SchemaDiscoverer
 
 LOCALAI_URL = "http://192.168.11.22:8080/v1/chat/completions"
 MODEL_NAME = "qwen3.8-27b"
@@ -86,43 +87,6 @@ def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str,
     return unique_anchors[:8]
 
 
-SCHEMA_GUIDE = """Database Schema Reference:
-- Node Types:
-  - (:Person {id, name, first_name, last_name, gender, birth_date})
-  - (:PhoneNumber {id, name, line_number, e164})
-  - (:EmailAddress {id, address, display_name})
-  - (:PostalAddress {id, street_line1, address_type})
-  - (:CalendarEvent {id, title, start_time, end_time, summary})
-  - (:Message {id, text, timestamp, protocol, message_type})
-  - (:City {id, name}), (:StateOrProvince {id, name}), (:Country {id, name})
-
-- Relationships:
-  - Communication:
-    - (p:Person)-[:sent]->(m:Message)
-    - (p:Person)-[:received]->(m:Message)
-  - Reachability:
-    - (p:Person)-[:reachable_by]->(c:PhoneNumber | EmailAddress)
-    - (p:Person)-[:has_address]->(a:PostalAddress)
-  - Family & Kinship:
-    - (child:Person)-[:child_of]->(parent:Person)
-    - (spouse1:Person)-[:spouse_of]-(spouse2:Person)
-    - Siblings: connect through shared parents: (a:Person)-[:child_of]->(sharedParent:Person)<-[:child_of]-(b:Person) WHERE b.id <> a.id
-    - Kinship paths: to find how two people are related, query:
-      MATCH p = (a:Person {name: '...'})-[:child_of|parent_of|spouse_of*1..3]-(b:Person {name: '...'})
-      RETURN p.summary, p.path
-      (p.summary returns genealogical relationship titles like 'sister', 'brother', 'aunt', '1st_cousin').
-  - Calendar:
-    - (p:Person)-[:attends]->(e:CalendarEvent)
-
-Rules:
-1. Output ONLY the openCypher query or procedure call (e.g. MATCH ... RETURN ... or CALL procedure(...) YIELD ...) inside a ```cypher ... ``` code block.
-2. If counting results from a procedure or query, invoke procedures directly and aggregate at the end (e.g. CALL query_family_cousins(first_name='Jeff') YIELD * RETURN count(*) AS first_cousin_count). Do NOT use CALL { ... } subqueries.
-3. If the user's question implies a single entity (e.g. Joanne), ALWAYS include the subject entity's identifier/name (e.g. p.id, p.name) in the RETURN clause.
-4. Use OPTIONAL MATCH for downstream hops so candidate entities lacking relationships are not silently filtered out.
-5. Use collect(DISTINCT ...) for multi-valued aggregations like parents or siblings.
-"""
-
-
 def run_test(engine: GraphEngine, query: str):
     print(f"\n{BOLD}{CYAN}{'=' * 75}{RESET}")
     print(f"{BOLD}🎯 TEST QUESTION:{RESET} {query}")
@@ -142,7 +106,7 @@ def run_test(engine: GraphEngine, query: str):
     else:
         print(f"  {YELLOW}No anchor entities found via FTS.{RESET}")
 
-    # Build prompt for Qwen
+    # Build anchor context for Qwen
     anchor_str = ""
     if anchors:
         lines = []
@@ -157,10 +121,18 @@ def run_test(engine: GraphEngine, query: str):
                 lines.append(f"- [{a['type']}] '{a['name']}' (id: '{a['id']}'): {p_clean}")
         anchor_str = "Known Relevant Graph Entities & Callable Procedures:\n" + "\n".join(lines) + "\n\n"
 
-    sys_prompt = f"{SCHEMA_GUIDE}\n{anchor_str}"
+    # 2. Dynamic Schema Discovery & Sufficiency Evaluation Loop
+    discoverer = SchemaDiscoverer(engine.conn, call_qwen)
+    try:
+        discovered = discoverer.discover_schema(query, max_rounds=3, verbose=True)
+    except RuntimeError as e:
+        print(f"\n{RED}❌ {e}{RESET}")
+        return
 
-    # 2. Text2Cypher Generation with Qwen (with Pre-Execution Schema Validation & Self-Healing Retry)
-    print(f"\n{BOLD}{MAGENTA}[2. Cypher Query Generation via {MODEL_NAME}]{RESET}")
+    sys_prompt = f"{discovered.schema_guide}\n\n{anchor_str}"
+
+    # 3. Text2Cypher Generation with Qwen (with Pre-Execution Schema Validation & Self-Healing Retry)
+    print(f"\n{BOLD}{MAGENTA}[3. Cypher Query Generation via {MODEL_NAME}]{RESET}")
     max_retries = 2
     llm_messages = [
         {"role": "system", "content": sys_prompt},
@@ -201,8 +173,8 @@ def run_test(engine: GraphEngine, query: str):
             for err in schema_errors:
                 print(f"    - {err}")
 
-    # 3. Database Execution
-    print(f"\n{BOLD}{MAGENTA}[3. Database Execution Against graph.db]{RESET}")
+    # 4. Database Execution
+    print(f"\n{BOLD}{MAGENTA}[4. Database Execution Against graph.db]{RESET}")
     t2 = time.time()
     query_success = False
     result_rows = []
@@ -222,14 +194,24 @@ def run_test(engine: GraphEngine, query: str):
         error_msg = str(e)
         print(f"  ❌ Execution Failed in {t_exec * 1000:.1f}ms: {e}")
 
-    # 4. Answer Synthesis with Qwen
-    print(f"\n{BOLD}{MAGENTA}[4. Answer Synthesis via {MODEL_NAME}]{RESET}")
+    # 5. Answer Synthesis with Qwen
+    print(f"\n{BOLD}{MAGENTA}[5. Answer Synthesis via {MODEL_NAME}]{RESET}")
     t3 = time.time()
     if query_success:
-        if len(result_rows) > 40:
-            formatted_results = f"{json.dumps(result_rows[:40], default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 40 records.)"
+        clean_rows = []
+        for r in result_rows[:25]:
+            clean_r = {}
+            for k, v in r.items():
+                if isinstance(v, str) and len(v) > 250:
+                    clean_r[k] = v[:250] + "..."
+                else:
+                    clean_r[k] = v
+            clean_rows.append(clean_r)
+
+        if len(result_rows) > 25:
+            formatted_results = f"{json.dumps(clean_rows, default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 25 records with text snippets.)"
         else:
-            formatted_results = json.dumps(result_rows, default=str)
+            formatted_results = json.dumps(clean_rows, default=str)
     else:
         formatted_results = f"Query failed with error: {error_msg}"
 
