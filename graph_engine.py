@@ -123,6 +123,9 @@ class GraphEngine:
         self.conn.execute("PRAGMA journal_mode = WAL;")
         self.conn.execute("PRAGMA synchronous = NORMAL;")
         self.conn.create_function("parse_epoch", 1, _parse_epoch)
+        self.conn.create_function("contains", 2, lambda s, sub: False if s is None or sub is None else (str(sub).lower() in str(s).lower()))
+        self.conn.create_function("startswith", 2, lambda s, pre: False if s is None or pre is None else str(s).lower().startswith(str(pre).lower()))
+        self.conn.create_function("endswith", 2, lambda s, suf: False if s is None or suf is None else str(s).lower().endswith(str(suf).lower()))
 
     def _resolve_type_node_id(self, target: str) -> Optional[str]:
         """Resolves a type identifier (name, slug, or explicit node_id) to an existing schema node ID."""

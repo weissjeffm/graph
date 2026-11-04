@@ -1559,6 +1559,25 @@ class CypherCompiler:
         s = re.sub(r"\btoLower\s*\(", "lower(", s, flags=re.IGNORECASE)
         s = re.sub(r"\btoUpper\s*\(", "upper(", s, flags=re.IGNORECASE)
 
+        # Replace functional contains(a, b), startsWith(a, b), endsWith(a, b)
+        def repl_func_contains(match):
+            arg1 = match.group(1).strip()
+            arg2 = match.group(2).strip()
+            return f"({arg1} LIKE ('%' || {arg2} || '%'))"
+        s = re.sub(r"\bcontains\s*\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", repl_func_contains, s, flags=re.IGNORECASE)
+
+        def repl_func_startswith(match):
+            arg1 = match.group(1).strip()
+            arg2 = match.group(2).strip()
+            return f"({arg1} LIKE ({arg2} || '%'))"
+        s = re.sub(r"\bstartsWith\s*\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", repl_func_startswith, s, flags=re.IGNORECASE)
+
+        def repl_func_endswith(match):
+            arg1 = match.group(1).strip()
+            arg2 = match.group(2).strip()
+            return f"({arg1} LIKE ('%' || {arg2}))"
+        s = re.sub(r"\bendsWith\s*\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", repl_func_endswith, s, flags=re.IGNORECASE)
+
         # Replace CONTAINS: a.b CONTAINS 'foo' or toLower(a.b) CONTAINS 'foo'
         def repl_contains(match):
             left = match.group(1).strip()
@@ -2395,6 +2414,12 @@ def evaluate_row_predicate(row: Dict[str, Any], predicate_str: str) -> bool:
     and_parts = split_top_level_logical(pred, "AND")
     if len(and_parts) > 1:
         return all(evaluate_row_predicate(row, sp) for sp in and_parts)
+
+    m_func_contains = re.match(r"^contains\s*\(\s*(.*?)\s*,\s*(.*?)\s*\)$", pred, re.IGNORECASE)
+    if m_func_contains:
+        left_val = str(eval_row_expr(row, m_func_contains.group(1).strip()) or "")
+        right_val = str(parse_literal_value(m_func_contains.group(2).strip()) or "")
+        return right_val.lower() in left_val.lower()
 
     m_contains = re.match(r"^(.*?)\s+CONTAINS\s+(.*)$", pred, re.IGNORECASE)
     if m_contains:
@@ -3284,6 +3309,12 @@ def execute_cypher(
 
     # 3. Execute
     conn.row_factory = sqlite3.Row
+    try:
+        conn.create_function("contains", 2, lambda s, sub: False if s is None or sub is None else (str(sub).lower() in str(s).lower()))
+        conn.create_function("startswith", 2, lambda s, pre: False if s is None or pre is None else str(s).lower().startswith(str(pre).lower()))
+        conn.create_function("endswith", 2, lambda s, suf: False if s is None or suf is None else str(s).lower().endswith(str(suf).lower()))
+    except Exception:
+        pass
     cursor = conn.execute(sql)
     raw_rows = cursor.fetchall()
     duration_ms = (time.perf_counter() - start_time) * 1000.0
