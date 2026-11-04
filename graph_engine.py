@@ -2126,7 +2126,23 @@ class GraphEngine:
                 sug = f" Did you mean '{close[0]}'?" if close else ""
                 errors.append(f"Unknown Node label '{label}' on variable '{var}'.{sug}")
 
-        # 3. Collect all property dereferences (var.property)
+        # 3. Check Edge relationships against registered schema types, inverses, and aliases
+        known_relations = (
+            set(vocab.get("edge_relations", []))
+            | set(self.get_inverses_map().keys())
+            | set(self.get_aliases_map().keys())
+        )
+        for path in ast.paths + ast.creates + ast.merges:
+            for elem in path:
+                if isinstance(elem, cypher_engine.EdgePattern) and elem.relation:
+                    rels = [r.strip() for r in elem.relation.split("|") if r.strip()]
+                    for r in rels:
+                        if r not in known_relations:
+                            close = difflib.get_close_matches(r, list(known_relations))
+                            sug = f" Did you mean '{close[0]}'?" if close else ""
+                            errors.append(f"Unknown relationship type ':{r}'.{sug}")
+
+        # 4. Collect all property dereferences (var.property)
         text_chunks = [
             ast.where_clause or "",
             " ".join(ast.return_items),
