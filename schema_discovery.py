@@ -195,12 +195,11 @@ Respond ONLY with a valid JSON object in this format:
 }
 
 Status Definitions:
-- SUFFICIENT: The approved types provide all necessary entities, relationships, or callable functions to fully construct an openCypher query or procedure call answering the question.
-- INSUFFICIENT: Some candidate types are useful and should be kept, but essential entities, relationships, or properties are still missing.
+- SUFFICIENT: Every entity, property, or relationship required to fully answer the user's question is present.
+  * If the question only concerns a single entity type (e.g. 'count all messages', 'list all people with first name John', 'find cities in Brazil'), a single NodeType with no relationships is completely SUFFICIENT.
+  * If the question asks to connect multiple concepts (e.g. 'messages and who sent them', 'people and their phone numbers'), all participating node types and their connecting relationship (or procedure) must be present.
+- INSUFFICIENT: Some candidate types are useful and should be kept, but one or more concepts needed to answer the question are missing.
 - NO_HELP: None of the new candidates in this round are relevant to the user question. Discard all new candidates.
-
-CRITICAL COMPLETENESS RULE:
-For queries involving an actor/subject and an item/attribute (e.g. 'who sent messages', 'contacts with phone number', 'events attended by person'), SUFFICIENT requires BOTH the subject node type (e.g. Person), the item/attribute node type (e.g. Message or PhoneNumber), and their connecting relationship (e.g. sent, reachable_by). If the subject node type is missing, you MUST return INSUFFICIENT and ask for it.
 """
 
         retained_str = ""
