@@ -51,27 +51,124 @@ def slugify(text: str) -> str:
     return slug or "unnamed"
 
 
+ORG_KEYWORDS = {
+    "automacao", "estofados", "serralheria", "limpeza", "empresa", "imobiliaria",
+    "consultorio", "oficina", "pizzaria", "restaurante", "marmoraria", "vidracaria",
+    "farmacia", "hospital", "escola", "colegio", "hotel", "loja", "auto eletrica",
+    "posto", "portaria", "academia", "mercado", "supermercado", "condominio",
+    "distribuidora", "material de construcao", "seguros", "pintura", "eletrica",
+    "construcao", "piscinas", "tec", "decorhaus", "engenharia", "arquitetura",
+    "marcenaria", "moveis", "planejados", "higienizacao", "impermeabilizacao",
+    "corretora", "assistencia", "advocacia", "contabilidade", "clinica"
+}
+
+CORP_SUFFIXES = {"ltda", "sa", "s/a", "me", "epp", "eireli", "inc", "llc", "corp", "cnpj"}
+ROLE_KEYWORDS = {"sindico", "sindica", "dr", "dra", "doutor", "doutora", "prof", "professor", "professora", "coach"}
+NON_PERSON_PREFIXES = {
+    "banheira", "piscina", "reforma", "iluminacao", "paisagismo", "seguro",
+    "laudo", "parecer", "residencia", "condominio", "ar", "portaria", "vidro",
+    "vidros", "escola", "colegio", "hospital", "clinica", "consultorio",
+    "fase", "mobitec", "vicentin", "qualita", "decorhaus"
+}
+
+
+def normalize_token(text: str) -> str:
+    """ASCII folding and lowercase for entity matching."""
+    norm = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    return norm.lower().strip()
+
+
+def has_org_keywords(text: str) -> bool:
+    """Returns True if the text contains business/corporate vocabulary."""
+    norm = normalize_token(text)
+    words = re.findall(r"\b\w+\b", norm)
+    for w in words:
+        if w in ORG_KEYWORDS or w in CORP_SUFFIXES:
+            return True
+    return any(k in norm for k in ["auto eletrica", "material de construcao", "higieniza"])
+
+
 def parse_vcard(vcard_text: str) -> Dict[str, Any]:
-    """Extracts FN, phone, and company/description from a VCARD string."""
-    fn_match = re.search(r'FN:\s*(.*)', vcard_text)
+    """
+    Extracts structured contact details, classification (Person vs Organization),
+    and decomposed role/company relationships from a VCARD block.
+    """
+    fn_match = re.search(r"FN:\s*(.*)", vcard_text)
     fn = fn_match.group(1).strip() if fn_match else "Unknown Contact"
 
-    tel_match = re.search(r'item\d*\.TEL.*?waid=(\d+):([^\r\n]+)', vcard_text) or re.search(r'TEL;.*?waid=(\d+):([^\r\n]+)', vcard_text)
+    tel_match = re.search(r"item\d*\.TEL.*?waid=(\d+):([^\r\n]+)", vcard_text) or re.search(r"TEL;.*?waid=(\d+):([^\r\n]+)", vcard_text)
     waid = tel_match.group(1).strip() if tel_match else None
     tel_formatted = tel_match.group(2).strip() if tel_match else None
 
-    # Determine company / person
-    is_org = False
-    org_match = re.search(r'X-WA-BIZ-NAME:\s*(.*)', vcard_text)
-    if org_match or any(k in fn.lower() for k in ["estofados", "serralheria", "limpeza", "empresa"]):
-        is_org = True
+    biz_match = re.search(r"(?:item\d*\.)?X-WA-BIZ-NAME:\s*([^\r\n]+)", vcard_text)
+    org_hdr_match = re.search(r"(?:item\d*\.)?ORG:\s*([^\r\n;]+)", vcard_text)
+    explicit_org = (biz_match.group(1).strip() if biz_match else None) or (org_hdr_match.group(1).strip() if org_hdr_match else None)
+
+    person_name = None
+    org_name = None
+    role = None
+
+    if explicit_org and normalize_token(explicit_org) == normalize_token(fn):
+        org_name = fn
+    elif explicit_org and normalize_token(explicit_org) != normalize_token(fn):
+        org_name = explicit_org
+        person_name = fn
+    else:
+        first_tok = normalize_token(fn.split()[0]) if fn.split() else ""
+        if first_tok in NON_PERSON_PREFIXES:
+            org_name = fn
+        else:
+            found_delim = False
+            for sep in [" - ", " / ", " @ ", " | ", ": "]:
+                if sep in fn:
+                    p1, p2 = [p.strip() for p in fn.split(sep, 1)]
+                    norm1, norm2 = normalize_token(p1), normalize_token(p2)
+                    if any(r in norm1.split() for r in ROLE_KEYWORDS):
+                        person_name, role = p2, p1
+                    elif any(r in norm2.split() for r in ROLE_KEYWORDS):
+                        person_name, role = p1, p2
+                    elif has_org_keywords(p2) and not has_org_keywords(p1):
+                        person_name, org_name = p1, p2
+                    elif has_org_keywords(p1) and not has_org_keywords(p2):
+                        person_name, org_name = p2, p1
+                    else:
+                        person_name, org_name = p1, p2
+                    found_delim = True
+                    break
+
+            if not found_delim:
+                words = fn.split()
+                if len(words) >= 2:
+                    first_w = words[0]
+                    rest = " ".join(words[1:])
+                    if has_org_keywords(rest) and not has_org_keywords(first_w) and normalize_token(first_w) not in NON_PERSON_PREFIXES:
+                        person_name, org_name = first_w, rest
+
+                if not person_name and not org_name:
+                    if has_org_keywords(fn):
+                        org_name = fn
+                    else:
+                        person_name = fn
+
+    # Derive first_name and last_name for Person
+    first_name, last_name = None, None
+    if person_name:
+        clean_p = re.sub(r"^(?:dr\.|dra\.|prof\.|professora|doutor|doutora|sr\.|sra\.)\s+", "", person_name, flags=re.IGNORECASE).strip()
+        parts = clean_p.split(None, 1)
+        first_name = parts[0] if parts else clean_p
+        last_name = parts[1] if len(parts) > 1 else ""
 
     return {
         "fn": fn,
         "waid": waid,
         "tel": tel_formatted,
-        "is_org": is_org,
-        "raw": vcard_text
+        "person_name": person_name,
+        "first_name": first_name,
+        "last_name": last_name,
+        "org_name": org_name,
+        "role": role,
+        "is_org": (org_name is not None and person_name is None),
+        "raw": vcard_text,
     }
 
 
@@ -329,19 +426,81 @@ def build_graph_dataset(
                 contact_counter += 1
                 safe_slug = slugify(v_info['fn'])[:28].strip('_')
 
-                # For organizations, create Organization; for persons, create contact info nodes (NOT arbitrary Person nodes)
-                if v_info["is_org"]:
-                    org_id = f"org_{safe_slug}_{contact_counter}"
+                # Classify into Person and/or Organization
+                person_id = None
+                org_id = None
+                endpoint_owners = []
+
+                # 1. Create or resolve Person
+                if v_info.get("person_name"):
+                    p_name = v_info["person_name"]
+                    existing_pid = resolve_existing_person(p_name)
+                    if existing_pid:
+                        person_id = existing_pid
+                    else:
+                        p_slug = slugify(p_name)[:24].strip('_')
+                        person_id = f"person_{p_slug}_{contact_counter}"
+                        person_props = {
+                            "name": p_name,
+                            "first_name": v_info.get("first_name") or p_name,
+                        }
+                        if v_info.get("last_name"):
+                            person_props["last_name"] = v_info["last_name"]
+                        if v_info.get("tel") or v_info.get("waid"):
+                            person_props["phone"] = v_info.get("tel") or f"+{v_info.get('waid')}"
+                        if v_info.get("role"):
+                            person_props["role"] = v_info["role"]
+                        add_node({
+                            "id": person_id,
+                            "type": "Person",
+                            "name": p_name,
+                            "properties": person_props
+                        })
+                    referenced_contacts.append(person_id)
+                    endpoint_owners.append(person_id)
+
+                # 2. Create Organization if present
+                if v_info.get("org_name"):
+                    o_name = v_info["org_name"]
+                    o_slug = slugify(o_name)[:24].strip('_')
+                    org_id = f"org_{o_slug}_{contact_counter}"
                     add_node({
                         "id": org_id,
                         "type": "Organization",
-                        "name": v_info["fn"],
-                        "properties": {"name": v_info["fn"]}
+                        "name": o_name,
+                        "properties": {"name": o_name}
                     })
                     referenced_contacts.append(org_id)
-                    target_endpoint_owner = org_id
-                else:
-                    target_endpoint_owner = resolve_existing_person(v_info["fn"])
+                    endpoint_owners.append(org_id)
+
+                # 3. Link Person to Organization
+                if person_id and org_id:
+                    add_edge(person_id, org_id, "employed_by")
+
+                # If neither was resolved, fallback to fn as Person or Org
+                if not endpoint_owners:
+                    fallback_slug = safe_slug or f"contact_{contact_counter}"
+                    if v_info.get("is_org"):
+                        fallback_id = f"org_{fallback_slug}_{contact_counter}"
+                        add_node({
+                            "id": fallback_id,
+                            "type": "Organization",
+                            "name": v_info["fn"],
+                            "properties": {"name": v_info["fn"]}
+                        })
+                    else:
+                        fallback_id = f"person_{fallback_slug}_{contact_counter}"
+                        add_node({
+                            "id": fallback_id,
+                            "type": "Person",
+                            "name": v_info["fn"],
+                            "properties": {
+                                "name": v_info["fn"],
+                                "first_name": v_info["fn"],
+                            }
+                        })
+                    referenced_contacts.append(fallback_id)
+                    endpoint_owners.append(fallback_id)
 
                 # WhatsApp address endpoint
                 wa_cid = f"wa_{safe_slug}_{contact_counter}"
@@ -376,11 +535,14 @@ def build_graph_dataset(
                     add_edge(wa_cid, phone_id, "part_of")
                     referenced_contacts.append(phone_id)
 
-                    if target_endpoint_owner:
-                        add_edge(target_endpoint_owner, phone_id, "reachable_by")
-                        add_edge(target_endpoint_owner, wa_cid, "reachable_by")
+                    for owner_id in endpoint_owners:
+                        add_edge(owner_id, phone_id, "reachable_by")
+                        add_edge(owner_id, wa_cid, "reachable_by")
 
-                clean_contacts_summary.append(f"{v_info['fn']} ({tel or 'no phone'})")
+                summary_label = v_info["fn"]
+                if v_info.get("person_name") and v_info.get("org_name"):
+                    summary_label = f"{v_info['person_name']} [{v_info['org_name']}]"
+                clean_contacts_summary.append(f"{summary_label} ({tel or 'no phone'})")
 
         elif "<voice message omitted>" in text:
             msg_type = "voice"
