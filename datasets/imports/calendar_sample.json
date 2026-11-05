@@ -326,6 +326,25 @@
       }
     },
     {
+      "id": "addr_triangle_volleyball_club",
+      "type": "PostalAddress",
+      "name": "Triangle Volleyball Club",
+      "properties": {
+        "street_line1": "Triangle Volleyball Club",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_triangle_volleyball_club",
+      "type": "Street",
+      "name": "Triangle Volleyball Club",
+      "properties": {
+        "name": "Triangle Volleyball Club",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "id": "cal_event_e71a034d1859",
       "type": "CalendarEvent",
       "name": "Lorna",
@@ -369,7 +388,8 @@
       "properties": {
         "street_line1": "8520 Glenwood Ave",
         "address_type": "event",
-        "stream_id": "stream_data_calendar_v1"
+        "stream_id": "stream_data_calendar_v1",
+        "country_code": "US"
       }
     },
     {
@@ -639,6 +659,25 @@
     {
       "id": "place_vici_ristobar",
       "type": "Place",
+      "name": "Vici Ristobar",
+      "properties": {
+        "name": "Vici Ristobar",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_vici_ristobar",
+      "type": "PostalAddress",
+      "name": "Vici Ristobar",
+      "properties": {
+        "street_line1": "Vici Ristobar",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_vici_ristobar",
+      "type": "Street",
       "name": "Vici Ristobar",
       "properties": {
         "name": "Vici Ristobar",
@@ -1011,22 +1050,21 @@
       }
     },
     {
-      "id": "addr_av_rep_argentina_310",
+      "id": "addr_av_rep_argentina_310_sala_906",
       "type": "PostalAddress",
-      "name": "Av. Rep. Argentina, 310",
+      "name": "Av. Rep. Argentina, 310 - sala 906",
       "properties": {
-        "street_line1": "Av. Rep. Argentina, 310",
+        "street_line1": "Av. Rep. Argentina, 310 - sala 906",
         "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "sala 906"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "street_av_rep_argentina_310",
+      "id": "street_av_rep_argentina_310_sala_906",
       "type": "Street",
-      "name": "Av. Rep. Argentina, 310",
+      "name": "Av. Rep. Argentina, 310 - sala 906",
       "properties": {
-        "name": "Av. Rep. Argentina, 310",
+        "name": "Av. Rep. Argentina, 310 - sala 906",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1093,22 +1131,21 @@
       }
     },
     {
-      "id": "addr_rua_emiliano_perneta_174",
+      "id": "addr_rua_emiliano_perneta_174_2_andar_ce",
       "type": "PostalAddress",
-      "name": "Rua Emiliano Perneta 174",
+      "name": "Rua Emiliano Perneta 174 - 2 andar - Centro",
       "properties": {
-        "street_line1": "Rua Emiliano Perneta 174",
+        "street_line1": "Rua Emiliano Perneta 174 - 2 andar - Centro",
         "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "2 andar, Centro"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "street_rua_emiliano_perneta_174",
+      "id": "street_rua_emiliano_perneta_174_2_andar_ce",
       "type": "Street",
-      "name": "Rua Emiliano Perneta 174",
+      "name": "Rua Emiliano Perneta 174 - 2 andar - Centro",
       "properties": {
-        "name": "Rua Emiliano Perneta 174",
+        "name": "Rua Emiliano Perneta 174 - 2 andar - Centro",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1212,6 +1249,25 @@
       }
     },
     {
+      "id": "addr_academia_gb_barigui",
+      "type": "PostalAddress",
+      "name": "Academia GB Barigui",
+      "properties": {
+        "street_line1": "Academia GB Barigui",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_academia_gb_barigui",
+      "type": "Street",
+      "name": "Academia GB Barigui",
+      "properties": {
+        "name": "Academia GB Barigui",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "id": "cal_event_ff73e21df18b",
       "type": "CalendarEvent",
       "name": "GB aula experimental",
@@ -1258,22 +1314,21 @@
       }
     },
     {
-      "id": "addr_avenida_sete_de_setembro_4476",
+      "id": "addr_avenida_sete_de_setembro_4476_sala",
       "type": "PostalAddress",
-      "name": "Avenida Sete de Setembro, 4476",
+      "name": "Avenida Sete de Setembro, 4476 – sala 1104 BATEL",
       "properties": {
-        "street_line1": "Avenida Sete de Setembro, 4476",
+        "street_line1": "Avenida Sete de Setembro, 4476 – sala 1104 BATEL",
         "address_type": "venue",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "sala 1104 BATEL"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "street_avenida_sete_de_setembro_4476",
+      "id": "street_avenida_sete_de_setembro_4476_sala",
       "type": "Street",
-      "name": "Avenida Sete de Setembro, 4476",
+      "name": "Avenida Sete de Setembro, 4476 – sala 1104 BATEL",
       "properties": {
-        "name": "Avenida Sete de Setembro, 4476",
+        "name": "Avenida Sete de Setembro, 4476 – sala 1104 BATEL",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1314,59 +1369,33 @@
       }
     },
     {
-      "id": "addr_engenheiro_serafim_volosc_curitiba",
+      "id": "addr_engenheiro_serafim_voloschen_346_sa",
       "type": "PostalAddress",
-      "name": "Engenheiro Serafim Voloschen, 346, Curitiba",
+      "name": "Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040",
       "properties": {
-        "street_line1": "Engenheiro Serafim Voloschen, 346",
+        "street_line1": "Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040",
         "address_type": "event",
         "stream_id": "stream_data_calendar_v1",
-        "street_line2": "sala 1 e 2, Campina do Siqueira"
+        "street_line2": "sala 1 e 2",
+        "unit": "sala 1 e 2",
+        "country_code": "US"
       }
     },
     {
-      "id": "street_engenheiro_serafim_voloschen_346",
+      "id": "street_engenheiro_serafim_voloschen_346_sa",
       "type": "Street",
-      "name": "Engenheiro Serafim Voloschen, 346",
+      "name": "Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040",
       "properties": {
-        "name": "Engenheiro Serafim Voloschen, 346",
+        "name": "Engenheiro Serafim Voloschen, 346 - sala 1 e 2, Campina do Siqueira - Curitiba CEP: 80740-040",
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "city_curitiba",
-      "type": "City",
-      "name": "Curitiba",
-      "properties": {
-        "name": "Curitiba",
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "id": "state_pr",
-      "type": "StateOrProvince",
-      "name": "PR",
-      "properties": {
-        "name": "PR",
-        "code": "PR",
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "id": "country_brazil",
-      "type": "Country",
-      "name": "Brazil",
-      "properties": {
-        "name": "Brazil",
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "id": "postal_code_80740_040",
+      "id": "postal_code_80740",
       "type": "PostalCode",
-      "name": "80740-040",
+      "name": "80740",
       "properties": {
-        "code": "80740-040",
+        "code": "80740",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1409,6 +1438,25 @@
     {
       "id": "place_estudio_180bpm",
       "type": "Place",
+      "name": "Estúdio 180bpm",
+      "properties": {
+        "name": "Estúdio 180bpm",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_estudio_180bpm",
+      "type": "PostalAddress",
+      "name": "Estúdio 180bpm",
+      "properties": {
+        "street_line1": "Estúdio 180bpm",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_estudio_180bpm",
+      "type": "Street",
       "name": "Estúdio 180bpm",
       "properties": {
         "name": "Estúdio 180bpm",
@@ -1639,31 +1687,31 @@
       }
     },
     {
-      "id": "addr_rua_francisco_dallalibera_curitiba",
+      "id": "addr_rua_francisco_dallalibera_910_rua_f",
       "type": "PostalAddress",
-      "name": "Rua Francisco Dallalibera, 910, Curitiba",
+      "name": "Rua Francisco Dallalibera, 910, Rua Francisco Dallalibera, 910 - Santa Felicidade, Curitiba - PR, 82030-290, Brazil",
       "properties": {
-        "street_line1": "Rua Francisco Dallalibera, 910",
+        "street_line1": "Rua Francisco Dallalibera, 910, Rua Francisco Dallalibera, 910 - Santa Felicidade, Curitiba - PR, 82030-290, Brazil",
         "address_type": "event",
         "stream_id": "stream_data_calendar_v1",
-        "street_line2": "Rua Francisco Dallalibera, 910, Santa Felicidade"
+        "country_code": "US"
       }
     },
     {
-      "id": "street_rua_francisco_dallalibera_910",
+      "id": "street_rua_francisco_dallalibera_910_rua_f",
       "type": "Street",
-      "name": "Rua Francisco Dallalibera, 910",
+      "name": "Rua Francisco Dallalibera, 910, Rua Francisco Dallalibera, 910 - Santa Felicidade, Curitiba - PR, 82030-290, Brazil",
       "properties": {
-        "name": "Rua Francisco Dallalibera, 910",
+        "name": "Rua Francisco Dallalibera, 910, Rua Francisco Dallalibera, 910 - Santa Felicidade, Curitiba - PR, 82030-290, Brazil",
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "postal_code_82030_290",
+      "id": "postal_code_82030",
       "type": "PostalCode",
-      "name": "82030-290",
+      "name": "82030",
       "properties": {
-        "code": "82030-290",
+        "code": "82030",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -1714,9 +1762,9 @@
     {
       "id": "addr_rua_general_mario_tourinho_2173_cam",
       "type": "PostalAddress",
-      "name": "rua general mario tourinho 2173 campo comprido",
+      "name": "rua general mario tourinho 2173 campo comprido 80740000",
       "properties": {
-        "street_line1": "rua general mario tourinho 2173 campo comprido",
+        "street_line1": "rua general mario tourinho 2173 campo comprido 80740000",
         "address_type": "event",
         "stream_id": "stream_data_calendar_v1"
       }
@@ -1724,18 +1772,9 @@
     {
       "id": "street_rua_general_mario_tourinho_2173_cam",
       "type": "Street",
-      "name": "rua general mario tourinho 2173 campo comprido",
+      "name": "rua general mario tourinho 2173 campo comprido 80740000",
       "properties": {
-        "name": "rua general mario tourinho 2173 campo comprido",
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "id": "postal_code_80740_000",
-      "type": "PostalCode",
-      "name": "80740-000",
-      "properties": {
-        "code": "80740-000",
+        "name": "rua general mario tourinho 2173 campo comprido 80740000",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2290,22 +2329,21 @@
       }
     },
     {
-      "id": "addr_rua_24_de_maio",
+      "id": "addr_rua_24_de_maio_988_reboucas",
       "type": "PostalAddress",
-      "name": "Rua 24 de Maio",
+      "name": "Rua 24 de Maio, 988 – Rebouças",
       "properties": {
-        "street_line1": "Rua 24 de Maio",
+        "street_line1": "Rua 24 de Maio, 988 – Rebouças",
         "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "988, Rebouças"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "street_rua_24_de_maio",
+      "id": "street_rua_24_de_maio_988_reboucas",
       "type": "Street",
-      "name": "Rua 24 de Maio",
+      "name": "Rua 24 de Maio, 988 – Rebouças",
       "properties": {
-        "name": "Rua 24 de Maio",
+        "name": "Rua 24 de Maio, 988 – Rebouças",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2338,6 +2376,25 @@
     {
       "id": "place_school_of_rock_curitiba",
       "type": "Place",
+      "name": "School of Rock Curitiba",
+      "properties": {
+        "name": "School of Rock Curitiba",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_school_of_rock_curitiba",
+      "type": "PostalAddress",
+      "name": "School of Rock Curitiba",
+      "properties": {
+        "street_line1": "School of Rock Curitiba",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_school_of_rock_curitiba",
+      "type": "Street",
       "name": "School of Rock Curitiba",
       "properties": {
         "name": "School of Rock Curitiba",
@@ -2474,6 +2531,25 @@
     {
       "id": "place_academia_trieste",
       "type": "Place",
+      "name": "Academia Trieste",
+      "properties": {
+        "name": "Academia Trieste",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_academia_trieste",
+      "type": "PostalAddress",
+      "name": "Academia Trieste",
+      "properties": {
+        "street_line1": "Academia Trieste",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_academia_trieste",
+      "type": "Street",
       "name": "Academia Trieste",
       "properties": {
         "name": "Academia Trieste",
@@ -2685,6 +2761,25 @@
       }
     },
     {
+      "id": "addr_escola_de_musica_180bpm_merces",
+      "type": "PostalAddress",
+      "name": "Escola de Música 180bpm (Mercês)",
+      "properties": {
+        "street_line1": "Escola de Música 180bpm (Mercês)",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_escola_de_musica_180bpm_merces",
+      "type": "Street",
+      "name": "Escola de Música 180bpm (Mercês)",
+      "properties": {
+        "name": "Escola de Música 180bpm (Mercês)",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "id": "cal_event_0d9af1fb91d7",
       "type": "CalendarEvent",
       "name": "Rep Lago",
@@ -2705,6 +2800,25 @@
     {
       "id": "place_republlica_lago_acampamento",
       "type": "Place",
+      "name": "Republlica Lago Acampamento",
+      "properties": {
+        "name": "Republlica Lago Acampamento",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_republlica_lago_acampamento",
+      "type": "PostalAddress",
+      "name": "Republlica Lago Acampamento",
+      "properties": {
+        "street_line1": "Republlica Lago Acampamento",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_republlica_lago_acampamento",
+      "type": "Street",
       "name": "Republlica Lago Acampamento",
       "properties": {
         "name": "Republlica Lago Acampamento",
@@ -2758,22 +2872,30 @@
       }
     },
     {
-      "id": "addr_r_vagner_luis_boscardin_140",
-      "type": "PostalAddress",
-      "name": "R. Vagner Luis Boscardin, 140",
+      "id": "place_r_vagner_luis_boscardin_140_ag",
+      "type": "Place",
+      "name": "R. Vagner Luis Boscardin, 140 - Águas Claras",
       "properties": {
-        "street_line1": "R. Vagner Luis Boscardin, 140",
-        "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "Águas Claras"
+        "name": "R. Vagner Luis Boscardin, 140 - Águas Claras",
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "street_r_vagner_luis_boscardin_140",
-      "type": "Street",
-      "name": "R. Vagner Luis Boscardin, 140",
+      "id": "addr_r_vagner_luis_boscardin_140_aguas_c",
+      "type": "PostalAddress",
+      "name": "R. Vagner Luis Boscardin, 140 - Águas Claras",
       "properties": {
-        "name": "R. Vagner Luis Boscardin, 140",
+        "street_line1": "R. Vagner Luis Boscardin, 140 - Águas Claras",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_r_vagner_luis_boscardin_140_aguas_c",
+      "type": "Street",
+      "name": "R. Vagner Luis Boscardin, 140 - Águas Claras",
+      "properties": {
+        "name": "R. Vagner Luis Boscardin, 140 - Águas Claras",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2822,8 +2944,27 @@
       }
     },
     {
-      "id": "place_733f35eb",
+      "id": "place_international_school_of_curiti",
       "type": "Place",
+      "name": "International School of Curitiba",
+      "properties": {
+        "name": "International School of Curitiba",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_international_school_of_curitiba",
+      "type": "PostalAddress",
+      "name": "International School of Curitiba",
+      "properties": {
+        "street_line1": "International School of Curitiba",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_international_school_of_curitiba",
+      "type": "Street",
       "name": "International School of Curitiba",
       "properties": {
         "name": "International School of Curitiba",
@@ -2946,31 +3087,40 @@
       }
     },
     {
-      "id": "addr_r_prof_francisco_zardo_79_curitiba",
-      "type": "PostalAddress",
-      "name": "R. Prof. Francisco Zardo, 790, Curitiba",
+      "id": "place_r_prof_francisco_zardo",
+      "type": "Place",
+      "name": "R. Prof. Francisco Zardo",
       "properties": {
-        "street_line1": "R. Prof. Francisco Zardo, 790",
-        "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "Santa Felicidade"
-      }
-    },
-    {
-      "id": "street_r_prof_francisco_zardo_790",
-      "type": "Street",
-      "name": "R. Prof. Francisco Zardo, 790",
-      "properties": {
-        "name": "R. Prof. Francisco Zardo, 790",
+        "name": "R. Prof. Francisco Zardo",
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "postal_code_82320_000",
-      "type": "PostalCode",
-      "name": "82320-000",
+      "id": "addr_790_santa_felicidade_curitiba_pr_82",
+      "type": "PostalAddress",
+      "name": "790 - Santa Felicidade, Curitiba - PR, 82320-000",
       "properties": {
-        "code": "82320-000",
+        "street_line1": "790 - Santa Felicidade, Curitiba - PR, 82320-000",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1",
+        "country_code": "US"
+      }
+    },
+    {
+      "id": "street_790_santa_felicidade_curitiba_pr_82",
+      "type": "Street",
+      "name": "790 - Santa Felicidade, Curitiba - PR, 82320-000",
+      "properties": {
+        "name": "790 - Santa Felicidade, Curitiba - PR, 82320-000",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_82320",
+      "type": "PostalCode",
+      "name": "82320",
+      "properties": {
+        "code": "82320",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -2993,12 +3143,21 @@
       }
     },
     {
+      "id": "place_r_eduardo_sprada_3439",
+      "type": "Place",
+      "name": "R. Eduardo Sprada, 3439",
+      "properties": {
+        "name": "R. Eduardo Sprada, 3439",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "id": "addr_r_eduardo_sprada_3439",
       "type": "PostalAddress",
       "name": "R. Eduardo Sprada, 3439",
       "properties": {
         "street_line1": "R. Eduardo Sprada, 3439",
-        "address_type": "event",
+        "address_type": "venue",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -3032,6 +3191,25 @@
     {
       "id": "place_colegio_marista_santa_maria",
       "type": "Place",
+      "name": "Colégio Marista Santa Maria",
+      "properties": {
+        "name": "Colégio Marista Santa Maria",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "addr_colegio_marista_santa_maria",
+      "type": "PostalAddress",
+      "name": "Colégio Marista Santa Maria",
+      "properties": {
+        "street_line1": "Colégio Marista Santa Maria",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_colegio_marista_santa_maria",
+      "type": "Street",
       "name": "Colégio Marista Santa Maria",
       "properties": {
         "name": "Colégio Marista Santa Maria",
@@ -3271,31 +3449,40 @@
       }
     },
     {
-      "id": "addr_r_via_veneto_1074_curitiba",
-      "type": "PostalAddress",
-      "name": "R. Via Veneto, 1074, Curitiba",
+      "id": "place_r_via_veneto",
+      "type": "Place",
+      "name": "R. Via Veneto",
       "properties": {
-        "street_line1": "R. Via Veneto, 1074",
-        "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "Santa Felicidade"
-      }
-    },
-    {
-      "id": "street_r_via_veneto_1074",
-      "type": "Street",
-      "name": "R. Via Veneto, 1074",
-      "properties": {
-        "name": "R. Via Veneto, 1074",
+        "name": "R. Via Veneto",
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "postal_code_82020_470",
-      "type": "PostalCode",
-      "name": "82020-470",
+      "id": "addr_1074_santa_felicidade_curitiba_pr_8",
+      "type": "PostalAddress",
+      "name": "1074 - Santa Felicidade, Curitiba - PR, 82020-470",
       "properties": {
-        "code": "82020-470",
+        "street_line1": "1074 - Santa Felicidade, Curitiba - PR, 82020-470",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1",
+        "country_code": "US"
+      }
+    },
+    {
+      "id": "street_1074_santa_felicidade_curitiba_pr_8",
+      "type": "Street",
+      "name": "1074 - Santa Felicidade, Curitiba - PR, 82020-470",
+      "properties": {
+        "name": "1074 - Santa Felicidade, Curitiba - PR, 82020-470",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_82020",
+      "type": "PostalCode",
+      "name": "82020",
+      "properties": {
+        "code": "82020",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -3318,22 +3505,21 @@
       }
     },
     {
-      "id": "addr_rua_marcos_mocellin_574_curitiba",
+      "id": "addr_rua_marcos_mocellin_574_santa_felic",
       "type": "PostalAddress",
-      "name": "Rua Marcos Mocellin, 574, Curitiba",
+      "name": "Rua Marcos Mocellin, 574 - Santa Felicidade, Curitiba - PR",
       "properties": {
-        "street_line1": "Rua Marcos Mocellin, 574",
+        "street_line1": "Rua Marcos Mocellin, 574 - Santa Felicidade, Curitiba - PR",
         "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "Santa Felicidade"
+        "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "id": "street_rua_marcos_mocellin_574",
+      "id": "street_rua_marcos_mocellin_574_santa_felic",
       "type": "Street",
-      "name": "Rua Marcos Mocellin, 574",
+      "name": "Rua Marcos Mocellin, 574 - Santa Felicidade, Curitiba - PR",
       "properties": {
-        "name": "Rua Marcos Mocellin, 574",
+        "name": "Rua Marcos Mocellin, 574 - Santa Felicidade, Curitiba - PR",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -3510,19 +3696,8 @@
       }
     },
     {
-      "id": "addr_rua_eduardo_sprada_3439_curitiba",
-      "type": "PostalAddress",
-      "name": "Rua Eduardo Sprada, 3439, Curitiba",
-      "properties": {
-        "street_line1": "Rua Eduardo Sprada, 3439",
-        "address_type": "event",
-        "stream_id": "stream_data_calendar_v1",
-        "street_line2": "casa Nº 19, Campo Comprido"
-      }
-    },
-    {
-      "id": "street_rua_eduardo_sprada_3439",
-      "type": "Street",
+      "id": "place_rua_eduardo_sprada_3439",
+      "type": "Place",
       "name": "Rua Eduardo Sprada, 3439",
       "properties": {
         "name": "Rua Eduardo Sprada, 3439",
@@ -3530,11 +3705,33 @@
       }
     },
     {
-      "id": "postal_code_81210_370",
-      "type": "PostalCode",
-      "name": "81210-370",
+      "id": "addr_casa_no_19_campo_comprido_curitiba",
+      "type": "PostalAddress",
+      "name": "casa Nº 19, Campo Comprido, Curitiba, PR, 81210-370",
       "properties": {
-        "code": "81210-370",
+        "street_line1": "casa Nº 19, Campo Comprido, Curitiba, PR, 81210-370",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1",
+        "street_line2": "casa Nº 19",
+        "unit": "casa Nº 19",
+        "country_code": "US"
+      }
+    },
+    {
+      "id": "street_casa_no_19_campo_comprido_curitiba",
+      "type": "Street",
+      "name": "casa Nº 19, Campo Comprido, Curitiba, PR, 81210-370",
+      "properties": {
+        "name": "casa Nº 19, Campo Comprido, Curitiba, PR, 81210-370",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "postal_code_81210",
+      "type": "PostalCode",
+      "name": "81210",
+      "properties": {
+        "code": "81210",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -3800,6 +3997,25 @@
       }
     },
     {
+      "id": "addr_armazem_garagem_bar",
+      "type": "PostalAddress",
+      "name": "Armazém Garagem Bar",
+      "properties": {
+        "street_line1": "Armazém Garagem Bar",
+        "address_type": "venue",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "id": "street_armazem_garagem_bar",
+      "type": "Street",
+      "name": "Armazém Garagem Bar",
+      "properties": {
+        "name": "Armazém Garagem Bar",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "id": "person_me",
       "type": "Person",
       "name": "Jeff Weiss",
@@ -3992,12 +4208,21 @@
       }
     },
     {
+      "id": "place_r_profa_sandalia_monzon_210",
+      "type": "Place",
+      "name": "R. Profa. Sandália Monzon, 210",
+      "properties": {
+        "name": "R. Profa. Sandália Monzon, 210",
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "id": "addr_r_profa_sandalia_monzon_210",
       "type": "PostalAddress",
       "name": "R. Profa. Sandália Monzon, 210",
       "properties": {
         "street_line1": "R. Profa. Sandália Monzon, 210",
-        "address_type": "event",
+        "address_type": "venue",
         "stream_id": "stream_data_calendar_v1"
       }
     },
@@ -4288,6 +4513,30 @@
     },
     {
       "source_id": "cal_event_87a2d09009e7",
+      "target_id": "addr_triangle_volleyball_club",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_triangle_volleyball_club",
+      "target_id": "addr_triangle_volleyball_club",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_triangle_volleyball_club",
+      "target_id": "street_triangle_volleyball_club",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_87a2d09009e7",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -4512,6 +4761,14 @@
     },
     {
       "source_id": "cal_event_f0e567ec8daa",
+      "target_id": "addr_triangle_volleyball_club",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f0e567ec8daa",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -4594,6 +4851,30 @@
       "source_id": "cal_event_6ef235f7f2c5",
       "target_id": "place_vici_ristobar",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6ef235f7f2c5",
+      "target_id": "addr_vici_ristobar",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_vici_ristobar",
+      "target_id": "addr_vici_ristobar",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_vici_ristobar",
+      "target_id": "street_vici_ristobar",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -4920,15 +5201,15 @@
     },
     {
       "source_id": "cal_event_b68279f78d42",
-      "target_id": "addr_av_rep_argentina_310",
+      "target_id": "addr_av_rep_argentina_310_sala_906",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_av_rep_argentina_310",
-      "target_id": "street_av_rep_argentina_310",
+      "source_id": "addr_av_rep_argentina_310_sala_906",
+      "target_id": "street_av_rep_argentina_310_sala_906",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -5024,15 +5305,15 @@
     },
     {
       "source_id": "cal_event_ceed8a3fa19e",
-      "target_id": "addr_rua_emiliano_perneta_174",
+      "target_id": "addr_rua_emiliano_perneta_174_2_andar_ce",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_emiliano_perneta_174",
-      "target_id": "street_rua_emiliano_perneta_174",
+      "source_id": "addr_rua_emiliano_perneta_174_2_andar_ce",
+      "target_id": "street_rua_emiliano_perneta_174_2_andar_ce",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -5152,6 +5433,30 @@
     },
     {
       "source_id": "cal_event_b47bec909f78",
+      "target_id": "addr_academia_gb_barigui",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_academia_gb_barigui",
+      "target_id": "addr_academia_gb_barigui",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_academia_gb_barigui",
+      "target_id": "street_academia_gb_barigui",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b47bec909f78",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -5170,6 +5475,14 @@
       "source_id": "cal_event_ff73e21df18b",
       "target_id": "place_academia_gb_barigui",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ff73e21df18b",
+      "target_id": "addr_academia_gb_barigui",
+      "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -5200,7 +5513,7 @@
     },
     {
       "source_id": "cal_event_a08ffe8fe41a",
-      "target_id": "addr_avenida_sete_de_setembro_4476",
+      "target_id": "addr_avenida_sete_de_setembro_4476_sala",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -5208,15 +5521,15 @@
     },
     {
       "source_id": "place_edificio_business_tower",
-      "target_id": "addr_avenida_sete_de_setembro_4476",
+      "target_id": "addr_avenida_sete_de_setembro_4476_sala",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_avenida_sete_de_setembro_4476",
-      "target_id": "street_avenida_sete_de_setembro_4476",
+      "source_id": "addr_avenida_sete_de_setembro_4476_sala",
+      "target_id": "street_avenida_sete_de_setembro_4476_sala",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -5272,47 +5585,31 @@
     },
     {
       "source_id": "cal_event_af4ad47b32c7",
-      "target_id": "addr_engenheiro_serafim_volosc_curitiba",
+      "target_id": "addr_engenheiro_serafim_voloschen_346_sa",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_engenheiro_serafim_volosc_curitiba",
-      "target_id": "street_engenheiro_serafim_voloschen_346",
+      "source_id": "addr_engenheiro_serafim_voloschen_346_sa",
+      "target_id": "street_engenheiro_serafim_voloschen_346_sa",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_engenheiro_serafim_volosc_curitiba",
-      "target_id": "city_curitiba",
+      "source_id": "addr_engenheiro_serafim_voloschen_346_sa",
+      "target_id": "country_united_states",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "city_curitiba",
-      "target_id": "state_pr",
-      "relation": "part_of",
-      "properties": {
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "source_id": "state_pr",
-      "target_id": "country_brazil",
-      "relation": "part_of",
-      "properties": {
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "source_id": "addr_engenheiro_serafim_volosc_curitiba",
-      "target_id": "postal_code_80740_040",
+      "source_id": "addr_engenheiro_serafim_voloschen_346_sa",
+      "target_id": "postal_code_80740",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -5370,6 +5667,30 @@
       "source_id": "cal_event_23e1888c1125",
       "target_id": "place_estudio_180bpm",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_23e1888c1125",
+      "target_id": "addr_estudio_180bpm",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_estudio_180bpm",
+      "target_id": "addr_estudio_180bpm",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_estudio_180bpm",
+      "target_id": "street_estudio_180bpm",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -5648,6 +5969,14 @@
     },
     {
       "source_id": "cal_event_5e5088e106e2",
+      "target_id": "addr_academia_gb_barigui",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_5e5088e106e2",
       "target_id": "reminder_120m",
       "relation": "has_reminder",
       "properties": {
@@ -5696,31 +6025,31 @@
     },
     {
       "source_id": "cal_event_315da35d032f",
-      "target_id": "addr_rua_francisco_dallalibera_curitiba",
+      "target_id": "addr_rua_francisco_dallalibera_910_rua_f",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_francisco_dallalibera_curitiba",
-      "target_id": "street_rua_francisco_dallalibera_910",
+      "source_id": "addr_rua_francisco_dallalibera_910_rua_f",
+      "target_id": "street_rua_francisco_dallalibera_910_rua_f",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_francisco_dallalibera_curitiba",
-      "target_id": "city_curitiba",
+      "source_id": "addr_rua_francisco_dallalibera_910_rua_f",
+      "target_id": "country_united_states",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_francisco_dallalibera_curitiba",
-      "target_id": "postal_code_82030_290",
+      "source_id": "addr_rua_francisco_dallalibera_910_rua_f",
+      "target_id": "postal_code_82030",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -5801,14 +6130,6 @@
     {
       "source_id": "addr_rua_general_mario_tourinho_2173_cam",
       "target_id": "street_rua_general_mario_tourinho_2173_cam",
-      "relation": "composed_of",
-      "properties": {
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "source_id": "addr_rua_general_mario_tourinho_2173_cam",
-      "target_id": "postal_code_80740_000",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -6272,6 +6593,14 @@
     },
     {
       "source_id": "cal_event_51cb3c752795",
+      "target_id": "addr_academia_gb_barigui",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_51cb3c752795",
       "target_id": "reminder_30m",
       "relation": "has_reminder",
       "properties": {
@@ -6504,15 +6833,15 @@
     },
     {
       "source_id": "cal_event_866c24232ca3",
-      "target_id": "addr_rua_24_de_maio",
+      "target_id": "addr_rua_24_de_maio_988_reboucas",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_24_de_maio",
-      "target_id": "street_rua_24_de_maio",
+      "source_id": "addr_rua_24_de_maio_988_reboucas",
+      "target_id": "street_rua_24_de_maio_988_reboucas",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -6562,6 +6891,30 @@
       "source_id": "cal_event_285f6eab8601",
       "target_id": "place_school_of_rock_curitiba",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_285f6eab8601",
+      "target_id": "addr_school_of_rock_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_school_of_rock_curitiba",
+      "target_id": "addr_school_of_rock_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_school_of_rock_curitiba",
+      "target_id": "street_school_of_rock_curitiba",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -6712,6 +7065,30 @@
     },
     {
       "source_id": "cal_event_ad621283aa24",
+      "target_id": "addr_academia_trieste",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_academia_trieste",
+      "target_id": "addr_academia_trieste",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_academia_trieste",
+      "target_id": "street_academia_trieste",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_ad621283aa24",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -6746,6 +7123,14 @@
       "source_id": "cal_event_fa77b241d630",
       "target_id": "place_school_of_rock_curitiba",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_fa77b241d630",
+      "target_id": "addr_school_of_rock_curitiba",
+      "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -6920,6 +7305,14 @@
     },
     {
       "source_id": "cal_event_b4af647f3e9d",
+      "target_id": "addr_school_of_rock_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_b4af647f3e9d",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -6960,6 +7353,30 @@
     },
     {
       "source_id": "cal_event_1858cac87b9c",
+      "target_id": "addr_escola_de_musica_180bpm_merces",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_escola_de_musica_180bpm_merces",
+      "target_id": "addr_escola_de_musica_180bpm_merces",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_escola_de_musica_180bpm_merces",
+      "target_id": "street_escola_de_musica_180bpm_merces",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_1858cac87b9c",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -6978,6 +7395,30 @@
       "source_id": "cal_event_0d9af1fb91d7",
       "target_id": "place_republlica_lago_acampamento",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_0d9af1fb91d7",
+      "target_id": "addr_republlica_lago_acampamento",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_republlica_lago_acampamento",
+      "target_id": "addr_republlica_lago_acampamento",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_republlica_lago_acampamento",
+      "target_id": "street_republlica_lago_acampamento",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7024,15 +7465,31 @@
     },
     {
       "source_id": "cal_event_970db76c8f4f",
-      "target_id": "addr_r_vagner_luis_boscardin_140",
+      "target_id": "place_r_vagner_luis_boscardin_140_ag",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_970db76c8f4f",
+      "target_id": "addr_r_vagner_luis_boscardin_140_aguas_c",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_r_vagner_luis_boscardin_140",
-      "target_id": "street_r_vagner_luis_boscardin_140",
+      "source_id": "place_r_vagner_luis_boscardin_140_ag",
+      "target_id": "addr_r_vagner_luis_boscardin_140_aguas_c",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_r_vagner_luis_boscardin_140_aguas_c",
+      "target_id": "street_r_vagner_luis_boscardin_140_aguas_c",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -7104,8 +7561,32 @@
     },
     {
       "source_id": "cal_event_c0711ede950b",
-      "target_id": "place_733f35eb",
+      "target_id": "place_international_school_of_curiti",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_c0711ede950b",
+      "target_id": "addr_international_school_of_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_international_school_of_curiti",
+      "target_id": "addr_international_school_of_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_international_school_of_curitiba",
+      "target_id": "street_international_school_of_curitiba",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7170,6 +7651,14 @@
       "source_id": "cal_event_a93374e4f881",
       "target_id": "place_school_of_rock_curitiba",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_a93374e4f881",
+      "target_id": "addr_school_of_rock_curitiba",
+      "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7256,31 +7745,47 @@
     },
     {
       "source_id": "cal_event_5c2291055892",
-      "target_id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "target_id": "place_r_prof_francisco_zardo",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_5c2291055892",
+      "target_id": "addr_790_santa_felicidade_curitiba_pr_82",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_r_prof_francisco_zardo_79_curitiba",
-      "target_id": "street_r_prof_francisco_zardo_790",
+      "source_id": "place_r_prof_francisco_zardo",
+      "target_id": "addr_790_santa_felicidade_curitiba_pr_82",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_790_santa_felicidade_curitiba_pr_82",
+      "target_id": "street_790_santa_felicidade_curitiba_pr_82",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_r_prof_francisco_zardo_79_curitiba",
-      "target_id": "city_curitiba",
+      "source_id": "addr_790_santa_felicidade_curitiba_pr_82",
+      "target_id": "country_united_states",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_r_prof_francisco_zardo_79_curitiba",
-      "target_id": "postal_code_82320_000",
+      "source_id": "addr_790_santa_felicidade_curitiba_pr_82",
+      "target_id": "postal_code_82320",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -7296,6 +7801,22 @@
     },
     {
       "source_id": "cal_event_379caca18b83",
+      "target_id": "place_r_eduardo_sprada_3439",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_379caca18b83",
+      "target_id": "addr_r_eduardo_sprada_3439",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_r_eduardo_sprada_3439",
       "target_id": "addr_r_eduardo_sprada_3439",
       "relation": "has_address",
       "properties": {
@@ -7330,6 +7851,30 @@
       "source_id": "cal_event_c1ef68bbb205",
       "target_id": "place_colegio_marista_santa_maria",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_c1ef68bbb205",
+      "target_id": "addr_colegio_marista_santa_maria",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_colegio_marista_santa_maria",
+      "target_id": "addr_colegio_marista_santa_maria",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_colegio_marista_santa_maria",
+      "target_id": "street_colegio_marista_santa_maria",
+      "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -7504,6 +8049,14 @@
     },
     {
       "source_id": "cal_event_d3231b4eedb4",
+      "target_id": "addr_school_of_rock_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_d3231b4eedb4",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -7632,31 +8185,47 @@
     },
     {
       "source_id": "cal_event_78ccaa7f6654",
-      "target_id": "addr_r_via_veneto_1074_curitiba",
+      "target_id": "place_r_via_veneto",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_78ccaa7f6654",
+      "target_id": "addr_1074_santa_felicidade_curitiba_pr_8",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_r_via_veneto_1074_curitiba",
-      "target_id": "street_r_via_veneto_1074",
+      "source_id": "place_r_via_veneto",
+      "target_id": "addr_1074_santa_felicidade_curitiba_pr_8",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_1074_santa_felicidade_curitiba_pr_8",
+      "target_id": "street_1074_santa_felicidade_curitiba_pr_8",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_r_via_veneto_1074_curitiba",
-      "target_id": "city_curitiba",
+      "source_id": "addr_1074_santa_felicidade_curitiba_pr_8",
+      "target_id": "country_united_states",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_r_via_veneto_1074_curitiba",
-      "target_id": "postal_code_82020_470",
+      "source_id": "addr_1074_santa_felicidade_curitiba_pr_8",
+      "target_id": "postal_code_82020",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -7672,23 +8241,15 @@
     },
     {
       "source_id": "cal_event_e9df5f7ada09",
-      "target_id": "addr_rua_marcos_mocellin_574_curitiba",
+      "target_id": "addr_rua_marcos_mocellin_574_santa_felic",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_marcos_mocellin_574_curitiba",
-      "target_id": "street_rua_marcos_mocellin_574",
-      "relation": "composed_of",
-      "properties": {
-        "stream_id": "stream_data_calendar_v1"
-      }
-    },
-    {
-      "source_id": "addr_rua_marcos_mocellin_574_curitiba",
-      "target_id": "city_curitiba",
+      "source_id": "addr_rua_marcos_mocellin_574_santa_felic",
+      "target_id": "street_rua_marcos_mocellin_574_santa_felic",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -7712,7 +8273,15 @@
     },
     {
       "source_id": "cal_event_0d2217d829af",
-      "target_id": "addr_r_prof_francisco_zardo_79_curitiba",
+      "target_id": "place_r_prof_francisco_zardo",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_0d2217d829af",
+      "target_id": "addr_790_santa_felicidade_curitiba_pr_82",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -7888,31 +8457,47 @@
     },
     {
       "source_id": "cal_event_11724e7db54a",
-      "target_id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "target_id": "place_rua_eduardo_sprada_3439",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_11724e7db54a",
+      "target_id": "addr_casa_no_19_campo_comprido_curitiba",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_eduardo_sprada_3439_curitiba",
-      "target_id": "street_rua_eduardo_sprada_3439",
+      "source_id": "place_rua_eduardo_sprada_3439",
+      "target_id": "addr_casa_no_19_campo_comprido_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_casa_no_19_campo_comprido_curitiba",
+      "target_id": "street_casa_no_19_campo_comprido_curitiba",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_eduardo_sprada_3439_curitiba",
-      "target_id": "city_curitiba",
+      "source_id": "addr_casa_no_19_campo_comprido_curitiba",
+      "target_id": "country_united_states",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
     },
     {
-      "source_id": "addr_rua_eduardo_sprada_3439_curitiba",
-      "target_id": "postal_code_81210_370",
+      "source_id": "addr_casa_no_19_campo_comprido_curitiba",
+      "target_id": "postal_code_81210",
       "relation": "composed_of",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -8048,8 +8633,16 @@
     },
     {
       "source_id": "cal_event_86df5344e814",
-      "target_id": "place_733f35eb",
+      "target_id": "place_international_school_of_curiti",
       "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_86df5344e814",
+      "target_id": "addr_international_school_of_curitiba",
+      "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -8136,7 +8729,15 @@
     },
     {
       "source_id": "cal_event_3c39a6227910",
-      "target_id": "addr_rua_eduardo_sprada_3439_curitiba",
+      "target_id": "place_rua_eduardo_sprada_3439",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_3c39a6227910",
+      "target_id": "addr_casa_no_19_campo_comprido_curitiba",
       "relation": "has_address",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
@@ -8240,6 +8841,30 @@
     },
     {
       "source_id": "cal_event_6100b7f6023c",
+      "target_id": "addr_armazem_garagem_bar",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_armazem_garagem_bar",
+      "target_id": "addr_armazem_garagem_bar",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "addr_armazem_garagem_bar",
+      "target_id": "street_armazem_garagem_bar",
+      "relation": "composed_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_6100b7f6023c",
       "target_id": "reminder_1440m",
       "relation": "has_reminder",
       "properties": {
@@ -8271,6 +8896,22 @@
       }
     },
     {
+      "source_id": "email_mejweisscom",
+      "target_id": "domain_jweisscom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "person_me",
+      "target_id": "email_mejweisscom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "source_id": "cal_event_6100b7f6023c",
       "target_id": "person_leo",
       "relation": "has_attendee",
@@ -8287,6 +8928,22 @@
       }
     },
     {
+      "source_id": "email_weissjeffmfastmailcom",
+      "target_id": "domain_fastmailcom",
+      "relation": "part_of",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "person_leo",
+      "target_id": "email_weissjeffmfastmailcom",
+      "relation": "reachable_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
       "source_id": "cal_event_6100b7f6023c",
       "target_id": "person_weissjeffm",
       "relation": "organized_by",
@@ -8298,6 +8955,14 @@
       "source_id": "cal_event_6100b7f6023c",
       "target_id": "email_weissjeffmfastmailcom",
       "relation": "organized_by",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "person_weissjeffm",
+      "target_id": "email_weissjeffmfastmailcom",
+      "relation": "reachable_by",
       "properties": {
         "stream_id": "stream_data_calendar_v1"
       }
@@ -8384,6 +9049,14 @@
     },
     {
       "source_id": "cal_event_c5d286da39db",
+      "target_id": "addr_school_of_rock_curitiba",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_c5d286da39db",
       "target_id": "reminder_60m",
       "relation": "has_reminder",
       "properties": {
@@ -8448,6 +9121,22 @@
     },
     {
       "source_id": "cal_event_f009d9788449",
+      "target_id": "place_r_profa_sandalia_monzon_210",
+      "relation": "located_at",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "cal_event_f009d9788449",
+      "target_id": "addr_r_profa_sandalia_monzon_210",
+      "relation": "has_address",
+      "properties": {
+        "stream_id": "stream_data_calendar_v1"
+      }
+    },
+    {
+      "source_id": "place_r_profa_sandalia_monzon_210",
       "target_id": "addr_r_profa_sandalia_monzon_210",
       "relation": "has_address",
       "properties": {

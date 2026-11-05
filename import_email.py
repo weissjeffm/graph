@@ -450,7 +450,12 @@ def main():
 
     args = parser.parse_args()
 
-    target_path = args.dir or args.file or os.path.expanduser("~/Mail")
+    default_mail = (
+        os.path.expanduser("~/Maildir")
+        if os.path.exists(os.path.expanduser("~/Maildir"))
+        else os.path.expanduser("~/Mail")
+    )
+    target_path = args.dir or args.file or default_mail
     if not os.path.exists(target_path):
         print(f"Error: Path not found: {target_path}", file=sys.stderr)
         sys.exit(1)

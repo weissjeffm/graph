@@ -24,9 +24,23 @@ from icalendar import Calendar, Event, vRecur
 from graph_engine import GraphEngine
 from location_parser import build_location_graph
 
+def _find_thunderbird_defaults() -> Tuple[str, str]:
+    default_cache = os.path.expanduser("~/.thunderbird/rglwsdyf.default/calendar-data/cache.sqlite")
+    default_prefs = os.path.expanduser("~/.thunderbird/rglwsdyf.default/prefs.js")
+    if os.path.exists(default_cache) and os.path.exists(default_prefs):
+        return default_cache, default_prefs
+    backup_base = "/storage/cache/laptop-backup"
+    if os.path.exists(backup_base):
+        for b in sorted([d for d in os.listdir(backup_base) if d.startswith("home.")], reverse=True):
+            cand_c = os.path.join(backup_base, b, "jweiss", ".thunderbird", "rglwsdyf.default", "calendar-data", "cache.sqlite")
+            cand_p = os.path.join(backup_base, b, "jweiss", ".thunderbird", "rglwsdyf.default", "prefs.js")
+            if os.path.exists(cand_c) and os.path.exists(cand_p):
+                return cand_c, cand_p
+    return default_cache, default_prefs
+
+
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.db")
-DEFAULT_CACHE = os.path.expanduser("~/.thunderbird/rglwsdyf.default/calendar-data/cache.sqlite")
-DEFAULT_PREFS = os.path.expanduser("~/.thunderbird/rglwsdyf.default/prefs.js")
+DEFAULT_CACHE, DEFAULT_PREFS = _find_thunderbird_defaults()
 DEFAULT_OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets", "imports", "calendar_sample.json")
 STREAM_ID = "stream_data_calendar_v1"
 DEFAULT_USER = "weissjeffm@fastmail.com"

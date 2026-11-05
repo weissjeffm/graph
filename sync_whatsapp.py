@@ -62,6 +62,25 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("sync_whatsapp")
 
 
+def parse_ts_to_datetime(ts_val: Any) -> datetime:
+    """Safely converts seconds, milliseconds, microseconds, or nanoseconds to Python datetime."""
+    if isinstance(ts_val, datetime):
+        return ts_val
+    if isinstance(ts_val, (int, float)):
+        # Normalize nanoseconds, microseconds, milliseconds to seconds
+        if ts_val > 1e16:
+            ts_val /= 1e9
+        elif ts_val > 1e13:
+            ts_val /= 1e6
+        elif ts_val > 1e10:
+            ts_val /= 1e3
+        try:
+            return datetime.fromtimestamp(ts_val)
+        except Exception:
+            return datetime.now()
+    return datetime.now()
+
+
 def clean_jid(jid_str: str) -> str:
     """Removes device and agent suffixes from JID (e.g. 551199999999:12@s.whatsapp.net -> 551199999999@s.whatsapp.net)."""
     if not jid_str:
@@ -246,7 +265,7 @@ class WhatsAppSynchronizer:
             self.idle_timer.cancel()
 
         def _on_idle():
-            if self.history_sync_received and not self.shutdown_flag.is_set():
+            if (self.history_sync_received or self.conversations or self.is_connected) and not self.shutdown_flag.is_set():
                 print(f"\n⏱️  No new sync messages received for {self.idle_timeout}s. Finalizing synchronization...")
                 self._stop_and_finalize()
 
@@ -392,10 +411,7 @@ class WhatsAppSynchronizer:
 
         author = self._resolve_author_name(is_from_me, sender_jid, push_name)
         ts_val = ev.Info.Timestamp
-        if isinstance(ts_val, (int, float)):
-            dt = datetime.fromtimestamp(ts_val)
-        else:
-            dt = datetime.now()
+        dt = parse_ts_to_datetime(ts_val)
 
         if self.cutoff_dt and dt < self.cutoff_dt:
             return
@@ -464,7 +480,7 @@ class WhatsAppSynchronizer:
             return None
 
         ts_sec = wmi.messageTimestamp
-        dt = datetime.fromtimestamp(ts_sec) if ts_sec else datetime.now()
+        dt = parse_ts_to_datetime(ts_sec)
 
         if self.cutoff_dt and dt < self.cutoff_dt:
             return None
