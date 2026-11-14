@@ -60,8 +60,13 @@ def call_qwen(messages: List[Dict[str, str]], temperature: float = 0.0, max_toke
 
 
 def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str, Any]]:
-    anchors = []
-    stopwords = {"how", "what", "who", "where", "when", "why", "is", "are", "do", "does", "can", "could", "would", "tell", "please", "in"}
+    fts_hits = []
+    stopwords = {
+        "how", "what", "who", "where", "when", "why", "is", "are", "was", "were",
+        "do", "does", "did", "can", "could", "would", "should", "tell", "please",
+        "in", "on", "at", "to", "for", "of", "with", "by", "from", "the", "a", "an",
+        "and", "or", "lives", "live", "living",
+    }
     # Extract capitalized names / phrases
     candidates = []
     for m in re.finditer(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b", query):
@@ -70,21 +75,33 @@ def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str,
             candidates.append(phrase)
 
     for cand in candidates:
-        anchors.extend(engine.search_fts(cand, limit=4))
+        fts_hits.extend(engine.search_fts(cand, limit=6))
 
-    # Also search full query
-    anchors.extend(engine.search_fts(query, limit=4))
+    # Also search content words of the query (with stopwords stripped so 'on' doesn't match 'hosted_on')
+    content_tokens = [w for w in re.findall(r"\w+", query) if w.lower() not in stopwords]
+    if content_tokens:
+        fts_hits.extend(engine.search_fts(" ".join(content_tokens), limit=6))
 
-    # Deduplicate while preserving order
-    seen = set()
-    unique_anchors = []
-    for a in anchors:
-        if a["type"] in ("ValueType", "SchemaStream", "NodeType", "RelationType"):
+    # Deduplicate FTS seeds while preserving order
+    seen_seeds = set()
+    seed_ids = []
+    for a in fts_hits:
+        if a["type"] in ("ValueType",):
             continue
-        if a["id"] not in seen:
-            seen.add(a["id"])
-            unique_anchors.append(a)
-    return unique_anchors[:8]
+        if a["id"] not in seen_seeds:
+            seen_seeds.add(a["id"])
+            seed_ids.append(a["id"])
+
+    if not seed_ids:
+        return []
+
+    # Run degree-normalized spreading activation with virtual schema edges & path traces
+    if hasattr(engine, "spreading_activation"):
+        activated = engine.spreading_activation(seed_ids[:8], max_depth=3, limit=20, include_schema=True)
+        if activated:
+            return activated
+
+    return fts_hits[:20]
 
 
 def run_test(engine: GraphEngine, query: str):
@@ -96,30 +113,67 @@ def run_test(engine: GraphEngine, query: str):
     t0 = time.time()
     anchors = extract_grounding_anchors(engine, query)
     t_grounding = time.time() - t0
+    # Separate data entities from schema definitions
+    schema_meta_types = {
+        "Type", "NodeType", "RelationType", "DerivedRelation",
+        "ValueType", "SchemaStream", "NamedQuery", "PathSummary", "QueryFunction",
+    }
+    data_anchors = [a for a in anchors if a.get("type") not in schema_meta_types]
+    schema_anchors = [a for a in anchors if a.get("type") in schema_meta_types]
+
+    def _clean_props(a: Dict[str, Any]) -> Dict[str, Any]:
+        props = a.get("properties")
+        if isinstance(props, str):
+            props = json.loads(props or "{}")
+        props = props or {}
+        return {k: v for k, v in props.items() if not k.startswith("_") and k not in ("stream_id", "body_text", "text")}
+
     print(f"\n{BOLD}{MAGENTA}[1. Graph Grounding Context]{RESET} ({t_grounding * 1000:.1f}ms)")
-    if anchors:
-        print(f"  Surfaced {len(anchors)} anchor entity(ies):")
-        for idx, a in enumerate(anchors, 1):
-            props = json.loads(a.get("properties") or "{}")
-            p_clean = {k: v for k, v in props.items() if not k.startswith("_") and k != "stream_id"}
-            print(f"    {DIM}{idx}.{RESET} [{a['type']}] {a['name']} (id: {a['id']}): {p_clean}")
+    if data_anchors or schema_anchors:
+        print(f"  Surfaced {len(data_anchors)} data node(s) (candidate answers / starting points):")
+        for idx, a in enumerate(data_anchors, 1):
+            p_clean = _clean_props(a)
+            path_str = a.get("path", "")
+            depth_str = f"d={a['depth']}, " if "depth" in a else ""
+            path_part = f" | path: {path_str}" if path_str and path_str != a["name"] else ""
+            print(f"    {DIM}{idx}.{RESET} [{a['type']}] {a['name']} ({depth_str}id: {a['id']}){path_part}: {p_clean}")
+        if schema_anchors:
+            print(f"  Surfaced {len(schema_anchors)} schema element(s) (use these to query for more of the same type):")
+            for idx, a in enumerate(schema_anchors, 1):
+                path_str = a.get("path", "")
+                path_part = f" | {path_str}" if path_str and path_str != a["name"] else ""
+                print(f"    {DIM}{idx}.{RESET} [{a['type']}] {a['name']} (id: {a['id']}){path_part}")
     else:
         print(f"  {YELLOW}No anchor entities found via FTS.{RESET}")
 
-    # Build anchor context for Qwen
-    anchor_str = ""
-    if anchors:
-        lines = []
-        for a in anchors:
-            props = json.loads(a.get("properties") or "{}")
+    # Build clearly separated data vs. schema context for Qwen
+    anchor_parts = []
+    if data_anchors:
+        d_lines = []
+        for a in data_anchors:
+            p_clean = _clean_props(a)
+            path_str = a.get("path", "")
+            path_part = f" (via: {path_str})" if path_str and path_str != a["name"] else ""
+            d_lines.append(f"- [{a['type']}] '{a['name']}' (id: '{a['id']}'){path_part}: {p_clean}")
+        anchor_parts.append(
+            "Activated Data Nodes & Traversal Paths (these specific nodes may be the answer, or 1-2 hops from it):\n"
+            + "\n".join(d_lines)
+        )
+    if schema_anchors:
+        s_lines = []
+        for a in schema_anchors:
+            p_clean = _clean_props(a)
             if a["type"] == "QueryFunction":
-                params = props.get("params", {})
+                params = p_clean.get("params", {})
                 param_sig = ", ".join(f"{k}='...'" for k in params.keys())
-                lines.append(f"- [Callable Procedure] CALL {a['id']}({param_sig}) YIELD * — {props.get('description', '')}")
+                s_lines.append(f"- [Callable Procedure] CALL {a['id']}({param_sig}) YIELD * — {p_clean.get('description', '')}")
             else:
-                p_clean = {k: v for k, v in props.items() if not k.startswith("_") and k != "stream_id"}
-                lines.append(f"- [{a['type']}] '{a['name']}' (id: '{a['id']}'): {p_clean}")
-        anchor_str = "Known Relevant Graph Entities & Callable Procedures:\n" + "\n".join(lines) + "\n\n"
+                s_lines.append(f"- [{a['type']}] '{a['name']}' (id: '{a['id']}'): {p_clean.get('description', '')}")
+        anchor_parts.append(
+            "Activated Schema & Procedures (use these NodeTypes, RelationTypes, and QueryFunctions to query for more records of the same type):\n"
+            + "\n".join(s_lines)
+        )
+    anchor_str = ("\n\n".join(anchor_parts) + "\n\n") if anchor_parts else ""
 
     # 2. Dynamic Schema Discovery & Sufficiency Evaluation Loop
     discoverer = SchemaDiscoverer(engine.conn, call_qwen)
@@ -129,7 +183,14 @@ def run_test(engine: GraphEngine, query: str):
         print(f"\n{RED}❌ {e}{RESET}")
         return
 
-    sys_prompt = f"{discovered.schema_guide}\n\n{anchor_str}"
+    sys_prompt = (
+        f"{discovered.schema_guide}\n\n{anchor_str}"
+        "CRITICAL CYPHER RULES:\n"
+        "- Follow the EXACT `[:relation]` and `:NodeType` chains shown in Known Relevant Graph Entities & Traversal Paths "
+        "(for example, if a path shows `PostalAddress <-[:has_address]- Person` and `Street <-[:composed_of]- PostalAddress`, "
+        "traverse through `:PostalAddress`—do NOT invent a 1-hop shortcut like `(Person)-[:lives_at]->(Street)`).\n"
+        "- Use the exact `id` or `CONTAINS` on `name` from the surfaced entities.\n"
+    )
 
     # 3. Text2Cypher Generation with Qwen (with Pre-Execution Schema Validation & Self-Healing Retry)
     print(f"\n{BOLD}{MAGENTA}[3. Cypher Query Generation via {MODEL_NAME}]{RESET}")
@@ -173,68 +234,85 @@ def run_test(engine: GraphEngine, query: str):
             for err in schema_errors:
                 print(f"    - {err}")
 
-    # 4. Database Execution
-    print(f"\n{BOLD}{MAGENTA}[4. Database Execution Against graph.db]{RESET}")
-    t2 = time.time()
-    query_success = False
-    result_rows = []
-    error_msg = None
-    try:
-        res = engine.execute_cypher(cypher_query)
-        result_rows = res.rows
-        query_success = True
-        t_exec = time.time() - t2
-        print(f"  ✅ Execution Succeeded in {t_exec * 1000:.1f}ms: {len(result_rows)} row(s) returned.")
-        for idx, r in enumerate(result_rows[:10], 1):
-            print(f"    Record {idx}: {json.dumps(r, default=str)}")
-        if len(result_rows) > 10:
-            print(f"    ... ({len(result_rows) - 10} more rows)")
-    except Exception as e:
-        t_exec = time.time() - t2
-        error_msg = str(e)
-        print(f"  ❌ Execution Failed in {t_exec * 1000:.1f}ms: {e}")
+    # 4 & 5. Database Execution + Self-Healing Answer Synthesis
+    max_exec_retries = 1
+    for exec_attempt in range(max_exec_retries + 1):
+        print(f"\n{BOLD}{MAGENTA}[4. Database Execution Against graph.db]{RESET}")
+        t2 = time.time()
+        query_success = False
+        result_rows = []
+        error_msg = None
+        try:
+            res = engine.execute_cypher(cypher_query)
+            result_rows = res.rows
+            query_success = True
+            t_exec = time.time() - t2
+            print(f"  ✅ Execution Succeeded in {t_exec * 1000:.1f}ms: {len(result_rows)} row(s) returned.")
+            for idx, r in enumerate(result_rows[:10], 1):
+                print(f"    Record {idx}: {json.dumps(r, default=str)}")
+            if len(result_rows) > 10:
+                print(f"    ... ({len(result_rows) - 10} more rows)")
+        except Exception as e:
+            t_exec = time.time() - t2
+            error_msg = str(e)
+            print(f"  ❌ Execution Failed in {t_exec * 1000:.1f}ms: {e}")
 
-    # 5. Answer Synthesis with Qwen
-    print(f"\n{BOLD}{MAGENTA}[5. Answer Synthesis via {MODEL_NAME}]{RESET}")
-    t3 = time.time()
-    if query_success:
-        clean_rows = []
-        for r in result_rows[:25]:
-            clean_r = {}
-            for k, v in r.items():
-                if isinstance(v, str) and len(v) > 250:
-                    clean_r[k] = v[:250] + "..."
-                else:
-                    clean_r[k] = v
-            clean_rows.append(clean_r)
+        print(f"\n{BOLD}{MAGENTA}[5. Answer Synthesis via {MODEL_NAME}]{RESET}")
+        t3 = time.time()
+        if query_success:
+            clean_rows = []
+            for r in result_rows[:25]:
+                clean_r = {}
+                for k, v in r.items():
+                    if isinstance(v, str) and len(v) > 250:
+                        clean_r[k] = v[:250] + "..."
+                    else:
+                        clean_r[k] = v
+                clean_rows.append(clean_r)
 
-        if len(result_rows) > 25:
-            formatted_results = f"{json.dumps(clean_rows, default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 25 records with text snippets.)"
+            if len(result_rows) > 25:
+                formatted_results = f"{json.dumps(clean_rows, default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 25 records with text snippets.)"
+            else:
+                formatted_results = json.dumps(clean_rows, default=str)
         else:
-            formatted_results = json.dumps(clean_rows, default=str)
-    else:
-        formatted_results = f"Query failed with error: {error_msg}"
+            formatted_results = f"Query failed with error: {error_msg}"
 
-    synthesis_prompt = f"""User Question: {query}
+        can_retry = exec_attempt < max_exec_retries
+        retry_instruction = (
+            "\nIf the query failed, returned 0 rows, or returned the WRONG entity types/columns to answer the question "
+            "(for example, returning Street nodes instead of the Person nodes connected to them), DO NOT apologize — "
+            "output a corrected ```cypher ... ``` block to try once more, using the Known Relevant Graph Entities & Traversal Paths."
+            if can_retry else ""
+        )
 
-Database Query Executed:
+        synthesis_prompt = f"""User Question: {query}
+
+{anchor_str}Database Query Executed:
 {cypher_query}
 
 Database Results:
 {formatted_results}
 
 Instruction:
-Answer the user's question clearly, concisely, and accurately based ONLY on the database query results.
+Answer the user's question clearly, concisely, and accurately based ONLY on the database query results and verified graph paths.
 If multiple distinct entities were returned for an implied singular referent (ambiguity), clearly explain the ambiguity and list the candidates.
-If no records were found or the query failed, state what happened honestly.
+If no records were found or the query failed, state what happened honestly.{retry_instruction}
 """
-    answer = call_qwen([
-        {"role": "system", "content": "You are a helpful and factual knowledge graph assistant. Rely strictly on the database query results."},
-        {"role": "user", "content": synthesis_prompt}
-    ], temperature=0.1, max_tokens=2048)
-    t_llm2 = time.time() - t3
-    print(f"  • Latency: {t_llm2:.2f}s")
-    print(f"\n{BOLD}{GREEN}💡 FINAL ANSWER:{RESET}\n{answer}\n")
+        answer = call_qwen([
+            {"role": "system", "content": f"You are a helpful and factual knowledge graph assistant. Rely strictly on the database query results.\n\n{discovered.schema_guide}"},
+            {"role": "user", "content": synthesis_prompt}
+        ], temperature=0.1, max_tokens=2048)
+        t_llm2 = time.time() - t3
+        print(f"  • Latency: {t_llm2:.2f}s")
+
+        m_retry = re.search(r"```(?:cypher)?\s*(.*?)\s*```", answer, re.DOTALL | re.IGNORECASE) if can_retry else None
+        if m_retry:
+            cypher_query = m_retry.group(1).strip()
+            print(f"  {YELLOW}🔄 Answer step detected incomplete/wrong query results; retrying with revised Cypher:{RESET}\n{CYAN}{cypher_query}{RESET}")
+            continue
+
+        print(f"\n{BOLD}{GREEN}💡 FINAL ANSWER:{RESET}\n{answer}\n")
+        break
 
 
 def main():

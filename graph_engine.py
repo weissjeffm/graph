@@ -1886,74 +1886,342 @@ class GraphEngine:
             self._update_identity_item(target_ident_id, ekey, eh)
 
     def search_fts(self, query_text: str, limit: int = 5) -> List[Dict[str, Any]]:
-        """Finds candidate anchor nodes using FTS5 full-text search."""
+        """Finds candidate anchor nodes using FTS5 full-text search (preferring AND matches and name column)."""
         safe_query = re.sub(r"[^\w\s]", " ", query_text).strip()
         if not safe_query:
             return []
-        match_expr = " OR ".join(safe_query.split())
+        tokens = safe_query.split()
         sql = """
-        SELECT id, type, name, properties, rank
+        SELECT id, type, name, properties, bm25(nodes_fts, 2.0, 10.0, 1.0) AS rank
         FROM nodes_fts
         WHERE nodes_fts MATCH ?
-        ORDER BY rank
+        ORDER BY
+            CASE WHEN lower(name) = lower(?) THEN 0
+                 WHEN type NOT IN ('Message', 'EmailMessage', 'EmailThread', 'Topic') THEN 1
+                 ELSE 2 END,
+            rank
         LIMIT ?;
         """
+        results: List[Dict[str, Any]] = []
+        seen_ids: Set[str] = set()
         try:
-            rows = self.conn.execute(sql, (match_expr, limit)).fetchall()
-            return [dict(r) for r in rows]
+            if len(tokens) > 1:
+                and_expr = " AND ".join(tokens)
+                for r in self.conn.execute(sql, (and_expr, safe_query, limit)).fetchall():
+                    d = dict(r)
+                    results.append(d)
+                    seen_ids.add(d["id"])
+                # If we found an exact name match on a non-message entity, return the non-message entity matches directly
+                ephemeral = {"Message", "EmailMessage", "EmailThread", "Topic"}
+                if any(
+                    r["name"].lower() == safe_query.lower() and r["type"] not in ephemeral
+                    for r in results
+                ):
+                    core_hits = [r for r in results if r["type"] not in ephemeral]
+                    return core_hits[:limit]
+
+            if len(results) < limit:
+                or_expr = " OR ".join(tokens)
+                for r in self.conn.execute(sql, (or_expr, safe_query, limit)).fetchall():
+                    if r["id"] not in seen_ids:
+                        results.append(dict(r))
+                        seen_ids.add(r["id"])
+                        if len(results) >= limit:
+                            break
+            return results
         except sqlite3.OperationalError:
-            return []
+            return results
 
     def spreading_activation(
         self,
         anchor_ids: List[str],
         max_depth: int = 3,
-        decay: float = 0.5,
-        energy_cutoff: float = 0.12,
+        decay: float = 0.75,
+        energy_cutoff: float = 0.01,
         limit: int = 15,
+        include_schema: bool = True,
+        schema_limit: int = 8,
     ) -> List[Dict[str, Any]]:
         """
-        Executes multi-source spreading activation in <2ms using SQLite recursive CTE.
-        Returns the highest-energy activated subgraph hotspots.
+        Executes degree-normalized multi-source spreading activation with:
+        1. Per-relation forward fan-out normalization (pruning massive hubs before edge fetch).
+        2. Target relation-hub penalty (1 / sqrt(target_rel_degree)).
+        3. Bounce-back cycle prevention (next_id != prev_id).
+        4. Full traversal path tracking (`path` and `depth` on every returned record).
+        5. Virtual Schema Edges:
+           - Top-down: Schema anchors (NodeType, RelationType, PathSummary, SchemaStream)
+             boost matching instance types and edge relations during traversal.
+           - Bottom-up: Activated instance types and traversed relations project virtual
+             energy onto their NodeType, RelationType, SchemaStream, and QueryFunction nodes.
         """
         if not anchor_ids:
             return []
 
-        anchor_selects = " UNION ALL ".join(["SELECT ? AS node_id, 1.0 AS energy, 0 AS depth" for _ in anchor_ids])
+        import math
 
-        sql = f"""
-        WITH RECURSIVE activation(node_id, energy, depth) AS (
-            {anchor_selects}
+        # Scale legacy high cutoffs (e.g. 0.1 or 0.12 designed for un-normalized walks)
+        eff_cutoff = min(energy_cutoff, 0.012) if energy_cutoff >= 0.05 else max(0.0001, energy_cutoff)
+        eff_decay = max(0.7, decay) if decay == 0.5 else decay
 
-            UNION ALL
+        # Deduplicate anchor_ids preserving order
+        unique_anchors = list(dict.fromkeys(anchor_ids))
+        ph = ",".join("?" for _ in unique_anchors)
+        anchor_rows = self.conn.execute(
+            f"SELECT id, type, name, properties FROM nodes WHERE id IN ({ph});",
+            unique_anchors,
+        ).fetchall()
+        if not anchor_rows:
+            return []
 
-            SELECT
-                CASE WHEN e.source_id = a.node_id THEN e.target_id ELSE e.source_id END,
-                a.energy * ?,
-                a.depth + 1
-            FROM activation a
-            JOIN edges e ON (e.source_id = a.node_id OR e.target_id = a.node_id)
-            WHERE a.depth < ? AND a.energy > ?
-        )
-        SELECT
-            n.id,
-            n.type,
-            n.name,
-            n.properties,
-            ROUND(SUM(a.energy), 2) AS relevance_score
-        FROM activation a
-        JOIN nodes n ON n.id = a.node_id
-        GROUP BY n.id
-        ORDER BY relevance_score DESC
-        LIMIT ?;
-        """
-        params = list(anchor_ids) + [decay, max_depth, energy_cutoff, limit]
-        rows = self.conn.execute(sql, params).fetchall()
+        # 1. Inspect anchors for Top-Down Virtual Schema Edges
+        boosted_node_types: Set[str] = set()
+        boosted_relations: Set[str] = set()
+
+        for r in anchor_rows:
+            ntype = r["type"]
+            nid = r["id"]
+            nname = r["name"] or nid
+            if ntype == "NodeType":
+                boosted_node_types.add(nname)
+            elif ntype == "RelationType":
+                boosted_relations.add(nname)
+            elif ntype in ("DerivedRelation", "PathSummary"):
+                props_raw = r["properties"] or ""
+                for m in re.finditer(r":([a-zA-Z_][a-zA-Z0-9_]*)", props_raw):
+                    boosted_relations.add(m.group(1))
+            elif ntype == "SchemaStream":
+                for t_row in self.conn.execute(
+                    "SELECT n.name FROM edges e JOIN nodes n ON e.target_id = n.id WHERE e.source_id = ? AND e.relation = 'defines_type';",
+                    (nid,),
+                ).fetchall():
+                    if t_row[0]:
+                        boosted_node_types.add(t_row[0])
+                for r_row in self.conn.execute(
+                    "SELECT n.name FROM edges e JOIN nodes n ON e.target_id = n.id WHERE e.source_id = ? AND e.relation = 'defines_relation';",
+                    (nid,),
+                ).fetchall():
+                    if r_row[0]:
+                        boosted_relations.add(r_row[0])
+
+        rel_deg_cache: Dict[str, Dict[Tuple[str, str], int]] = {}
+        single_rel_deg_cache: Dict[Tuple[str, str], int] = {}
+
+        def get_rel_counts(nid: str) -> Dict[Tuple[str, str], int]:
+            if nid not in rel_deg_cache:
+                counts: Dict[Tuple[str, str], int] = {}
+                for row in self.conn.execute(
+                    "SELECT relation, COUNT(*) FROM edges WHERE source_id = ? GROUP BY relation;",
+                    (nid,),
+                ).fetchall():
+                    counts[(row[0], "out")] = row[1]
+                for row in self.conn.execute(
+                    "SELECT relation, COUNT(*) FROM edges WHERE target_id = ? GROUP BY relation;",
+                    (nid,),
+                ).fetchall():
+                    counts[(row[0], "in")] = row[1]
+                rel_deg_cache[nid] = counts
+            return rel_deg_cache[nid]
+
+        def get_single_rel_deg(nid: str, rel: str) -> int:
+            if nid in rel_deg_cache:
+                c = rel_deg_cache[nid]
+                return c.get((rel, "out"), 0) + c.get((rel, "in"), 0)
+            key = (nid, rel)
+            if key not in single_rel_deg_cache:
+                c_out = self.conn.execute(
+                    "SELECT COUNT(*) FROM edges WHERE source_id = ? AND relation = ?;",
+                    (nid, rel),
+                ).fetchone()[0]
+                c_in = self.conn.execute(
+                    "SELECT COUNT(*) FROM edges WHERE target_id = ? AND relation = ?;",
+                    (nid, rel),
+                ).fetchone()[0]
+                single_rel_deg_cache[key] = c_out + c_in
+            return single_rel_deg_cache[key]
+
+        frontier: List[Tuple[str, str, float, int, str]] = []
+        total_energy: Dict[str, float] = {}
+        min_depth: Dict[str, int] = {}
+        best_path: Dict[str, str] = {}
+        best_path_energy: Dict[str, float] = {}
+        activated_instance_types: Dict[str, float] = {}
+        traversed_relations: Dict[str, float] = {}
+
+        schema_meta_types = {
+            "Type", "NodeType", "RelationType", "DerivedRelation",
+            "ValueType", "SchemaStream", "NamedQuery", "PathSummary", "QueryFunction",
+        }
+
+        ephemeral_types = {"Message", "EmailMessage", "EmailThread", "Topic"}
+        for r in anchor_rows:
+            nid = r["id"]
+            name = r["name"] or nid
+            ntype = r["type"]
+            init_energy = 0.2 if ntype in ephemeral_types else 1.0
+            frontier.append((nid, "", init_energy, 0, name))
+            total_energy[nid] = total_energy.get(nid, 0.0) + init_energy
+            min_depth[nid] = 0
+            best_path[nid] = name
+            best_path_energy[nid] = init_energy
+            if ntype not in schema_meta_types:
+                activated_instance_types[ntype] = max(activated_instance_types.get(ntype, 0.0), init_energy)
+
+        # 2. Multi-hop degree-normalized wave propagation
+        for _ in range(max_depth):
+            if not frontier:
+                break
+            next_frontier: List[Tuple[str, str, float, int, str]] = []
+            by_node: Dict[str, Tuple[str, str, float, int, str]] = {}
+            for nid, prev_id, energy, d, path in frontier:
+                if nid not in by_node:
+                    by_node[nid] = (nid, prev_id, energy, d, path)
+                else:
+                    cur = by_node[nid]
+                    if energy > cur[2]:
+                        by_node[nid] = (nid, prev_id, cur[2] + energy, d, path)
+                    else:
+                        by_node[nid] = (cur[0], cur[1], cur[2] + energy, cur[3], cur[4])
+
+            for nid, prev_id, energy, d, path in by_node.values():
+                counts = get_rel_counts(nid)
+                num_rel_types = max(1, len({rel for (rel, _) in counts.keys()}))
+                rel_type_factor = 1.0 / (1.0 + 0.15 * (num_rel_types - 1))
+
+                for (rel, direction), _ in counts.items():
+                    rel_tot = counts.get((rel, "out"), 0) + counts.get((rel, "in"), 0)
+                    branching_src = max(1, rel_tot - (1 if d > 0 else 0))
+                    rel_boost = 2.0 if rel in boosted_relations else 1.0
+                    base_step_energy = (energy * eff_decay * rel_type_factor * rel_boost) / branching_src
+                    if base_step_energy < eff_cutoff:
+                        continue
+
+                    if direction == "out":
+                        q = "SELECT e.target_id, n.name, n.type FROM edges e JOIN nodes n ON n.id = e.target_id WHERE e.source_id = ? AND e.relation = ?;"
+                        arrow = f" -[:{rel}]-> "
+                    else:
+                        q = "SELECT e.source_id, n.name, n.type FROM edges e JOIN nodes n ON n.id = e.source_id WHERE e.target_id = ? AND e.relation = ?;"
+                        arrow = f" <-[:{rel}]- "
+
+                    for erow in self.conn.execute(q, (nid, rel)).fetchall():
+                        next_id = erow[0]
+                        if next_id == prev_id or next_id == nid:
+                            continue
+                        next_name = erow[1] or next_id
+                        next_type = erow[2]
+
+                        tgt_deg = max(1, get_single_rel_deg(next_id, rel) - 1)
+                        step_energy = base_step_energy / math.sqrt(tgt_deg)
+                        if next_type in boosted_node_types:
+                            step_energy *= 2.5
+                        if step_energy < eff_cutoff:
+                            continue
+
+                        new_path = path + arrow + next_name
+                        total_energy[next_id] = total_energy.get(next_id, 0.0) + step_energy
+                        if next_id not in min_depth or (d + 1) < min_depth[next_id]:
+                            min_depth[next_id] = d + 1
+                        if next_id not in best_path_energy or step_energy > best_path_energy[next_id]:
+                            best_path_energy[next_id] = step_energy
+                            best_path[next_id] = new_path
+
+                        traversed_relations[rel] = max(traversed_relations.get(rel, 0.0), step_energy)
+                        if next_type not in schema_meta_types:
+                            activated_instance_types[next_type] = max(
+                                activated_instance_types.get(next_type, 0.0), step_energy
+                            )
+
+                        next_frontier.append((next_id, nid, step_energy, d + 1, new_path))
+            frontier = next_frontier
+
+        # 3. Bottom-Up Virtual Schema Edges (Instance -> NodeType / RelationType -> SchemaStream)
+        schema_energy: Dict[str, float] = {}
+        if include_schema and (activated_instance_types or traversed_relations):
+            t_names = list(activated_instance_types.keys())
+            if t_names:
+                t_ph = ",".join("?" for _ in t_names)
+                for row in self.conn.execute(
+                    f"SELECT id, name FROM nodes WHERE type = 'NodeType' AND name IN ({t_ph});",
+                    t_names,
+                ).fetchall():
+                    nt_id, nt_name = row[0], row[1]
+                    v_energy = activated_instance_types.get(nt_name, 0.1) * 0.35
+                    schema_energy[nt_id] = max(schema_energy.get(nt_id, 0.0), v_energy)
+                    min_depth.setdefault(nt_id, 1)
+                    best_path.setdefault(nt_id, f"[virtual :instance_of] -> :{nt_name}")
+                # Also project onto SchemaStreams that define these NodeTypes
+                for row in self.conn.execute(
+                    f"""
+                    SELECT DISTINCT s.id, s.name, nt.name
+                    FROM edges e
+                    JOIN nodes s ON e.source_id = s.id
+                    JOIN nodes nt ON e.target_id = nt.id
+                    WHERE e.relation = 'defines_type'
+                      AND nt.name IN ({t_ph})
+                      AND s.id NOT LIKE '%_core_v1';
+                    """,
+                    t_names,
+                ).fetchall():
+                    s_id, s_name, nt_name = row[0], row[1], row[2]
+                    v_energy = activated_instance_types.get(nt_name, 0.1) * 0.25
+                    schema_energy[s_id] = schema_energy.get(s_id, 0.0) + v_energy
+                    min_depth.setdefault(s_id, 2)
+                    best_path.setdefault(s_id, f":{nt_name} <-[:defines_type]- {s_name}")
+
+            r_names = list(traversed_relations.keys())
+            if r_names:
+                r_ph = ",".join("?" for _ in r_names)
+                for row in self.conn.execute(
+                    f"SELECT id, name FROM nodes WHERE type = 'RelationType' AND name IN ({r_ph});",
+                    r_names,
+                ).fetchall():
+                    rt_id, rt_name = row[0], row[1]
+                    v_energy = traversed_relations.get(rt_name, 0.1) * 0.30
+                    schema_energy[rt_id] = max(schema_energy.get(rt_id, 0.0), v_energy)
+                    min_depth.setdefault(rt_id, 1)
+                    best_path.setdefault(rt_id, f"[virtual :traversed_edge] -> [:{rt_name}]")
+
+        # Separate entity budget (limit) from schema budget (schema_limit) so neither crowds out the other
+        candidate_ids = list(set(total_energy.keys()) | set(schema_energy.keys()))
+        if not candidate_ids:
+            return []
+
+        ph_all = ",".join("?" for _ in candidate_ids)
+        node_map = {
+            r["id"]: dict(r)
+            for r in self.conn.execute(
+                f"SELECT id, type, name, properties FROM nodes WHERE id IN ({ph_all});",
+                candidate_ids,
+            ).fetchall()
+        }
+
+        entity_ids = []
+        schema_ids = []
+        for nid in candidate_ids:
+            n = node_map.get(nid)
+            if not n:
+                continue
+            if n["type"] in schema_meta_types:
+                schema_ids.append(nid)
+            else:
+                entity_ids.append(nid)
+
+        def _score(nid: str) -> float:
+            return total_energy.get(nid, 0.0) + schema_energy.get(nid, 0.0)
+
+        entity_ids.sort(key=_score, reverse=True)
+        schema_ids.sort(key=_score, reverse=True)
+
+        selected_ids = entity_ids[:limit]
+        if include_schema and schema_limit > 0:
+            selected_ids.extend(schema_ids[:schema_limit])
 
         results = []
-        for r in rows:
-            d = dict(r)
-            d["properties"] = json.loads(d["properties"])
+        for rid in selected_ids:
+            d = node_map[rid]
+            d["properties"] = json.loads(d["properties"] or "{}")
+            d["relevance_score"] = round(_score(rid), 4)
+            d["depth"] = min_depth.get(rid, 0)
+            d["path"] = best_path.get(rid, d["name"] or rid)
             results.append(d)
         return results
 
