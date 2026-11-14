@@ -36,14 +36,14 @@ class SpreadingActivationMixin:
         info.setStyleSheet("color: #9CA3AF; font-size: 11px;")
         layout.addWidget(info)
 
-        layout.addWidget(QLabel("Keywords / Query (FTS5 -> Spreading Activation):"))
+        layout.addWidget(QLabel("Keywords / Query (populates anchors below via FTS5):"))
         self.input_sa_keywords = QLineEdit()
         self.input_sa_keywords.setPlaceholderText("e.g. Pickett Road, Susan Weiss, Santa Felicidade...")
-        self.input_sa_keywords.returnPressed.connect(self._run_spreading_activation)
-        self.input_sa_keywords.textChanged.connect(self._filter_anchor_list)
+        self.input_sa_keywords.returnPressed.connect(self._on_keywords_submitted)
+        self.input_sa_keywords.textChanged.connect(self._populate_anchors_from_keywords)
         layout.addWidget(self.input_sa_keywords)
 
-        layout.addWidget(QLabel("Or Select Starting Anchor Nodes:"))
+        layout.addWidget(QLabel("Matched / Selected Anchor Nodes:"))
         self.list_anchor_select = QListWidget()
         self.list_anchor_select.setSelectionMode(QListWidget.MultiSelection)
         self.list_anchor_select.setMaximumHeight(120)
@@ -74,10 +74,15 @@ class SpreadingActivationMixin:
         self.table_activation = QTableWidget(0, 4)
         self.table_activation.setAlternatingRowColors(True)
         self.table_activation.setHorizontalHeaderLabels(["Node", "Type", "Score", "Path"])
-        self.table_activation.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        self.table_activation.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        self.table_activation.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        self.table_activation.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        header = self.table_activation.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.setStretchLastSection(False)
+        self.table_activation.setColumnWidth(0, 150)
+        self.table_activation.setColumnWidth(1, 100)
+        self.table_activation.setColumnWidth(2, 65)
+        self.table_activation.setColumnWidth(3, 420)
+        self.table_activation.setTextElideMode(Qt.ElideNone)
+        self.table_activation.setHorizontalScrollMode(QTableWidget.ScrollPerPixel)
         palette_act = self.table_activation.palette()
         palette_act.setColor(QPalette.Base, QColor("#0F172A"))
         palette_act.setColor(QPalette.AlternateBase, QColor("#1E293B"))
@@ -89,12 +94,6 @@ class SpreadingActivationMixin:
 
         return widget
 
-    def _filter_anchor_list(self, text: str):
-        needle = (text or "").strip().lower()
-        for i in range(self.list_anchor_select.count()):
-            item = self.list_anchor_select.item(i)
-            item.setHidden(bool(needle) and needle not in item.text().lower())
-
     def _resolve_anchors_from_keywords(self, query: str) -> list:
         stopwords = {
             "how", "what", "who", "where", "when", "why", "is", "are", "was", "were",
@@ -105,19 +104,28 @@ class SpreadingActivationMixin:
         tokens = [w for w in re.findall(r"\w+", query) if w.lower() not in stopwords]
         if not tokens:
             return []
-        hits = self.engine.search_fts(" ".join(tokens), limit=8)
-        return [h["id"] for h in hits if h.get("type") != "ValueType"]
+        hits = self.engine.search_fts(" ".join(tokens), limit=12)
+        return [h for h in hits if h.get("type") != "ValueType"]
+
+    def _populate_anchors_from_keywords(self, text: str):
+        query = (text or "").strip()
+        if not query:
+            return
+        hits = self._resolve_anchors_from_keywords(query)
+        self.list_anchor_select.clear()
+        for h in hits:
+            item = QListWidgetItem(f"[{h['type']}] {h['name']}")
+            item.setData(Qt.UserRole, h["id"])
+            self.list_anchor_select.addItem(item)
+            item.setSelected(True)
+
+    def _on_keywords_submitted(self):
+        self._populate_anchors_from_keywords(self.input_sa_keywords.text())
+        self._run_spreading_activation()
 
     def _run_spreading_activation(self):
-        keywords = self.input_sa_keywords.text().strip()
         selected_items = self.list_anchor_select.selectedItems()
         anchor_ids = [item.data(Qt.UserRole) for item in selected_items]
-
-        if keywords:
-            fts_ids = self._resolve_anchors_from_keywords(keywords)
-            for fid in fts_ids:
-                if fid not in anchor_ids:
-                    anchor_ids.append(fid)
 
         if not anchor_ids:
             QMessageBox.warning(self, "Activation", "Enter keywords or select at least 1 anchor node.")
@@ -143,15 +151,18 @@ class SpreadingActivationMixin:
         for row_idx, h in enumerate(hotspots):
             is_schema = h["type"] in schema_types
             fg = QBrush(QColor("#93C5FD" if is_schema else "#F8FAFC"))
+            path_str = h.get("path", "")
 
             item0 = QTableWidgetItem(h["name"])
             item0.setForeground(fg)
+            item0.setToolTip(h["name"])
             item1 = QTableWidgetItem(f"[Schema] {h['type']}" if is_schema else h["type"])
             item1.setForeground(fg)
             item2 = QTableWidgetItem(str(h["relevance_score"]))
             item2.setForeground(fg)
-            item3 = QTableWidgetItem(h.get("path", ""))
+            item3 = QTableWidgetItem(path_str)
             item3.setForeground(QBrush(QColor("#CBD5E1")))
+            item3.setToolTip(path_str)
 
             self.table_activation.setItem(row_idx, 0, item0)
             self.table_activation.setItem(row_idx, 1, item1)
