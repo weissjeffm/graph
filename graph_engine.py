@@ -1886,51 +1886,58 @@ class GraphEngine:
             self._update_identity_item(target_ident_id, ekey, eh)
 
     def search_fts(self, query_text: str, limit: int = 5) -> List[Dict[str, Any]]:
-        """Finds candidate anchor nodes using FTS5 full-text search (preferring AND matches and name column)."""
+        """Finds candidate anchor nodes using density-normalized FTS5 BM25 (no hardcoded type blacklists)."""
+        import math
+
         safe_query = re.sub(r"[^\w\s]", " ", query_text).strip()
         if not safe_query:
             return []
         tokens = safe_query.split()
+        fetch_limit = max(limit * 5, 30)
         sql = """
-        SELECT id, type, name, properties, bm25(nodes_fts, 2.0, 10.0, 1.0) AS rank
+        SELECT id, type, name, properties, bm25(nodes_fts, 2.0, 8.0, 1.0) AS raw_bm25
         FROM nodes_fts
         WHERE nodes_fts MATCH ?
-        ORDER BY
-            CASE WHEN lower(name) = lower(?) THEN 0
-                 WHEN type NOT IN ('Message', 'EmailMessage', 'EmailThread', 'Topic') THEN 1
-                 ELSE 2 END,
-            rank
+        ORDER BY raw_bm25
         LIMIT ?;
         """
+
+        def _score_rows(rows):
+            scored = []
+            for r in rows:
+                d = dict(r)
+                plen = len(d.get("properties") or "")
+                exact_boost = 2.0 if (d.get("name") or "").lower() == safe_query.lower() else 1.0
+                len_penalty = 1.0 + 0.5 * math.log1p(plen / 120.0)
+                d["rank"] = (d.pop("raw_bm25") * exact_boost) / len_penalty
+                scored.append(d)
+            scored.sort(key=lambda x: x["rank"])
+            return scored
+
         results: List[Dict[str, Any]] = []
         seen_ids: Set[str] = set()
         try:
             if len(tokens) > 1:
                 and_expr = " AND ".join(tokens)
-                for r in self.conn.execute(sql, (and_expr, safe_query, limit)).fetchall():
-                    d = dict(r)
+                and_rows = _score_rows(self.conn.execute(sql, (and_expr, fetch_limit)).fetchall())
+                for d in and_rows:
                     results.append(d)
                     seen_ids.add(d["id"])
-                # If we found an exact name match on a non-message entity, return the non-message entity matches directly
-                ephemeral = {"Message", "EmailMessage", "EmailThread", "Topic"}
-                if any(
-                    r["name"].lower() == safe_query.lower() and r["type"] not in ephemeral
-                    for r in results
-                ):
-                    core_hits = [r for r in results if r["type"] not in ephemeral]
-                    return core_hits[:limit]
+                if any((d.get("name") or "").lower() == safe_query.lower() for d in results):
+                    return results[:limit]
 
             if len(results) < limit:
                 or_expr = " OR ".join(tokens)
-                for r in self.conn.execute(sql, (or_expr, safe_query, limit)).fetchall():
-                    if r["id"] not in seen_ids:
-                        results.append(dict(r))
-                        seen_ids.add(r["id"])
+                or_rows = _score_rows(self.conn.execute(sql, (or_expr, fetch_limit)).fetchall())
+                for d in or_rows:
+                    if d["id"] not in seen_ids:
+                        results.append(d)
+                        seen_ids.add(d["id"])
                         if len(results) >= limit:
                             break
-            return results
+            return results[:limit]
         except sqlite3.OperationalError:
-            return results
+            return results[:limit]
 
     def spreading_activation(
         self,
