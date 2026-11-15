@@ -5,10 +5,11 @@ Spreading Activation Simulator UI and Energy Propagation Mixin.
 import re
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor, QPalette
+from PySide6.QtGui import QBrush, QColor, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
@@ -43,10 +44,18 @@ class SpreadingActivationMixin:
         self.input_sa_keywords.textChanged.connect(self._populate_anchors_from_keywords)
         layout.addWidget(self.input_sa_keywords)
 
-        layout.addWidget(QLabel("Matched / Selected Anchor Nodes:"))
+        anchor_hdr = QHBoxLayout()
+        anchor_hdr.addWidget(QLabel("Matched Anchor Nodes (sorted by match density):"))
+        btn_deselect = QPushButton("Deselect All (Ctrl+D)")
+        btn_deselect.setObjectName("secondaryBtn")
+        btn_deselect.clicked.connect(self._deselect_all_anchors)
+        anchor_hdr.addWidget(btn_deselect)
+        layout.addLayout(anchor_hdr)
+
         self.list_anchor_select = QListWidget()
         self.list_anchor_select.setSelectionMode(QListWidget.MultiSelection)
-        self.list_anchor_select.setMaximumHeight(120)
+        self.list_anchor_select.setMaximumHeight(140)
+        QShortcut(QKeySequence("Ctrl+D"), self.list_anchor_select).activated.connect(self._deselect_all_anchors)
         layout.addWidget(self.list_anchor_select)
 
         form = QFormLayout()
@@ -104,8 +113,11 @@ class SpreadingActivationMixin:
         tokens = [w for w in re.findall(r"\w+", query) if w.lower() not in stopwords]
         if not tokens:
             return []
-        hits = self.engine.search_fts(" ".join(tokens), limit=12)
+        hits = self.engine.search_fts(" ".join(tokens), limit=50)
         return [h for h in hits if h.get("type") != "ValueType"]
+
+    def _deselect_all_anchors(self):
+        self.list_anchor_select.clearSelection()
 
     def _populate_anchors_from_keywords(self, text: str):
         query = (text or "").strip()
@@ -117,10 +129,11 @@ class SpreadingActivationMixin:
             item = QListWidgetItem(f"[{h['type']}] {h['name']}")
             item.setData(Qt.UserRole, h["id"])
             self.list_anchor_select.addItem(item)
-            item.setSelected(True)
 
     def _on_keywords_submitted(self):
         self._populate_anchors_from_keywords(self.input_sa_keywords.text())
+        if not self.list_anchor_select.selectedItems() and self.list_anchor_select.count() > 0:
+            self.list_anchor_select.item(0).setSelected(True)
         self._run_spreading_activation()
 
     def _run_spreading_activation(self):
