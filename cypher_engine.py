@@ -743,16 +743,17 @@ class CypherCompiler:
                                 ineq_conds.append(cond)
             where_clause = f" WHERE {' AND '.join(ineq_conds)}" if ineq_conds else ""
 
+            sub_inverses = {} if "parent_of" in norm_pat else self.inverses_map
             sub_ast = parse_cypher(
                 f"MATCH {norm_pat}{where_clause} RETURN {first_v}.id AS source_id, {last_v}.id AS target_id, '{rel_name}' AS relation"
             )
-            sub_sql, _ = CypherCompiler(inverses_map=self.inverses_map).compile(sub_ast)
+            sub_sql, _ = CypherCompiler(inverses_map=sub_inverses).compile(sub_ast)
             branches.append(f"SELECT NULL AS id, source_id, target_id, relation FROM (\n{sub_sql.rstrip(';')}\n)")
             if entry.get("symmetric"):
                 sym_ast = parse_cypher(
                     f"MATCH {norm_pat}{where_clause} RETURN {last_v}.id AS source_id, {first_v}.id AS target_id, '{rel_name}' AS relation"
                 )
-                sym_sql, _ = CypherCompiler(inverses_map=self.inverses_map).compile(sym_ast)
+                sym_sql, _ = CypherCompiler(inverses_map=sub_inverses).compile(sym_ast)
                 branches.append(f"SELECT NULL AS id, source_id, target_id, relation FROM (\n{sym_sql.rstrip(';')}\n)")
 
         if not branches:
