@@ -82,15 +82,36 @@ def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str,
     for cand in candidates:
         fts_hits.extend(engine.search_fts(cand, limit=6))
 
-    # Also search content words of the query (with stopwords stripped so 'on' doesn't match 'hosted_on')
-    content_tokens = [w for w in re.findall(r"\w+", query) if w.lower() not in stopwords]
+    # Also search content words of the query (strip possessive 's so "serena's" -> "serena")
+    clean_query = re.sub(r"['’]s\b", "", query)
+    content_tokens = [w for w in re.findall(r"\w+", clean_query) if w.lower() not in stopwords and len(w) >= 3]
     if content_tokens:
         fts_hits.extend(engine.search_fts(" ".join(content_tokens), limit=6))
 
-    # Deduplicate FTS seeds while preserving order
+    # Prioritize exact/substring Person or Organization name matches for individual tokens
+    # so lowercase entity names (e.g. "serena") aren't crowded out by short Topic titles
+    entity_seeds: List[Dict[str, Any]] = []
+    seen_entity_ids = set()
+    for tok in content_tokens:
+        for row in engine.conn.execute(
+            "SELECT id, type, name, properties FROM nodes "
+            "WHERE type IN ('Person', 'Organization') AND lower(name) LIKE ? LIMIT 3",
+            (f"%{tok.lower()}%",),
+        ).fetchall():
+            if row[0] not in seen_entity_ids:
+                seen_entity_ids.add(row[0])
+                entity_seeds.append({
+                    "id": row[0],
+                    "type": row[1],
+                    "name": row[2],
+                    "properties": row[3],
+                })
+        fts_hits.extend(engine.search_fts(tok, limit=3))
+
+    # Deduplicate FTS seeds while preserving order (putting direct entity name matches first)
     seen_seeds = set()
     seed_ids = []
-    for a in fts_hits:
+    for a in entity_seeds + fts_hits:
         if a["type"] in ("ValueType",):
             continue
         if a["id"] not in seen_seeds:
@@ -312,7 +333,11 @@ def run_test(engine: GraphEngine, query: str, allow_short_circuit: bool = True):
             llm_messages.append({
                 "role": "user",
                 "content": (
-                    f"Executing that openCypher query {reason}. "
+                    f"Executing that openCypher query {reason}.\n"
+                    f"Original User Question: {query}\n"
+                    "Do NOT drop relationship constraints from the user question just to get rows "
+                    "(for example, if the question asks for someone's mom/mother, traverse `[:child_of]->(:Person {gender: 'female'})` "
+                    "instead of querying the child directly). "
                     "Double-check the exact node IDs, relation directions, and property names from the schema and activated paths, "
                     "and output a corrected ```cypher ... ``` query."
                 ),
