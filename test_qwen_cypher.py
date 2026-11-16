@@ -251,8 +251,12 @@ def run_test(engine: GraphEngine, query: str):
             for err in schema_errors:
                 print(f"    - {err}")
 
-    # 4 & 5. Database Execution + Self-Healing Answer Synthesis
-    max_exec_retries = 1
+    # 4. Database Execution + Fast Cypher-Only Repair Loop (before Synthesis)
+    max_exec_retries = 2
+    query_success = False
+    result_rows = []
+    error_msg = None
+
     for exec_attempt in range(max_exec_retries + 1):
         print(f"\n{BOLD}{MAGENTA}[4. Database Execution Against graph.db]{RESET}")
         t2 = time.time()
@@ -274,35 +278,53 @@ def run_test(engine: GraphEngine, query: str):
             error_msg = str(e)
             print(f"  ❌ Execution Failed in {t_exec * 1000:.1f}ms: {e}")
 
-        print(f"\n{BOLD}{MAGENTA}[5. Answer Synthesis via {MODEL_NAME}]{RESET}")
-        t3 = time.time()
-        if query_success:
-            clean_rows = []
-            for r in result_rows[:25]:
-                clean_r = {}
-                for k, v in r.items():
-                    if isinstance(v, str) and len(v) > 250:
-                        clean_r[k] = v[:250] + "..."
-                    else:
-                        clean_r[k] = v
-                clean_rows.append(clean_r)
+        if query_success and result_rows:
+            break
 
-            if len(result_rows) > 25:
-                formatted_results = f"{json.dumps(clean_rows, default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 25 records with text snippets.)"
-            else:
-                formatted_results = json.dumps(clean_rows, default=str)
+        if exec_attempt < max_exec_retries:
+            reason = f"failed with error: {error_msg}" if error_msg else "returned 0 rows"
+            print(f"  {YELLOW}🔄 Query {reason}; requesting Cypher repair ({exec_attempt + 1}/{max_exec_retries})...{RESET}")
+            llm_messages.append({"role": "assistant", "content": f"```cypher\n{cypher_query}\n```"})
+            llm_messages.append({
+                "role": "user",
+                "content": (
+                    f"Executing that openCypher query {reason}. "
+                    "Double-check the exact node IDs, relation directions, and property names from the schema and activated paths, "
+                    "and output a corrected ```cypher ... ``` query."
+                ),
+            })
+            t_rep = time.time()
+            raw_rep = call_qwen(llm_messages, temperature=0.0, max_tokens=4096)
+            m_rep = re.search(r"```(?:cypher)?\s*(.*?)\s*```", raw_rep, re.DOTALL | re.IGNORECASE)
+            cypher_query = m_rep.group(1).strip() if m_rep else raw_rep.strip()
+            print(f"  • Repair Latency: {time.time() - t_rep:.2f}s")
+            print(f"  • Repaired Cypher:\n{CYAN}{cypher_query}{RESET}")
+            val_errs = engine.validate_cypher(cypher_query)
+            if val_errs:
+                print(f"  {YELLOW}⚠️ Repaired Cypher validation warnings: {val_errs}{RESET}")
+
+    # 5. Answer Synthesis
+    print(f"\n{BOLD}{MAGENTA}[5. Answer Synthesis via {MODEL_NAME}]{RESET}")
+    t3 = time.time()
+    if query_success:
+        clean_rows = []
+        for r in result_rows[:25]:
+            clean_r = {}
+            for k, v in r.items():
+                if isinstance(v, str) and len(v) > 250:
+                    clean_r[k] = v[:250] + "..."
+                else:
+                    clean_r[k] = v
+            clean_rows.append(clean_r)
+
+        if len(result_rows) > 25:
+            formatted_results = f"{json.dumps(clean_rows, default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 25 records with text snippets.)"
         else:
-            formatted_results = f"Query failed with error: {error_msg}"
+            formatted_results = json.dumps(clean_rows, default=str)
+    else:
+        formatted_results = f"Query failed with error: {error_msg}"
 
-        can_retry = exec_attempt < max_exec_retries
-        retry_instruction = (
-            "\nIf the query failed, returned 0 rows, or returned the WRONG entity types/columns to answer the question "
-            "(for example, returning Street nodes instead of the Person nodes connected to them), DO NOT apologize — "
-            "output a corrected ```cypher ... ``` block to try once more, using the Known Relevant Graph Entities & Traversal Paths."
-            if can_retry else ""
-        )
-
-        synthesis_prompt = f"""User Question: {query}
+    synthesis_prompt = f"""User Question: {query}
 
 {anchor_str}Database Query Executed:
 {cypher_query}
@@ -313,23 +335,15 @@ Database Results:
 Instruction:
 Answer the user's question clearly, concisely, and accurately based ONLY on the database query results and verified graph paths.
 If multiple distinct entities were returned for an implied singular referent (ambiguity), clearly explain the ambiguity and list the candidates.
-If no records were found or the query failed, state what happened honestly.{retry_instruction}
+If no records were found or the query failed, state what happened honestly.
 """
-        answer = call_qwen([
-            {"role": "system", "content": f"You are a helpful and factual knowledge graph assistant. Rely strictly on the database query results.\n\n{discovered.schema_guide}"},
-            {"role": "user", "content": synthesis_prompt}
-        ], temperature=0.1, max_tokens=2048, reasoning_effort="none")
-        t_llm2 = time.time() - t3
-        print(f"  • Latency: {t_llm2:.2f}s")
-
-        m_retry = re.search(r"```(?:cypher)?\s*(.*?)\s*```", answer, re.DOTALL | re.IGNORECASE) if can_retry else None
-        if m_retry:
-            cypher_query = m_retry.group(1).strip()
-            print(f"  {YELLOW}🔄 Answer step detected incomplete/wrong query results; retrying with revised Cypher:{RESET}\n{CYAN}{cypher_query}{RESET}")
-            continue
-
-        print(f"\n{BOLD}{GREEN}💡 FINAL ANSWER:{RESET}\n{answer}\n")
-        break
+    answer = call_qwen([
+        {"role": "system", "content": f"You are a helpful and factual knowledge graph assistant. Rely strictly on the database query results.\n\n{discovered.schema_guide}"},
+        {"role": "user", "content": synthesis_prompt}
+    ], temperature=0.1, max_tokens=2048, reasoning_effort="none")
+    t_llm2 = time.time() - t3
+    print(f"  • Latency: {t_llm2:.2f}s")
+    print(f"\n{BOLD}{GREEN}💡 FINAL ANSWER:{RESET}\n{answer}\n")
 
 
 def main():
