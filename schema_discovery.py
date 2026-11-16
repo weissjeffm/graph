@@ -292,6 +292,42 @@ Status Definitions:
                     if endpoint not in approved_node_names:
                         approved_node_names.append(endpoint)
 
+        # 1b. O(log N) 2-hop schema bridging between approved NodeTypes via indexed B-tree neighbor seeks
+        if 2 <= len(approved_node_names) <= 12:
+            nt_subset = approved_node_names[:8]
+            nt_placeholders = ','.join('?' for _ in nt_subset)
+            nt_id_rows = self.conn.execute(
+                f"SELECT id, name FROM nodes WHERE type = 'NodeType' AND name IN ({nt_placeholders})",
+                nt_subset,
+            ).fetchall()
+            neighbor_sets: Dict[str, Set[str]] = {}
+            for nt_id, _nt_name in nt_id_rows:
+                nbrs: Set[str] = set()
+                for (tgt,) in self.conn.execute(
+                    "SELECT target_id FROM edges WHERE source_id = ? LIMIT 32", (nt_id,)
+                ).fetchall():
+                    nbrs.add(tgt)
+                for (src,) in self.conn.execute(
+                    "SELECT source_id FROM edges WHERE target_id = ? LIMIT 32", (nt_id,)
+                ).fetchall():
+                    nbrs.add(src)
+                neighbor_sets[nt_id] = nbrs
+
+            bridge_ids: Set[str] = set()
+            id_list = list(neighbor_sets.keys())
+            for i in range(len(id_list)):
+                for j in range(i + 1, len(id_list)):
+                    bridge_ids.update(neighbor_sets[id_list[i]] & neighbor_sets[id_list[j]])
+
+            if bridge_ids:
+                b_placeholders = ','.join('?' for _ in bridge_ids)
+                for (b_name,) in self.conn.execute(
+                    f"SELECT name FROM nodes WHERE id IN ({b_placeholders}) AND type = 'NodeType'",
+                    list(bridge_ids),
+                ).fetchall():
+                    if b_name not in approved_node_names:
+                        approved_node_names.append(b_name)
+
         # 2. Fetch exact node properties & descriptions
         node_types: Dict[str, Dict[str, Any]] = {}
         if approved_node_names:
