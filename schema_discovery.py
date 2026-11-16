@@ -338,7 +338,37 @@ Status Definitions:
                 })
                 approved_relations.add(row[1])
 
-        # 3. Build formatted schema guide for Cypher generation prompt
+        # 4. Fetch DerivedRelation virtual macros and PathSummary patterns for relevant streams/types
+        relevant_streams = {nt_info['stream_id'] for nt_info in node_types.values() if nt_info.get('stream_id')}
+        derived_macros: List[Dict[str, str]] = []
+        for row in self.conn.execute("SELECT name, properties FROM nodes WHERE type = 'DerivedRelation'").fetchall():
+            props = json.loads(row[1] or '{}')
+            stream_id = props.get('stream_id', '')
+            expansion = props.get('macro_expansion', '')
+            if (stream_id and stream_id in relevant_streams) or any(
+                f":{nt}" in expansion for nt in approved_node_names
+            ):
+                derived_macros.append({
+                    'name': row[0],
+                    'description': props.get('description', ''),
+                    'expansion': expansion,
+                })
+
+        path_summaries: List[Dict[str, str]] = []
+        for row in self.conn.execute("SELECT name, properties FROM nodes WHERE type = 'PathSummary'").fetchall():
+            props = json.loads(row[1] or '{}')
+            stream_id = props.get('stream_id', '')
+            pattern = props.get('pattern', '')
+            if (stream_id and stream_id in relevant_streams) or any(
+                f":{nt}" in pattern for nt in approved_node_names
+            ):
+                path_summaries.append({
+                    'summary': props.get('summary', row[0]),
+                    'pattern': pattern,
+                    'description': props.get('description', ''),
+                })
+
+        # 5. Build formatted schema guide for Cypher generation prompt
         guide_lines = ["Database Schema Reference (Resolved for Query):"]
         if node_types:
             guide_lines.append("- Node Types & Properties:")
@@ -350,6 +380,16 @@ Status Definitions:
             guide_lines.append("\n- Allowed Template Relationships:")
             for te in template_edges:
                 guide_lines.append(f"  - (:{te['source']})-[:{te['relation']}]->(:{te['target']})")
+
+        if derived_macros:
+            guide_lines.append("\n- Virtual Relation Macros (usable directly in MATCH patterns):")
+            for dm in derived_macros[:15]:
+                guide_lines.append(f"  - (a)-[:{dm['name']}]->(b) — {dm['description']} [expands: {dm['expansion']}]")
+
+        if path_summaries:
+            guide_lines.append("\n- Common Path Summaries:")
+            for ps in path_summaries[:15]:
+                guide_lines.append(f"  - {ps['summary']}: {ps['pattern']} — {ps['description']}")
 
         if query_functions:
             guide_lines.append("\n- Callable Procedures:")
