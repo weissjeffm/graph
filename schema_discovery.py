@@ -265,7 +265,8 @@ Status Definitions:
         query: str,
         approved_candidates: Dict[str, SchemaCandidate],
         evaluations: List[Dict[str, Any]],
-        rounds: int
+        rounds: int,
+        extra_stream_ids: Optional[Set[str]] = None,
     ) -> DiscoveredSchema:
         """Pull connecting template edges and property fields from graph.db for approved types."""
         approved_node_names = [c.name for c in approved_candidates.values() if c.meta_type == 'NodeType']
@@ -340,6 +341,8 @@ Status Definitions:
 
         # 4. Fetch DerivedRelation virtual macros and PathSummary patterns for relevant streams/types
         relevant_streams = {nt_info['stream_id'] for nt_info in node_types.values() if nt_info.get('stream_id')}
+        if extra_stream_ids:
+            relevant_streams.update(s for s in extra_stream_ids if s)
         derived_macros: List[Dict[str, str]] = []
         for row in self.conn.execute("SELECT name, properties FROM nodes WHERE type = 'DerivedRelation'").fetchall():
             props = json.loads(row[1] or '{}')
@@ -367,6 +370,30 @@ Status Definitions:
                     'pattern': pattern,
                     'description': props.get('description', ''),
                 })
+
+        # Fetch example queries stored on relevant SchemaStream nodes
+        stream_examples: List[Dict[str, str]] = []
+        if relevant_streams:
+            s_placeholders = ','.join('?' for _ in relevant_streams)
+            q_tokens = set(extract_keywords(query))
+            for row in self.conn.execute(
+                f"SELECT properties FROM nodes WHERE type = 'SchemaStream' AND id IN ({s_placeholders})",
+                list(relevant_streams),
+            ).fetchall():
+                props = json.loads(row[0] or '{}')
+                for ex in props.get('queries', []) or []:
+                    cypher_ex = (ex.get('cypher') or '').strip()
+                    if not cypher_ex:
+                        continue
+                    ex_text = f"{ex.get('name', '')} {ex.get('description', '')} {cypher_ex}".lower()
+                    score = sum(1 for tok in q_tokens if tok in ex_text)
+                    stream_examples.append({
+                        'name': ex.get('name', ex.get('id', 'Example')),
+                        'description': ex.get('description', ''),
+                        'cypher': cypher_ex,
+                        'score': score,
+                    })
+            stream_examples.sort(key=lambda e: e['score'], reverse=True)
 
         # 5. Build formatted schema guide for Cypher generation prompt
         guide_lines = ["Database Schema Reference (Resolved for Query):"]
@@ -396,6 +423,12 @@ Status Definitions:
             for fn_id, fn_info in query_functions.items():
                 params_sig = ", ".join(f"{k}='...'" for k in fn_info['params'].keys())
                 guide_lines.append(f"  - CALL {fn_id}({params_sig}) YIELD * — {fn_info['description']}")
+
+        if stream_examples:
+            guide_lines.append("\n- Example Queries (for syntax & schema conventions):")
+            for ex in stream_examples[:3]:
+                guide_lines.append(f"  - {ex['name']}: {ex['description']}")
+                guide_lines.append(f"    {ex['cypher'].replace(chr(10), ' ')}")
 
         # Cypher construction rules
         guide_lines.append("""
