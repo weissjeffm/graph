@@ -109,7 +109,7 @@ def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str,
     return fts_hits[:20]
 
 
-def run_test(engine: GraphEngine, query: str):
+def run_test(engine: GraphEngine, query: str, allow_short_circuit: bool = True):
     print(f"\n{BOLD}{CYAN}{'=' * 75}{RESET}")
     print(f"{BOLD}🎯 TEST QUESTION:{RESET} {query}")
     print(f"{BOLD}{CYAN}{'=' * 75}{RESET}")
@@ -179,6 +179,30 @@ def run_test(engine: GraphEngine, query: str):
             + "\n".join(s_lines)
         )
     anchor_str = ("\n\n".join(anchor_parts) + "\n\n") if anchor_parts else ""
+
+    # 1b. Optional Fast Short-Circuit for obvious 1-2 hop entity lookups
+    is_aggregate_query = bool(re.search(r"\b(how many|count|list all|all the|every|total|average|most|fewest)\b", query, re.IGNORECASE))
+    if allow_short_circuit and data_anchors and not is_aggregate_query:
+        t_sc = time.time()
+        sc_resp = call_qwen([
+            {
+                "role": "system",
+                "content": (
+                    "You are a factual knowledge graph assistant. You are given activated graph nodes and 1-2 hop traversal paths.\n"
+                    "If these activated nodes and paths COMPLETELY and UNAMBIGUOUSLY answer the user's question, output the concise final answer.\n"
+                    "If ANY information might be missing, incomplete, or requires querying the full graph, reply with ONLY the exact token: NEED_CYPHER"
+                ),
+            },
+            {
+                "role": "user",
+                "content": f"User Question: {query}\n\n{anchor_str}",
+            },
+        ], temperature=0.0, max_tokens=512, reasoning_effort="none")
+        t_sc_elapsed = time.time() - t_sc
+        if sc_resp and "NEED_CYPHER" not in sc_resp.upper():
+            print(f"\n{BOLD}{GREEN}⚡ FAST SHORT-CIRCUIT ANSWER ({t_sc_elapsed:.2f}s):{RESET}\n{sc_resp}\n")
+            return
+        print(f"  {DIM}• Step-1 short-circuit deferred to Cypher ({t_sc_elapsed:.2f}s){RESET}")
 
     # 2. Dynamic Schema Discovery & Sufficiency Evaluation Loop
     # Use reasoning_effort="none" for trivial JSON schema-eval calls
@@ -350,6 +374,7 @@ def main():
     parser = argparse.ArgumentParser(description="Test qwen3.8-27b on direct Text2Cypher + execution")
     parser.add_argument("query", nargs="?", default=None, help="Question to test")
     parser.add_argument("--batch", action="store_true", help="Run standard benchmark questions")
+    parser.add_argument("--no-short-circuit", action="store_true", help="Always generate Cypher instead of short-circuiting Step 1")
     args = parser.parse_args()
 
     db_path = os.environ.get("GRAPH_DB_PATH") or (
@@ -359,6 +384,7 @@ def main():
     )
     engine = GraphEngine(db_path)
 
+    allow_sc = not args.no_short_circuit
     if args.batch:
         test_queries = [
             "What is Joanne's phone number?",
@@ -366,12 +392,12 @@ def main():
             "How is Lisa Weiss related to Jeff Weiss?",
         ]
         for q in test_queries:
-            run_test(engine, q)
+            run_test(engine, q, allow_short_circuit=allow_sc)
     elif args.query:
-        run_test(engine, args.query)
+        run_test(engine, args.query, allow_short_circuit=allow_sc)
     else:
         # Default test
-        run_test(engine, "Who are Serena's parents and siblings?")
+        run_test(engine, "Who are Serena's parents and siblings?", allow_short_circuit=allow_sc)
 
 
 if __name__ == "__main__":
