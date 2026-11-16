@@ -2283,6 +2283,34 @@ class GraphEngine:
                 self._macro_cache[r["name"]] = entry
                 _register_pattern(r["name"], entry)
 
+        def _reverse_pattern(pat_str: str) -> str:
+            """Reverse a Cypher path pattern so (subject)-...->(rel) becomes (rel)-...->(subject)."""
+            import cypher_engine
+            elems = cypher_engine.parse_path_pattern(pat_str)
+            out: List[str] = []
+            for el in reversed(elems):
+                if isinstance(el, cypher_engine.NodePattern):
+                    v = el.var or ""
+                    lbl = f":{el.label}" if el.label else ""
+                    props = ""
+                    if el.props:
+                        props = " {" + ", ".join(
+                            f"{k}: {repr(val) if isinstance(val, str) else val}"
+                            for k, val in el.props.items()
+                        ) + "}"
+                    out.append(f"({v}{lbl}{props})")
+                elif isinstance(el, cypher_engine.EdgePattern):
+                    r = f":{el.relation}" if el.relation else ""
+                    v = el.var or ""
+                    body = f"[{v}{r}]" if (v or r) else ""
+                    if el.direction == "->":
+                        out.append(f"<-{body}-")
+                    elif el.direction == "<-":
+                        out.append(f"-{body}->")
+                    else:
+                        out.append(f"-{body}-")
+            return "".join(out)
+
         # 2. Load PathSummary nodes (each pattern automatically functions as a Cypher macro!)
         sql_ps = """
             SELECT n.id, n.name, n.properties, e.source_id as stream_id
@@ -2311,6 +2339,25 @@ class GraphEngine:
                 if summary_label and summary_label != rule_name:
                     self._macro_cache[summary_label] = entry
                     _register_pattern(summary_label, entry)
+
+                # Also register consistent `<summary>_of` form: (relative)-[:<summary>_of]->(person)
+                if summary_label and not summary_label.endswith("_of"):
+                    of_name = f"{summary_label}_of"
+                    if of_name not in self._macro_cache or self._macro_cache[of_name].get("from_path_summary"):
+                        rev_pat = _reverse_pattern(pat)
+                        of_entry = {
+                            "type": "pattern",
+                            "id": f"{r['id']}_of",
+                            "name": of_name,
+                            "summary": of_name,
+                            "pattern": rev_pat,
+                            "symmetric": bool(props.get("symmetric", False)),
+                            "description": props.get("description", ""),
+                            "stream_id": r["stream_id"] or props.get("stream_id", ""),
+                            "from_path_summary": True,
+                        }
+                        self._macro_cache[of_name] = of_entry
+                        _register_pattern(of_name, of_entry)
 
         # Any macro name with >= 2 distinct patterns uses SQL-level UNION CTE expansion
         # instead of single-pattern string replacement.

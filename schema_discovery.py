@@ -463,10 +463,14 @@ Status Definitions:
                 guide_lines.append(f"  - (a)-[:{dm['name']}]->(b) — {dm['description']} [expands: {dm['expansion']}]")
 
         if path_summaries:
-            guide_lines.append("\n- Virtual PathSummary Macros (prefer writing (person)-[:<name>]->(relative) directly in MATCH; direction is ALWAYS subject -> relative):")
+            derived_names = {dm['name'] for dm in derived_macros}
+            guide_lines.append("\n- Virtual Family/Path Macros (use (rel)-[:<name>_of]->(person) where `rel` IS the named relative of `person`):")
             for ps in path_summaries[:15]:
                 sname = ps['summary']
-                guide_lines.append(f"  - (person)-[:{sname}]->({sname}) — `{sname}` is `person`'s {sname} ({ps['description']})")
+                of_name = sname if sname.endswith("_of") else f"{sname}_of"
+                if of_name in derived_names:
+                    continue
+                guide_lines.append(f"  - (rel)-[:{of_name}]->(person) — `rel` is `person`'s {sname} ({ps['description']})")
 
         if query_functions:
             guide_lines.append("\n- Callable Procedures:")
