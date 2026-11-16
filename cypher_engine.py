@@ -674,10 +674,90 @@ class CypherResult:
         return f"<CypherResult columns={self.columns} count={len(self.rows)} time={self.execution_time_ms:.2f}ms>"
 
 class CypherCompiler:
-    def __init__(self, inverses_map: Optional[Dict[str, str]] = None):
+    def __init__(
+        self,
+        inverses_map: Optional[Dict[str, str]] = None,
+        multi_macros: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    ):
         self.inverses_map = inverses_map or {}
+        self.multi_macros = multi_macros or {}
         self.node_var_count = 0
         self.edge_var_count = 0
+
+    def _compile_multi_macro_cte(self, cte_name: str, rel_name: str, entries: List[Dict[str, Any]]) -> str:
+        """Build a UNION CTE (source_id, target_id, relation) for a multi-pattern macro."""
+        branches: List[str] = []
+        for idx, entry in enumerate(entries):
+            pat_str = (entry.get("pattern") or "").strip()
+            if not pat_str:
+                continue
+            elems = parse_path_pattern(pat_str)
+            node_pats = [e for e in elems if isinstance(e, NodePattern)]
+            if len(node_pats) < 2:
+                continue
+
+            # Ensure every node has a non-empty variable name so RETURN can reference endpoints
+            rebuilt_parts: List[str] = []
+            anon_idx = 0
+            node_vars: List[str] = []
+            for el in elems:
+                if isinstance(el, NodePattern):
+                    v = el.var or f"_mm{idx}_{anon_idx}"
+                    if not el.var:
+                        anon_idx += 1
+                    node_vars.append(v)
+                    lbl = f":{el.label}" if el.label else ""
+                    props = ""
+                    if el.props:
+                        props = " {" + ", ".join(
+                            f"{k}: {repr(val) if isinstance(val, str) else val}"
+                            for k, val in el.props.items()
+                        ) + "}"
+                    rebuilt_parts.append(f"({v}{lbl}{props})")
+                elif isinstance(el, EdgePattern):
+                    r = f":{el.relation}" if el.relation else ""
+                    v = el.var or ""
+                    body = f"[{v}{r}]" if (v or r) else ""
+                    if el.direction == "->":
+                        rebuilt_parts.append(f"-{body}->")
+                    elif el.direction == "<-":
+                        rebuilt_parts.append(f"<-{body}-")
+                    else:
+                        rebuilt_parts.append(f"-{body}-")
+            norm_pat = "".join(rebuilt_parts)
+            first_v, last_v = node_vars[0], node_vars[-1]
+
+            # Prevent 2-hop self-bounces like (p)-[:child_of]->(gp)<-[:child_of]-(au) matching p == au
+            ineq_conds: List[str] = []
+            if first_v != last_v:
+                ineq_conds.append(f"{first_v}.id <> {last_v}.id")
+            for k in range(len(node_vars) - 2):
+                e_left = elems[2 * k + 1]
+                e_right = elems[2 * k + 3]
+                if isinstance(e_left, EdgePattern) and isinstance(e_right, EdgePattern):
+                    if e_left.relation == e_right.relation and e_left.direction != e_right.direction:
+                        v_a, v_b = node_vars[k], node_vars[k + 2]
+                        if v_a != v_b:
+                            cond = f"{v_a}.id <> {v_b}.id"
+                            if cond not in ineq_conds:
+                                ineq_conds.append(cond)
+            where_clause = f" WHERE {' AND '.join(ineq_conds)}" if ineq_conds else ""
+
+            sub_ast = parse_cypher(
+                f"MATCH {norm_pat}{where_clause} RETURN {first_v}.id AS source_id, {last_v}.id AS target_id, '{rel_name}' AS relation"
+            )
+            sub_sql, _ = CypherCompiler(inverses_map=self.inverses_map).compile(sub_ast)
+            branches.append(f"SELECT NULL AS id, source_id, target_id, relation FROM (\n{sub_sql.rstrip(';')}\n)")
+            if entry.get("symmetric"):
+                sym_ast = parse_cypher(
+                    f"MATCH {norm_pat}{where_clause} RETURN {last_v}.id AS source_id, {first_v}.id AS target_id, '{rel_name}' AS relation"
+                )
+                sym_sql, _ = CypherCompiler(inverses_map=self.inverses_map).compile(sym_ast)
+                branches.append(f"SELECT NULL AS id, source_id, target_id, relation FROM (\n{sym_sql.rstrip(';')}\n)")
+
+        if not branches:
+            return f"{cte_name}(id, source_id, target_id, relation) AS (SELECT NULL, NULL, NULL, NULL WHERE 0)"
+        return f"{cte_name}(id, source_id, target_id, relation) AS (\n" + "\nUNION\n".join(branches) + "\n)"
 
     def compile(self, query: CypherQuery) -> Tuple[str, Dict[str, Any]]:
         node_map: Dict[str, NodePattern] = {}
@@ -1018,8 +1098,14 @@ class CypherCompiler:
                         else:
                             edge_conds.extend(check_and_extract_conds(edge.var, force_remaining=False))
 
-                    # Join edge table
-                    join_clauses.append(f"{join_prefix}edges AS e_{edge.var} ON {' AND '.join(edge_conds)}")
+                    # Join edge table (or multi-pattern macro CTE)
+                    edge_table = "edges"
+                    if edge_rel and "|" not in edge_rel and edge_rel in self.multi_macros:
+                        macro_cte_name = f"_macro_{edge.var}"
+                        ctes.append(self._compile_multi_macro_cte(macro_cte_name, edge_rel, self.multi_macros[edge_rel]))
+                        edge_table = macro_cte_name
+
+                    join_clauses.append(f"{join_prefix}{edge_table} AS e_{edge.var} ON {' AND '.join(edge_conds)}")
                     joined_edges.add(edge.var)
 
                     # Join next node table if not yet joined
@@ -3015,6 +3101,29 @@ def execute_cypher_write(
         expanded_cypher=expanded_cypher,
     )
 
+def _build_multi_macros_from_summaries(path_summaries: Optional[List[Dict[str, Any]]]) -> Dict[str, List[Dict[str, Any]]]:
+    """Group PathSummary entries by summary/name; return those with >= 2 distinct patterns."""
+    if not path_summaries:
+        return {}
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    seen_pats: Dict[str, set] = {}
+    for ps in path_summaries:
+        pat = (ps.get("pattern") or "").strip()
+        if not pat:
+            continue
+        keys = set()
+        if ps.get("summary"):
+            keys.add(ps["summary"])
+        if ps.get("name"):
+            keys.add(ps["name"])
+        for k in keys:
+            seen_pats.setdefault(k, set())
+            if pat not in seen_pats[k]:
+                seen_pats[k].add(pat)
+                grouped.setdefault(k, []).append({"pattern": pat, "symmetric": bool(ps.get("symmetric", False))})
+    return {k: v for k, v in grouped.items() if len(v) > 1}
+
+
 def execute_cypher(
     conn: sqlite3.Connection,
     cypher_query: str,
@@ -3023,6 +3132,7 @@ def execute_cypher(
     inverses_map: Optional[Dict[str, str]] = None,
     path_summaries: Optional[List[Dict[str, Any]]] = None,
     function_resolver=None,
+    multi_macros: Optional[Dict[str, List[Dict[str, Any]]]] = None,
 ) -> CypherResult:
     start_time = time.perf_counter()
 
@@ -3341,7 +3451,8 @@ def execute_cypher(
             function_resolver=function_resolver,
         )
 
-    compiler = CypherCompiler(inverses_map=inverses_map)
+    resolved_multi_macros = multi_macros if multi_macros is not None else _build_multi_macros_from_summaries(path_summaries)
+    compiler = CypherCompiler(inverses_map=inverses_map, multi_macros=resolved_multi_macros)
     sql, meta = compiler.compile(ast)
 
     # 3. Execute
@@ -3619,13 +3730,20 @@ def execute_cypher(
     )
 
 
-def compile_cypher_to_sql(cypher_query: str, expand_macros: bool = True, macro_expander=None, inverses_map: Optional[Dict[str, str]] = None, params: Optional[dict] = None) -> str:
+def compile_cypher_to_sql(
+    cypher_query: str,
+    expand_macros: bool = True,
+    macro_expander=None,
+    inverses_map: Optional[Dict[str, str]] = None,
+    params: Optional[dict] = None,
+    multi_macros: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+) -> str:
     """Compiles a Cypher query string into an executable SQLite SQL string."""
     expanded = substitute_cypher_params(cypher_query, params)
     if expand_macros and macro_expander:
         expanded = macro_expander(expanded)
     ast = parse_cypher(expanded)
-    compiler = CypherCompiler(inverses_map=inverses_map)
+    compiler = CypherCompiler(inverses_map=inverses_map, multi_macros=multi_macros)
     sql, _ = compiler.compile(ast)
     return sql
 

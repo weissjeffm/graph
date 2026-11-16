@@ -2671,11 +2671,11 @@ Here are the revised hitchhiker guide sections.
         self.assertIn("gender: 'female'", exp_in)
         self.assertIn("<-[:child_of]-", exp_in)
 
-        # Multi-hop uncle expansion
+        # Multi-hop uncle expansion (uses UNION CTE when multiple uncle PathSummaries exist)
         q_uncle = "MATCH (me:Person)-[:uncle]->(u:Person) RETURN me, u"
-        exp_u = mem.expand_cypher_macros(q_uncle)
-        self.assertIn("sibling_of", exp_u)
-        self.assertIn("gender: 'male'", exp_u)
+        sql_u = mem.compile_cypher_to_sql(q_uncle)
+        self.assertIn("sibling_of", sql_u)
+        self.assertIn("male", sql_u)
 
         # Multi-hop mother-in-law expansion
         q_mil = "MATCH (me:Person)-[:mother_in_law]->(mil:Person) RETURN me, mil"

@@ -2235,12 +2235,25 @@ class GraphEngine:
     def refresh_macro_cache(self):
         """Loads all DerivedRelation and PathSummary rules into memory as bidirectional macros."""
         self._macro_cache = {}
+        self._multi_macro_patterns = {}
+        grouped_patterns: Dict[str, List[Dict[str, Any]]] = {}
+        seen_patterns: Dict[str, set] = {}
+
+        def _register_pattern(key: str, entry: Dict[str, Any]):
+            pat = (entry.get("pattern") or "").strip()
+            if not key or not pat:
+                return
+            seen_patterns.setdefault(key, set())
+            if pat not in seen_patterns[key]:
+                seen_patterns[key].add(pat)
+                grouped_patterns.setdefault(key, []).append(entry)
+
         # 1. Load legacy DerivedRelation nodes
         sql_dr = "SELECT id, name, properties FROM nodes WHERE type = 'DerivedRelation';"
         for r in self.conn.execute(sql_dr).fetchall():
             props = json.loads(r["properties"] or "{}")
             if "pattern" in props and props["pattern"]:
-                self._macro_cache[r["name"]] = {
+                entry = {
                     "type": "pattern",
                     "id": r["id"],
                     "name": r["name"],
@@ -2250,10 +2263,12 @@ class GraphEngine:
                     "description": props.get("description", ""),
                     "stream_id": props.get("stream_id", ""),
                 }
+                self._macro_cache[r["name"]] = entry
+                _register_pattern(r["name"], entry)
             elif "macro_regex" in props and "macro_expansion" in props:
                 raw_exp = props["macro_expansion"]
                 converted_pat = re.sub(r"\\g<([a-zA-Z0-9_]+)>", r"\1", raw_exp)
-                self._macro_cache[r["name"]] = {
+                entry = {
                     "type": "pattern",
                     "id": r["id"],
                     "name": r["name"],
@@ -2265,6 +2280,8 @@ class GraphEngine:
                     "description": props.get("description", ""),
                     "stream_id": props.get("stream_id", ""),
                 }
+                self._macro_cache[r["name"]] = entry
+                _register_pattern(r["name"], entry)
 
         # 2. Load PathSummary nodes (each pattern automatically functions as a Cypher macro!)
         sql_ps = """
@@ -2290,12 +2307,21 @@ class GraphEngine:
                     "stream_id": r["stream_id"] or props.get("stream_id", ""),
                 }
                 self._macro_cache[rule_name] = entry
+                _register_pattern(rule_name, entry)
                 if summary_label and summary_label != rule_name:
                     self._macro_cache[summary_label] = entry
+                    _register_pattern(summary_label, entry)
+
+        # Any macro name with >= 2 distinct patterns uses SQL-level UNION CTE expansion
+        # instead of single-pattern string replacement.
+        for key, entries in grouped_patterns.items():
+            if len(entries) > 1:
+                self._multi_macro_patterns[key] = entries
+                self._macro_cache.pop(key, None)
 
     def expand_cypher_macros(self, cypher_query: str) -> str:
         """Expands virtual derived edges into concrete base paths in Cypher."""
-        if not self._macro_cache:
+        if not self._macro_cache and not getattr(self, "_multi_macro_patterns", None):
             self.refresh_macro_cache()
         from cypher_engine import expand_pattern_macro
 
@@ -2330,17 +2356,22 @@ class GraphEngine:
     def compile_cypher_to_sql(self, cypher_query: str, expand_macros: bool = True) -> str:
         """Compiles an openCypher query to an executable SQLite SQL string."""
         import cypher_engine
+        if not self._macro_cache and not getattr(self, "_multi_macro_patterns", None):
+            self.refresh_macro_cache()
 
         return cypher_engine.compile_cypher_to_sql(
             cypher_query,
             expand_macros=expand_macros,
             macro_expander=self.expand_cypher_macros,
             inverses_map=self.get_inverses_map(),
+            multi_macros=getattr(self, "_multi_macro_patterns", None),
         )
 
     def execute_cypher(self, cypher_query: str, params: Optional[dict] = None):
         """Executes an openCypher query with automatic macro expansion against SQLite."""
         import cypher_engine
+        if not self._macro_cache and not getattr(self, "_multi_macro_patterns", None):
+            self.refresh_macro_cache()
 
         return cypher_engine.execute_cypher(
             self.conn,
@@ -2350,6 +2381,7 @@ class GraphEngine:
             inverses_map=self.get_inverses_map(),
             path_summaries=self.get_path_summaries(),
             function_resolver=self.get_query_function_by_name,
+            multi_macros=getattr(self, "_multi_macro_patterns", None),
         )
 
     def validate_cypher(self, cypher_query: str) -> List[str]:
@@ -2388,10 +2420,14 @@ class GraphEngine:
                 sug = f" Did you mean '{close[0]}'?" if close else ""
                 errors.append(f"Unknown Node label '{label}' on variable '{var}'.{sug}")
 
-        # 3. Check Edge relationships against registered schema types and inverses
+        # 3. Check Edge relationships against registered schema types, inverses, and macros
+        if not self._macro_cache and not getattr(self, "_multi_macro_patterns", None):
+            self.refresh_macro_cache()
         known_relations = (
             set(vocab.get("edge_relations", []))
             | set(self.get_inverses_map().keys())
+            | set(self._macro_cache.keys())
+            | set(getattr(self, "_multi_macro_patterns", {}).keys())
         )
         for path in ast.paths + ast.creates + ast.merges:
             for elem in path:
