@@ -393,7 +393,8 @@ Status Definitions:
                     'expansion': expansion,
                 })
 
-        path_summaries: List[Dict[str, str]] = []
+        q_tokens = set(extract_keywords(query))
+        path_summary_map: Dict[str, Dict[str, Any]] = {}
         for row in self.conn.execute("SELECT name, properties FROM nodes WHERE type = 'PathSummary'").fetchall():
             props = json.loads(row[1] or '{}')
             stream_id = props.get('stream_id', '')
@@ -401,11 +402,23 @@ Status Definitions:
             if (stream_id and stream_id in relevant_streams) or any(
                 f":{nt}" in pattern for nt in approved_node_names
             ):
-                path_summaries.append({
-                    'summary': props.get('summary', row[0]),
-                    'pattern': pattern,
-                    'description': props.get('description', ''),
-                })
+                summ_name = props.get('summary', row[0])
+                desc = props.get('description', '')
+                ps_text = f"{summ_name} {desc}".lower()
+                score = sum(
+                    2 if tok == summ_name.lower() else 1
+                    for tok in q_tokens
+                    if tok in ps_text or summ_name.lower() in tok
+                )
+                existing = path_summary_map.get(summ_name)
+                if not existing or score > existing['score']:
+                    path_summary_map[summ_name] = {
+                        'summary': summ_name,
+                        'pattern': pattern,
+                        'description': desc,
+                        'score': score,
+                    }
+        path_summaries = sorted(path_summary_map.values(), key=lambda p: p['score'], reverse=True)
 
         # Fetch example queries stored on relevant SchemaStream nodes
         stream_examples: List[Dict[str, str]] = []
@@ -450,9 +463,9 @@ Status Definitions:
                 guide_lines.append(f"  - (a)-[:{dm['name']}]->(b) — {dm['description']} [expands: {dm['expansion']}]")
 
         if path_summaries:
-            guide_lines.append("\n- Common Path Summaries:")
+            guide_lines.append("\n- Virtual PathSummary Macros (prefer writing (a)-[:<name>]->(b) directly in MATCH instead of manually expanding multi-hop paths):")
             for ps in path_summaries[:15]:
-                guide_lines.append(f"  - {ps['summary']}: {ps['pattern']} — {ps['description']}")
+                guide_lines.append(f"  - (a)-[:{ps['summary']}]->(b) — {ps['description']}")
 
         if query_functions:
             guide_lines.append("\n- Callable Procedures:")
