@@ -30,7 +30,12 @@ RED = "\033[91m"
 RESET = "\033[0m"
 
 
-def call_qwen(messages: List[Dict[str, str]], temperature: float = 0.0, max_tokens: int = 4096, reasoning_effort: str = "low") -> str:
+def call_qwen(
+    messages: List[Dict[str, str]],
+    temperature: float = 0.0,
+    max_tokens: int = 4096,
+    reasoning_effort: Optional[str] = "low",
+) -> str:
     payload = {
         "model": MODEL_NAME,
         "messages": messages,
@@ -176,7 +181,13 @@ def run_test(engine: GraphEngine, query: str):
     anchor_str = ("\n\n".join(anchor_parts) + "\n\n") if anchor_parts else ""
 
     # 2. Dynamic Schema Discovery & Sufficiency Evaluation Loop
-    discoverer = SchemaDiscoverer(engine.conn, call_qwen)
+    # Use reasoning_effort="none" for trivial JSON schema-eval calls
+    discoverer = SchemaDiscoverer(
+        engine.conn,
+        lambda msgs, temperature=0.0, max_tokens=1024: call_qwen(
+            msgs, temperature=temperature, max_tokens=max_tokens, reasoning_effort="none"
+        ),
+    )
     try:
         discovered = discoverer.discover_schema(query, max_rounds=3, verbose=True)
     except RuntimeError as e:
@@ -301,7 +312,7 @@ If no records were found or the query failed, state what happened honestly.{retr
         answer = call_qwen([
             {"role": "system", "content": f"You are a helpful and factual knowledge graph assistant. Rely strictly on the database query results.\n\n{discovered.schema_guide}"},
             {"role": "user", "content": synthesis_prompt}
-        ], temperature=0.1, max_tokens=2048)
+        ], temperature=0.1, max_tokens=2048, reasoning_effort="none")
         t_llm2 = time.time() - t3
         print(f"  • Latency: {t_llm2:.2f}s")
 
