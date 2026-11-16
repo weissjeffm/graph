@@ -194,6 +194,7 @@ def run_test(engine: GraphEngine, query: str):
             max_rounds=3,
             verbose=True,
             seed_anchors=anchors,
+            fast_seeded=True,
         )
     except RuntimeError as e:
         print(f"\n{RED}❌ {e}{RESET}")

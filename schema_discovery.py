@@ -545,6 +545,7 @@ Rules:
         max_rounds: int = 3,
         verbose: bool = True,
         seed_anchors: Optional[List[Dict[str, Any]]] = None,
+        fast_seeded: bool = True,
     ) -> DiscoveredSchema:
         """Run the multi-round discovery and 'Is This It?' evaluation loop."""
         if verbose:
@@ -553,6 +554,21 @@ Rules:
         retained, extra_streams = self.seed_from_anchors(seed_anchors or [])
         if verbose and retained:
             print(f"  Seeded {len(retained)} schema candidate(s) from SA anchors: {', '.join(retained.keys())}")
+
+        has_seeded_schema = any(c.meta_type in ("NodeType", "QueryFunction") for c in retained.values())
+        if fast_seeded and has_seeded_schema:
+            grounded = self.resolve_grounded_schema(
+                query,
+                retained,
+                [],
+                0,
+                extra_stream_ids=extra_streams,
+            )
+            if grounded.node_types or grounded.query_functions:
+                if verbose:
+                    print(f"  ⚡ Fast-seeded schema resolved in 0 LLM rounds ({len(grounded.node_types)} NodeTypes, {len(grounded.template_edges)} edges)")
+                return grounded
+
         attempted_keywords: Set[str] = set()
         evaluation_history: List[Dict[str, Any]] = []
         missing_concepts: List[str] = []
