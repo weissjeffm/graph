@@ -189,7 +189,12 @@ def run_test(engine: GraphEngine, query: str):
         ),
     )
     try:
-        discovered = discoverer.discover_schema(query, max_rounds=3, verbose=True)
+        discovered = discoverer.discover_schema(
+            query,
+            max_rounds=3,
+            verbose=True,
+            seed_anchors=anchors,
+        )
     except RuntimeError as e:
         print(f"\n{RED}❌ {e}{RESET}")
         return

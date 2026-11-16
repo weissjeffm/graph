@@ -459,12 +459,100 @@ Rules:
             schema_guide=schema_guide
         )
 
-    def discover_schema(self, query: str, max_rounds: int = 3, verbose: bool = True) -> DiscoveredSchema:
+    def seed_from_anchors(
+        self,
+        anchors: List[Dict[str, Any]],
+    ) -> Tuple[Dict[str, SchemaCandidate], Set[str]]:
+        """Build initial SchemaCandidates and SchemaStream IDs from Step 1 SA anchors."""
+        retained: Dict[str, SchemaCandidate] = {}
+        extra_streams: Set[str] = set()
+        inferred_node_types: Set[str] = set()
+        inferred_rel_types: Set[str] = set()
+        schema_meta_types = {
+            "Type", "NodeType", "RelationType", "DerivedRelation",
+            "ValueType", "SchemaStream", "NamedQuery", "PathSummary", "QueryFunction",
+        }
+
+        for a in anchors:
+            atype = a.get("type", "")
+            props = a.get("properties")
+            if isinstance(props, str):
+                props = json.loads(props or "{}")
+            props = props or {}
+
+            if atype in ("NodeType", "RelationType", "QueryFunction"):
+                retained[a["name"]] = SchemaCandidate(
+                    id=a["id"],
+                    meta_type=atype,
+                    name=a["name"],
+                    description=props.get("description", ""),
+                    stream_id=props.get("stream_id", ""),
+                    aliases=props.get("aliases", []) if isinstance(props.get("aliases"), list) else [],
+                    fields=props.get("fields", {}) if isinstance(props.get("fields"), dict) else {},
+                    inverse=props.get("inverse"),
+                    params=props.get("params", {}) if isinstance(props.get("params"), dict) else {},
+                )
+            elif atype == "SchemaStream":
+                extra_streams.add(a["id"])
+            elif atype and atype not in schema_meta_types:
+                inferred_node_types.add(atype)
+
+            path_str = a.get("path", "") or ""
+            for rel_m in re.findall(r"\[:([A-Za-z0-9_]+)\]", path_str):
+                inferred_rel_types.add(rel_m)
+
+        for nt in sorted(inferred_node_types):
+            if nt in retained:
+                continue
+            row = self.conn.execute(
+                "SELECT id, properties FROM nodes WHERE type = 'NodeType' AND name = ?",
+                (nt,),
+            ).fetchone()
+            if row:
+                props = json.loads(row[1] or "{}")
+                retained[nt] = SchemaCandidate(
+                    id=row[0],
+                    meta_type="NodeType",
+                    name=nt,
+                    description=props.get("description", ""),
+                    stream_id=props.get("stream_id", ""),
+                    fields=props.get("fields", {}) if isinstance(props.get("fields"), dict) else {},
+                )
+
+        for rt in sorted(inferred_rel_types):
+            if rt in retained:
+                continue
+            row = self.conn.execute(
+                "SELECT id, properties FROM nodes WHERE type = 'RelationType' AND name = ?",
+                (rt,),
+            ).fetchone()
+            if row:
+                props = json.loads(row[1] or "{}")
+                retained[rt] = SchemaCandidate(
+                    id=row[0],
+                    meta_type="RelationType",
+                    name=rt,
+                    description=props.get("description", ""),
+                    stream_id=props.get("stream_id", ""),
+                    inverse=props.get("inverse"),
+                )
+
+        return retained, extra_streams
+
+    def discover_schema(
+        self,
+        query: str,
+        max_rounds: int = 3,
+        verbose: bool = True,
+        seed_anchors: Optional[List[Dict[str, Any]]] = None,
+    ) -> DiscoveredSchema:
         """Run the multi-round discovery and 'Is This It?' evaluation loop."""
         if verbose:
             print(f"\n{BOLD}{MAGENTA}[Schema Discovery Loop]{RESET}")
 
-        retained: Dict[str, SchemaCandidate] = {}
+        retained, extra_streams = self.seed_from_anchors(seed_anchors or [])
+        if verbose and retained:
+            print(f"  Seeded {len(retained)} schema candidate(s) from SA anchors: {', '.join(retained.keys())}")
         attempted_keywords: Set[str] = set()
         evaluation_history: List[Dict[str, Any]] = []
         missing_concepts: List[str] = []
@@ -567,4 +655,10 @@ Rules:
                 f"Last reason: {evaluation_history[-1]['reason'] if evaluation_history else 'none'}"
             )
 
-        return self.resolve_grounded_schema(query, retained, evaluation_history, len(evaluation_history))
+        return self.resolve_grounded_schema(
+            query,
+            retained,
+            evaluation_history,
+            len(evaluation_history),
+            extra_stream_ids=extra_streams,
+        )
