@@ -362,8 +362,15 @@ If multiple distinct entities were returned for an implied singular referent (am
 If no records were found or the query failed, state what happened honestly.
 """
     answer = call_qwen([
-        {"role": "system", "content": f"You are a helpful and factual knowledge graph assistant. Rely strictly on the database query results.\n\n{discovered.schema_guide}"},
-        {"role": "user", "content": synthesis_prompt}
+        {
+            "role": "system",
+            "content": (
+                "You are a helpful and factual knowledge graph assistant. "
+                "Answer the user's question in clear, concise natural language relying strictly on the database query results. "
+                "Do NOT output Cypher queries or code blocks."
+            ),
+        },
+        {"role": "user", "content": synthesis_prompt},
     ], temperature=0.1, max_tokens=2048, reasoning_effort="none")
     t_llm2 = time.time() - t3
     print(f"  • Latency: {t_llm2:.2f}s")
