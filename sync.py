@@ -1123,6 +1123,45 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _summarize_stream_results(label: str, items: List[Dict[str, Any]]) -> str:
+    """Format an aggregate summary for a list of per-stream sync result dicts."""
+    total_streams = len(items)
+    already_in_sync = sum(1 for r in items if r.get("status") == "already_in_sync")
+    changed_streams = [
+        r for r in items
+        if (r.get("nodes_inserted", 0) + r.get("nodes_updated", 0) + r.get("edges_inserted", 0) + r.get("stubs_created", 0)) > 0
+    ]
+    nodes_ins = sum(int(r.get("nodes_inserted", 0) or 0) for r in items)
+    nodes_upd = sum(int(r.get("nodes_updated", 0) or 0) for r in items)
+    edges_ins = sum(int(r.get("edges_inserted", 0) or 0) for r in items)
+    stubs = sum(int(r.get("stubs_created", 0) or 0) for r in items)
+
+    lines = [
+        f"  {label}: {total_streams} stream(s) ({len(changed_streams)} updated, {already_in_sync} already in sync) | "
+        f"+{nodes_ins} nodes, ~{nodes_upd} updated, +{edges_ins} edges, +{stubs} stubs"
+    ]
+    for r in changed_streams:
+        lines.append(
+            f"    - {r.get('stream_id')}: +{r.get('nodes_inserted', 0)} nodes, "
+            f"~{r.get('nodes_updated', 0)} updated, +{r.get('edges_inserted', 0)} edges"
+        )
+    return "\n".join(lines)
+
+
+def format_sync_summary(res: Union[List[Dict[str, Any]], Dict[str, Any]]) -> str:
+    """Build a human-readable aggregate sync summary from CLI sync results."""
+    parts = ["📊 Sync Summary:"]
+    if isinstance(res, dict):
+        fwd = res.get("forward_sync") or []
+        rev = res.get("reverse_sync") or []
+        parts.append(_summarize_stream_results("Forward", fwd))
+        if rev:
+            parts.append(_summarize_stream_results("Reverse", rev))
+    elif isinstance(res, list):
+        parts.append(_summarize_stream_results("Total", res))
+    return "\n".join(parts)
+
+
 def main():
     parser = build_parser()
     args = parser.parse_args()
@@ -1133,6 +1172,7 @@ def main():
         print(f"🔄 Syncing '{args.source}' -> '{args.target}' (two_way={args.two_way})...")
         res = src_engine.sync_to_database(tgt_engine, streams=args.streams, two_way=args.two_way)
         print(f"✅ Sync complete: {json.dumps(res, indent=2)}")
+        print(format_sync_summary(res))
 
     elif args.command == "push":
         engine = StreamSyncEngine(args.db)
@@ -1140,6 +1180,7 @@ def main():
         print(f"📤 Pushing streams to {args.remote_url}...")
         res = client.push(streams=args.streams)
         print(f"✅ Push complete: {json.dumps(res, indent=2)}")
+        print(format_sync_summary(res))
 
     elif args.command == "pull":
         engine = StreamSyncEngine(args.db)
@@ -1147,6 +1188,7 @@ def main():
         print(f"📥 Pulling streams from {args.remote_url}...")
         res = client.pull(streams=args.streams)
         print(f"✅ Pull complete: {json.dumps(res, indent=2)}")
+        print(format_sync_summary(res))
 
     elif args.command == "export":
         engine = StreamSyncEngine(args.db)
@@ -1161,6 +1203,7 @@ def main():
             bundle_bytes = f.read()
         res = engine.import_bundle(bundle_bytes)
         print(f"✅ Imported bundle: {json.dumps(res, indent=2)}")
+        print(format_sync_summary(res))
 
 
 if __name__ == "__main__":
