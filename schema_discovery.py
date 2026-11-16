@@ -463,9 +463,10 @@ Status Definitions:
                 guide_lines.append(f"  - (a)-[:{dm['name']}]->(b) — {dm['description']} [expands: {dm['expansion']}]")
 
         if path_summaries:
-            guide_lines.append("\n- Virtual PathSummary Macros (prefer writing (a)-[:<name>]->(b) directly in MATCH instead of manually expanding multi-hop paths):")
+            guide_lines.append("\n- Virtual PathSummary Macros (prefer writing (person)-[:<name>]->(relative) directly in MATCH; direction is ALWAYS subject -> relative):")
             for ps in path_summaries[:15]:
-                guide_lines.append(f"  - (a)-[:{ps['summary']}]->(b) — {ps['description']}")
+                sname = ps['summary']
+                guide_lines.append(f"  - (person)-[:{sname}]->({sname}) — `{sname}` is `person`'s {sname} ({ps['description']})")
 
         if query_functions:
             guide_lines.append("\n- Callable Procedures:")
