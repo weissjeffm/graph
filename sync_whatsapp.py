@@ -31,8 +31,15 @@ from import_chat import (
     parse_vcard,
     slugify,
 )
-import phonenumbers
-import segno
+try:
+    import phonenumbers
+except ImportError:
+    phonenumbers = None
+
+try:
+    import segno
+except ImportError:
+    segno = None
 
 try:
     from neonize.client import NewClient
@@ -108,13 +115,25 @@ def format_phone_number(raw: str) -> str:
     digits = re.sub(r"[^\d]", "", raw)
     if not digits:
         return raw
-    try:
-        parsed = phonenumbers.parse(f"+{digits}", None)
-        if phonenumbers.is_valid_number(parsed):
-            return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
-    except Exception:
-        pass
+    if phonenumbers is not None:
+        try:
+            parsed = phonenumbers.parse(f"+{digits}", None)
+            if phonenumbers.is_valid_number(parsed):
+                return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
+        except Exception:
+            pass
     return f"+{digits}"
+
+
+def _br_alt_digits(digits: str) -> Optional[str]:
+    """Returns alternate Brazilian mobile digits with/without the 9th digit after DDD."""
+    if not digits or not digits.startswith("55"):
+        return None
+    if len(digits) == 12:
+        return digits[:4] + "9" + digits[4:]
+    if len(digits) == 13 and digits[4] == "9":
+        return digits[:4] + digits[5:]
+    return None
 
 
 def extract_message_content(msg_proto) -> tuple[str, str]:
@@ -210,6 +229,73 @@ class WhatsAppSynchronizer:
             except ValueError:
                 print(f"⚠️  Invalid --since date format '{self.since}'. Using unfiltered.")
 
+        self._load_session_contacts()
+
+    def _merge_contact(
+        self,
+        jid: str,
+        name: str = "",
+        push_name: str = "",
+        business_name: str = "",
+        phone: str = "",
+    ):
+        """Merges contact metadata into contacts_map without clobbering higher-priority names."""
+        if not jid:
+            return
+        entry = self.contacts_map.setdefault(
+            jid, {"name": "", "business_name": "", "push_name": "", "phone": ""}
+        )
+        if name and name.strip():
+            entry["name"] = name.strip()
+        if business_name and business_name.strip():
+            entry["business_name"] = business_name.strip()
+        if push_name and push_name.strip():
+            entry["push_name"] = push_name.strip()
+        if phone and phone.strip():
+            entry["phone"] = phone.strip()
+
+    def _load_session_contacts(self):
+        """Loads contacts and LID-to-phone mappings persisted in whatsmeow's session SQLite DB."""
+        if not os.path.exists(self.session_db):
+            return
+        try:
+            conn = sqlite3.connect(self.session_db)
+            conn.row_factory = sqlite3.Row
+            tables = {
+                r["name"]
+                for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table';").fetchall()
+            }
+            if "whatsmeow_lid_map" in tables:
+                for row in conn.execute("SELECT lid, pn FROM whatsmeow_lid_map;").fetchall():
+                    lid = (row["lid"] or "").strip()
+                    pn = (row["pn"] or "").strip()
+                    if lid and pn:
+                        self.lid_to_phone_map[f"{lid}@lid"] = f"{pn}@s.whatsapp.net"
+
+            if "whatsmeow_contacts" in tables:
+                for row in conn.execute(
+                    "SELECT their_jid, first_name, full_name, push_name, business_name FROM whatsmeow_contacts;"
+                ).fetchall():
+                    jid = clean_jid(row["their_jid"] or "")
+                    if not jid:
+                        continue
+                    saved_name = (row["full_name"] or "").strip() or (row["first_name"] or "").strip()
+                    business_name = (row["business_name"] or "").strip()
+                    push_name = (row["push_name"] or "").strip()
+                    resolved_jid = self.lid_to_phone_map.get(jid, jid)
+                    phone_digits = jid_to_phone(resolved_jid)
+                    phone = format_phone_number(phone_digits) if phone_digits else ""
+                    self._merge_contact(
+                        resolved_jid,
+                        name=saved_name,
+                        business_name=business_name,
+                        push_name=push_name,
+                        phone=phone,
+                    )
+            conn.close()
+        except Exception as e:
+            logger.debug("Could not load session contacts from %s: %s", self.session_db, e)
+
     def check_session_status(self) -> Dict[str, Any]:
         """Checks if an authenticated session exists in the session SQLite database."""
         if not os.path.exists(self.session_db):
@@ -294,11 +380,14 @@ class WhatsAppSynchronizer:
         print("2. Tap Settings (iOS) or Menu (Android) -> Linked Devices -> Link a Device.")
         print("3. Point your camera at the QR code displayed below:")
         print("-" * 76)
-        try:
-            qr = segno.make_qr(qr_data)
-            qr.terminal(compact=True)
-        except Exception:
-            # Fallback to ascii representation
+        if segno is not None:
+            try:
+                qr = segno.make_qr(qr_data)
+                qr.terminal(compact=True)
+            except Exception:
+                # Fallback to ascii representation
+                print(qr_data.decode("utf-8", errors="replace"))
+        else:
             print(qr_data.decode("utf-8", errors="replace"))
         print("-" * 76)
         print("⏳ Waiting for authorization scan from your phone...")
@@ -349,17 +438,17 @@ class WhatsAppSynchronizer:
                 continue
             name = ic.fullName or ic.firstName or ic.username or ""
             phone = jid_to_phone(ic.pnJID or jid)
-            self.contacts_map[jid] = {
-                "name": name,
-                "phone": format_phone_number(phone) if phone else "",
-                "push_name": ""
-            }
+            self._merge_contact(
+                jid,
+                name=name,
+                phone=format_phone_number(phone) if phone else "",
+            )
 
         # 3. Update pushnames
         for pn in data.pushnames:
             jid = clean_jid(pn.id)
-            if jid:
-                self.contacts_map.setdefault(jid, {})["push_name"] = pn.pushname
+            if jid and pn.pushname:
+                self._merge_contact(jid, push_name=pn.pushname)
 
         # 4. Ingest conversations and messages
         total_msgs = 0
@@ -416,6 +505,9 @@ class WhatsAppSynchronizer:
         if self.cutoff_dt and dt < self.cutoff_dt:
             return
 
+        resolved_sender = self.lid_to_phone_map.get(sender_jid, sender_jid)
+        sender_phone = "" if is_from_me else (jid_to_phone(resolved_sender) or "")
+
         chat_rec = self.conversations.setdefault(chat_jid, {"title": self._resolve_chat_title(chat_jid), "entries": []})
         entry = {
             "timestamp": dt.isoformat(),
@@ -425,23 +517,24 @@ class WhatsAppSynchronizer:
             "message_id": ev.Info.ID,
             "msg_type": msg_type,
         }
+        if sender_phone:
+            entry["sender_phone"] = sender_phone
+            entry["sender_phone_display"] = format_phone_number(sender_phone)
         chat_rec["entries"].append(entry)
         print(f"💬 [{chat_rec['title']}] {author}: {text[:60]}")
         self._reset_idle_timer()
 
     def _resolve_author_name(self, is_from_me: bool, sender_jid: str, push_name: Optional[str] = None) -> str:
-        """Determines author display label, mapping to Person where applicable."""
+        """Determines author display label, preferring saved contact name over push_name and phone."""
         if is_from_me:
             return "You"
 
-        if push_name and push_name.strip():
-            return push_name.strip()
-
-        # Check LID mapping
         resolved_jid = self.lid_to_phone_map.get(sender_jid, sender_jid)
-        contact = self.contacts_map.get(resolved_jid, {})
+        contact = self.contacts_map.get(resolved_jid) or self.contacts_map.get(sender_jid) or {}
         if contact.get("name"):
             return contact["name"]
+        if push_name and push_name.strip():
+            return push_name.strip()
         if contact.get("push_name"):
             return contact["push_name"]
 
@@ -453,7 +546,7 @@ class WhatsAppSynchronizer:
     def _resolve_chat_title(self, chat_jid: str) -> str:
         """Determines title for a chat thread."""
         resolved_jid = self.lid_to_phone_map.get(chat_jid, chat_jid)
-        contact = self.contacts_map.get(resolved_jid, {})
+        contact = self.contacts_map.get(resolved_jid) or self.contacts_map.get(chat_jid) or {}
         if contact.get("name"):
             return contact["name"]
         if contact.get("push_name"):
@@ -486,7 +579,9 @@ class WhatsAppSynchronizer:
             return None
 
         author = self._resolve_author_name(is_from_me, sender_jid, push_name)
-        return {
+        resolved_sender = self.lid_to_phone_map.get(sender_jid, sender_jid)
+        sender_phone = "" if is_from_me else (jid_to_phone(resolved_sender) or "")
+        entry = {
             "timestamp": dt.isoformat(),
             "author": author,
             "text": text,
@@ -494,6 +589,10 @@ class WhatsAppSynchronizer:
             "message_id": wmi.key.ID,
             "msg_type": msg_type,
         }
+        if sender_phone:
+            entry["sender_phone"] = sender_phone
+            entry["sender_phone_display"] = format_phone_number(sender_phone)
+        return entry
 
     def run(self):
         """Starts client connection, registers event listeners, and processes sync."""
@@ -621,6 +720,16 @@ class WhatsAppSynchronizer:
                 total_imported_edges += res["edges"]
                 print(f"   ✓ Ingested into database: {res['nodes']} nodes, {res['edges']} edges.")
 
+        if engine and self.import_db:
+            contact_stats = self.sync_contacts_to_graph(engine)
+            print(
+                "   ✓ Synced contacts to graph: "
+                f"{contact_stats['persons_created']} persons created, "
+                f"{contact_stats['persons_linked']} linked, "
+                f"{contact_stats['wa_updated']} WhatsApp addresses updated, "
+                f"{contact_stats['chats_updated']} chats titled."
+            )
+
         if engine:
             engine.close()
 
@@ -629,6 +738,250 @@ class WhatsAppSynchronizer:
         if self.import_db:
             print(f"Total Property Graph entities imported: {total_imported_nodes} nodes, {total_imported_edges} edges.")
         print("=" * 76)
+
+    def sync_contacts_to_graph(self, engine: GraphEngine) -> Dict[str, int]:
+        """
+        Syncs WhatsApp contacts (from session DB and HistorySync) into graph.db,
+        creating/updating Person, PhoneNumber, and WhatsAppAddress nodes and linking
+        existing message-sender endpoints via reachable_by / part_of edges.
+        """
+        self._load_session_contacts()
+        stats = {
+            "persons_created": 0,
+            "persons_linked": 0,
+            "wa_created": 0,
+            "wa_updated": 0,
+            "phones_created": 0,
+            "chats_updated": 0,
+            "edges_linked": 0,
+        }
+
+        def _is_raw_phone_or_empty(val: str, local_part: str = "") -> bool:
+            v = (val or "").strip()
+            if not v or v == local_part:
+                return True
+            return bool(re.match(r"^[\+\d\s\-()]+$", v))
+
+        def _phone_lookup_keys(digits: str) -> List[str]:
+            keys = [digits]
+            alt = _br_alt_digits(digits)
+            if alt:
+                keys.append(alt)
+            return keys
+
+        with engine.batch_identity_updates():
+            # Ensure WhatsApp domain node exists
+            engine.upsert_node(
+                node_id="domain_whatsapp_net",
+                node_type="DomainName",
+                name="whatsapp.net",
+                properties={"name": "whatsapp.net", "is_subdomain": False, "stream_id": STREAM_ID},
+            )
+
+            # Index existing WhatsAppAddress nodes by phone digits
+            wa_by_digits: Dict[str, List[Dict[str, Any]]] = {}
+            for row in engine.conn.execute("SELECT id, name, properties FROM nodes WHERE type = 'WhatsAppAddress';").fetchall():
+                props = json.loads(row["properties"] or "{}")
+                lp = (props.get("local_part") or "").strip()
+                pn_digits = re.sub(r"[^\d]", "", props.get("phone_number") or "")
+                digits = lp if lp.isdigit() else pn_digits
+                if digits:
+                    wa_by_digits.setdefault(digits, []).append({"id": row["id"], "name": row["name"] or "", "props": props})
+
+            # Index existing PhoneNumber nodes by digits
+            phone_by_digits: Dict[str, str] = {}
+            for row in engine.conn.execute("SELECT id, name, properties FROM nodes WHERE type = 'PhoneNumber';").fetchall():
+                props = json.loads(row["properties"] or "{}")
+                e164 = props.get("e164") or row["name"] or ""
+                digits = re.sub(r"[^\d]", "", e164)
+                if digits:
+                    phone_by_digits.setdefault(digits, row["id"])
+
+            # Index existing Person links and names
+            person_by_phone: Dict[str, str] = {}
+            for row in engine.conn.execute(
+                """
+                SELECT e.source_id AS pid, e.target_id AS tid
+                FROM edges e
+                JOIN nodes n ON n.id = e.source_id
+                WHERE e.relation = 'reachable_by' AND n.type = 'Person';
+                """
+            ).fetchall():
+                person_by_phone.setdefault(row["tid"], row["pid"])
+
+            persons_by_name: Dict[str, List[Dict[str, Any]]] = {}
+            existing_person_ids: Set[str] = set()
+            for row in engine.conn.execute("SELECT id, name, properties FROM nodes WHERE type = 'Person';").fetchall():
+                existing_person_ids.add(row["id"])
+                nm = (row["name"] or "").strip().lower()
+                if nm:
+                    persons_by_name.setdefault(nm, []).append(
+                        {"id": row["id"], "props": json.loads(row["properties"] or "{}")}
+                    )
+
+            chats_by_id: Dict[str, Dict[str, Any]] = {}
+            for row in engine.conn.execute("SELECT id, name, properties FROM nodes WHERE type = 'ChatSession';").fetchall():
+                chats_by_id[row["id"]] = {"name": row["name"] or "", "props": json.loads(row["properties"] or "{}")}
+
+            for jid, info in self.contacts_map.items():
+                if not jid or "@g.us" in jid or "@broadcast" in jid or "@bot" in jid:
+                    continue
+
+                resolved_jid = self.lid_to_phone_map.get(jid, jid)
+                phone_digits = jid_to_phone(resolved_jid)
+                if not phone_digits:
+                    continue
+
+                contact_name = (
+                    info.get("name") or info.get("business_name") or info.get("push_name") or ""
+                ).strip()
+                if not contact_name or _is_raw_phone_or_empty(contact_name, phone_digits):
+                    continue
+
+                e164_display = info.get("phone") or format_phone_number(phone_digits)
+                lookup_keys = _phone_lookup_keys(phone_digits)
+
+                # 1. Resolve or create PhoneNumber node
+                phone_id = next((phone_by_digits[k] for k in lookup_keys if k in phone_by_digits), None)
+                if not phone_id:
+                    phone_id = f"phone_{phone_digits}"
+                    engine.upsert_node(
+                        node_id=phone_id,
+                        node_type="PhoneNumber",
+                        name=e164_display,
+                        properties={
+                            "e164": e164_display,
+                            "line_number": phone_digits[-4:] if len(phone_digits) >= 4 else phone_digits,
+                            "stream_id": STREAM_ID,
+                        },
+                    )
+                    phone_by_digits[phone_digits] = phone_id
+                    stats["phones_created"] += 1
+
+                # 2. Update existing WhatsAppAddress nodes or create one
+                matched_was = wa_by_digits.get(phone_digits, [])
+                wa_ids: List[str] = []
+                if matched_was:
+                    for wa_rec in matched_was:
+                        wa_id = wa_rec["id"]
+                        wa_ids.append(wa_id)
+                        wa_props = dict(wa_rec["props"])
+                        cur_dn = wa_props.get("display_name") or wa_rec["name"]
+                        should_upgrade_dn = _is_raw_phone_or_empty(cur_dn, phone_digits) or (
+                            bool(info.get("name"))
+                            and cur_dn in (info.get("business_name"), info.get("push_name"))
+                            and cur_dn != contact_name
+                        )
+                        needs_update = should_upgrade_dn or not wa_props.get("phone_number")
+                        if needs_update:
+                            if should_upgrade_dn:
+                                wa_props["display_name"] = contact_name
+                                new_name = contact_name
+                            else:
+                                new_name = wa_rec["name"] or contact_name
+                            if not wa_props.get("phone_number"):
+                                wa_props["phone_number"] = e164_display
+                            engine.upsert_node(
+                                node_id=wa_id,
+                                node_type="WhatsAppAddress",
+                                name=new_name,
+                                properties=wa_props,
+                            )
+                            stats["wa_updated"] += 1
+                else:
+                    wa_id = f"wa_{phone_digits}"
+                    wa_props = {
+                        "address": f"{phone_digits}@whatsapp.net",
+                        "phone_number": e164_display,
+                        "local_part": phone_digits,
+                        "display_name": contact_name,
+                        "stream_id": STREAM_ID,
+                    }
+                    engine.upsert_node(
+                        node_id=wa_id,
+                        node_type="WhatsAppAddress",
+                        name=contact_name,
+                        properties=wa_props,
+                    )
+                    wa_by_digits.setdefault(phone_digits, []).append(
+                        {"id": wa_id, "name": contact_name, "props": wa_props}
+                    )
+                    wa_ids.append(wa_id)
+                    stats["wa_created"] += 1
+
+                for wa_id in wa_ids:
+                    engine.upsert_edge(wa_id, "domain_whatsapp_net", "part_of", {"stream_id": STREAM_ID})
+                    engine.upsert_edge(wa_id, phone_id, "part_of", {"stream_id": STREAM_ID})
+                    stats["edges_linked"] += 2
+
+                # 3. Resolve or create Person node
+                person_id = person_by_phone.get(phone_id) or next(
+                    (person_by_phone[wid] for wid in wa_ids if wid in person_by_phone), None
+                )
+                if not person_id:
+                    name_matches = persons_by_name.get(contact_name.lower(), [])
+                    if len(name_matches) == 1:
+                        cand = name_matches[0]
+                        cand_phone = re.sub(r"[^\d]", "", cand["props"].get("phone") or "")
+                        if not cand_phone or cand_phone in lookup_keys:
+                            person_id = cand["id"]
+
+                if not person_id:
+                    base_slug = slugify(contact_name)[:40].strip("_") or phone_digits
+                    person_id = f"person_{base_slug}"
+                    if person_id in existing_person_ids:
+                        person_id = f"person_{base_slug}_{phone_digits[-4:]}"
+                    if person_id in existing_person_ids:
+                        person_id = f"person_wa_{phone_digits}"
+
+                    parts = contact_name.split(None, 1)
+                    person_props: Dict[str, Any] = {
+                        "name": contact_name,
+                        "first_name": parts[0],
+                        "phone": e164_display,
+                        "stream_id": "stream_data_contacts_v1",
+                    }
+                    if len(parts) > 1:
+                        person_props["last_name"] = parts[1]
+
+                    engine.upsert_node(
+                        node_id=person_id,
+                        node_type="Person",
+                        name=contact_name,
+                        properties=person_props,
+                    )
+                    existing_person_ids.add(person_id)
+                    persons_by_name.setdefault(contact_name.lower(), []).append(
+                        {"id": person_id, "props": person_props}
+                    )
+                    stats["persons_created"] += 1
+                else:
+                    stats["persons_linked"] += 1
+
+                engine.upsert_edge(person_id, phone_id, "reachable_by", {"stream_id": STREAM_ID})
+                person_by_phone[phone_id] = person_id
+                stats["edges_linked"] += 1
+                for wa_id in wa_ids:
+                    engine.upsert_edge(person_id, wa_id, "reachable_by", {"stream_id": STREAM_ID})
+                    person_by_phone[wa_id] = person_id
+                    stats["edges_linked"] += 1
+
+                # 4. Update raw phone-number ChatSession titles
+                for cid in (f"chat_wa_{phone_digits}", f"chat_{phone_digits}"):
+                    chat_rec = chats_by_id.get(cid)
+                    if chat_rec and _is_raw_phone_or_empty(chat_rec["name"], phone_digits):
+                        c_props = dict(chat_rec["props"])
+                        c_props["title"] = contact_name
+                        engine.upsert_node(
+                            node_id=cid,
+                            node_type="ChatSession",
+                            name=contact_name,
+                            properties=c_props,
+                        )
+                        stats["chats_updated"] += 1
+
+        engine.conn.commit()
+        return stats
 
 
 def main():
@@ -643,6 +996,7 @@ def main():
     parser.add_argument("--idle-timeout", type=int, default=15, help="Seconds of inactivity after history sync before completing (default: 15)")
     parser.add_argument("--watch", action="store_true", help="Run continuously in background listening for live messages")
     parser.add_argument("--status", action="store_true", help="Check if the session database is currently authenticated and exit")
+    parser.add_argument("--sync-contacts", action="store_true", help="Sync WhatsApp contacts from session DB into graph.db and exit")
     parser.add_argument("--logout", action="store_true", help="Unlink companion device and remove session database")
 
     args = parser.parse_args()
@@ -679,6 +1033,26 @@ def main():
 
     if args.logout:
         syncer.logout_session()
+        return
+
+    if args.sync_contacts:
+        if not os.path.exists(args.db):
+            print(f"❌ Graph database not found: {args.db}")
+            sys.exit(1)
+        engine = GraphEngine(args.db)
+        try:
+            stats = syncer.sync_contacts_to_graph(engine)
+            print(
+                "✓ Synced WhatsApp contacts to graph: "
+                f"{stats['persons_created']} persons created, "
+                f"{stats['persons_linked']} linked, "
+                f"{stats['wa_created']} WhatsApp addresses created, "
+                f"{stats['wa_updated']} updated, "
+                f"{stats['phones_created']} phone numbers created, "
+                f"{stats['chats_updated']} chats titled."
+            )
+        finally:
+            engine.close()
         return
 
     syncer.run()

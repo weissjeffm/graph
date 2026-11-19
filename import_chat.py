@@ -366,6 +366,18 @@ def build_graph_dataset(
             return known_existing_persons[norm]
         return None
 
+    known_wa_by_digits: Dict[str, str] = {}
+    if db_engine:
+        try:
+            for row in db_engine.conn.execute(
+                "SELECT id, json_extract(properties, '$.local_part') AS lp FROM nodes WHERE type = 'WhatsAppAddress';"
+            ).fetchall():
+                lp = (row["lp"] or "").strip()
+                if lp.isdigit():
+                    known_wa_by_digits.setdefault(lp, row["id"])
+        except Exception:
+            pass
+
     participant_addresses: Dict[str, str] = {}
 
     for entry in entries:
@@ -373,11 +385,21 @@ def build_graph_dataset(
         if not author or author in participant_addresses:
             continue
 
+        sender_phone = re.sub(r"[^\d]", "", entry.get("sender_phone") or "")
         safe_slug = slugify(author)[:32].strip('_')
-        wa_id = f"wa_{safe_slug}"
         is_phone = bool(re.match(r"^[\+\d\s\-()]+$", author.strip()))
-        clean_digits = re.sub(r"[^\d]", "", author) if is_phone else ""
-        addr_val = f"{clean_digits}@whatsapp.net" if is_phone else f"{safe_slug}@whatsapp.net"
+        clean_digits = sender_phone or (re.sub(r"[^\d]", "", author) if is_phone else "")
+
+        if clean_digits:
+            wa_id = known_wa_by_digits.get(clean_digits, f"wa_{clean_digits}")
+            addr_val = f"{clean_digits}@whatsapp.net"
+            phone_val = entry.get("sender_phone_display") or (author if is_phone else f"+{clean_digits}")
+            local_part_val = clean_digits
+        else:
+            wa_id = f"wa_{safe_slug}"
+            addr_val = f"{safe_slug}@whatsapp.net"
+            phone_val = ""
+            local_part_val = safe_slug
 
         add_node({
             "id": wa_id,
@@ -385,8 +407,8 @@ def build_graph_dataset(
             "name": author,
             "properties": {
                 "address": addr_val,
-                "phone_number": author if is_phone else "",
-                "local_part": clean_digits if is_phone else safe_slug,
+                "phone_number": phone_val,
+                "local_part": local_part_val,
                 "display_name": author,
             }
         })
