@@ -56,6 +56,43 @@ pub struct EdgeRecord {
     pub timestamp: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DesiredNode {
+    pub id: String,
+    pub node_type: String,
+    pub name: String,
+    pub properties: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DesiredEdge {
+    pub edge_id: String,
+    pub source_id: String,
+    pub relation: String,
+    pub target_id: String,
+    pub properties: Value,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntityTreeSnapshot {
+    pub nodes: Vec<NodeRecord>,
+    pub edges: Vec<EdgeRecord>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViewDiffStats {
+    pub nodes_upserted: usize,
+    pub nodes_tombstoned: usize,
+    pub edges_upserted: usize,
+    pub edges_tombstoned: usize,
+}
+
+impl ViewDiffStats {
+    pub fn total_writes(&self) -> usize {
+        self.nodes_upserted + self.nodes_tombstoned + self.edges_upserted + self.edges_tombstoned
+    }
+}
+
 /// Self-contained verifiable chunk packet suitable for P2P / BitTorrent-style exchange.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerifiedChunk {
@@ -1245,6 +1282,11 @@ impl GraphStore {
         timestamp: i64,
     ) -> Result<Option<StreamHead>> {
         let ident = self.get_identity(stream_id)?;
+        if ident.kind == "view" {
+            return Err(StoreError::InvalidData(format!(
+                "cannot seal local view stream '{stream_id}' as P2P chunks"
+            )));
+        }
         if ident.next_seq <= ident.sealed_seq {
             return Ok(None);
         }
@@ -1297,6 +1339,11 @@ impl GraphStore {
         F: FnOnce(&[u8]) -> Result<Vec<u8>>,
     {
         let ident = self.get_identity(stream_id)?;
+        if ident.kind == "view" {
+            return Err(StoreError::InvalidData(format!(
+                "cannot seal local view stream '{stream_id}' as P2P chunks"
+            )));
+        }
         if ident.next_seq <= ident.sealed_seq {
             return Ok(None);
         }
@@ -1438,6 +1485,11 @@ impl GraphStore {
     /// `next_seq = sealed_seq`. Used to keep failed `put` + `seal` attempts atomic.
     pub fn discard_unsealed_tail(&mut self, stream_id: &str) -> Result<()> {
         let ident = self.get_identity(stream_id)?;
+        if ident.kind == "view" {
+            return Err(StoreError::InvalidData(format!(
+                "cannot seal local view stream '{stream_id}' as P2P chunks"
+            )));
+        }
         if ident.next_seq <= ident.sealed_seq {
             return Ok(());
         }
@@ -3444,6 +3496,472 @@ impl GraphStore {
             out.push(r?);
         }
         Ok(out)
+    }
+
+    fn escape_like_prefix(prefix: &str) -> String {
+        let mut out = String::with_capacity(prefix.len() + 2);
+        for ch in prefix.chars() {
+            match ch {
+                '\\' | '%' | '_' => {
+                    out.push('\\');
+                    out.push(ch);
+                }
+                _ => out.push(ch),
+            }
+        }
+        out.push_str("/%");
+        out
+    }
+
+    /// Registers (or returns) a local derived materialized view stream (`kind = 'view'`).
+    ///
+    /// - When `source_stream_id` is `Some(src)` (1:1 deterministic materialization), inherits
+    ///   `pubkey`, `auth_mode`, `root_id`, and `asserter` from `src` so `trusted` queries
+    ///   attribute materialized rows directly to the source stream's author.
+    /// - When `source_stream_id` is `None` (multi-source weave), uses `fallback_pubkey` as
+    ///   `pubkey` and `asserter`.
+    pub fn ensure_view_stream(
+        &self,
+        view_stream_id: &str,
+        source_stream_id: Option<&str>,
+        fallback_pubkey: &[u8; 32],
+    ) -> Result<i64> {
+        let existing: Option<(i64, String)> = self
+            .conn
+            .query_row(
+                "SELECT id, kind FROM identities WHERE identifier = ?1 LIMIT 1",
+                params![view_stream_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if let Some((id, kind)) = existing {
+            if kind != "view" {
+                return Err(StoreError::InvalidData(format!(
+                    "stream '{view_stream_id}' already exists with kind '{kind}', expected 'view'"
+                )));
+            }
+            return Ok(id);
+        }
+
+        let (pubkey_bytes, auth_mode, root_id_opt, asserter): (
+            Vec<u8>,
+            String,
+            Option<Vec<u8>>,
+            String,
+        ) = if let Some(src) = source_stream_id {
+            let row: (Vec<u8>, String, Option<Vec<u8>>, String, String) = self
+                .conn
+                .query_row(
+                    "SELECT pubkey, auth_mode, root_id, asserter, kind FROM identities WHERE identifier = ?1 LIMIT 1",
+                    params![src],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
+                .optional()?
+                .ok_or_else(|| StoreError::StreamNotFound(src.to_string()))?;
+            let eff_root = if row.2.is_some() {
+                row.2
+            } else if row.4 == "root" {
+                Some(row.0.clone())
+            } else {
+                None
+            };
+            (row.0, row.1, eff_root, row.3)
+        } else {
+            (
+                fallback_pubkey.to_vec(),
+                "ed25519".to_string(),
+                None,
+                encode_b64(fallback_pubkey),
+            )
+        };
+
+        self.conn.execute(
+            "INSERT INTO identities (identifier, kind, pubkey, auth_mode, root_id, asserter, encrypted)
+             VALUES (?1, 'view', ?2, ?3, ?4, ?5, 0)",
+            params![
+                view_stream_id,
+                pubkey_bytes,
+                auth_mode,
+                root_id_opt,
+                asserter
+            ],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Loads the live entity node `target_id` and all of its owned `target_id/*` sub-nodes
+    /// and outgoing edges from `view_stream_id` in two indexed queries.
+    pub fn load_view_entity_tree(
+        &self,
+        view_stream_id: &str,
+        target_id: &str,
+    ) -> Result<EntityTreeSnapshot> {
+        let ident = self.get_identity(view_stream_id)?;
+        let like_pat = Self::escape_like_prefix(target_id);
+
+        let mut n_stmt = self.conn.prepare(
+            "SELECT seq, id, type, name, properties, timestamp
+             FROM nodes
+             WHERE identity_id = ?1
+               AND is_latest = 1
+               AND op = 'upsert'
+               AND (id = ?2 OR id LIKE ?3 ESCAPE '\\')
+             ORDER BY id ASC",
+        )?;
+        let mut nodes = Vec::new();
+        for r in n_stmt.query_map(params![ident.id, target_id, like_pat], |r| {
+            Ok(NodeRecord {
+                seq: r.get::<_, i64>(0)? as u64,
+                id: r.get(1)?,
+                node_type: r.get(2)?,
+                name: r.get(3)?,
+                properties: r.get(4)?,
+                timestamp: r.get(5)?,
+            })
+        })? {
+            nodes.push(r?);
+        }
+
+        let mut e_stmt = self.conn.prepare(
+            "SELECT seq, edge_id, source_id, relation, target_id, properties, timestamp
+             FROM edges
+             WHERE identity_id = ?1
+               AND is_latest = 1
+               AND op = 'upsert'
+               AND (source_id = ?2 OR source_id LIKE ?3 ESCAPE '\\')
+             ORDER BY edge_id ASC",
+        )?;
+        let mut edges = Vec::new();
+        for r in e_stmt.query_map(params![ident.id, target_id, like_pat], |r| {
+            Ok(EdgeRecord {
+                seq: r.get::<_, i64>(0)? as u64,
+                edge_id: r.get(1)?,
+                source_id: r.get(2)?,
+                relation: r.get(3)?,
+                target_id: r.get(4)?,
+                properties: r.get(5)?,
+                timestamp: r.get(6)?,
+            })
+        })? {
+            edges.push(r?);
+        }
+
+        Ok(EntityTreeSnapshot { nodes, edges })
+    }
+
+    /// Atomically diffs `desired_nodes` and `desired_edges` against the current live tree for
+    /// `target_id` (and `target_id/*`) inside local view stream `view_stream_id`, appending only
+    /// changed upserts and tombstones for removed nodes/edges.
+    pub fn apply_view_entity_diff(
+        &mut self,
+        view_stream_id: &str,
+        target_id: &str,
+        desired_nodes: &[DesiredNode],
+        desired_edges: &[DesiredEdge],
+        timestamp: i64,
+    ) -> Result<ViewDiffStats> {
+        use std::collections::{BTreeSet, HashMap, HashSet};
+
+        let like_pat = Self::escape_like_prefix(target_id);
+        let tx = self.conn.transaction()?;
+        let (ident_id, ident_kind): (i64, String) = tx
+            .query_row(
+                "SELECT id, kind FROM identities WHERE identifier = ?1 LIMIT 1",
+                params![view_stream_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or_else(|| StoreError::StreamNotFound(view_stream_id.to_string()))?;
+        if ident_kind != "view" {
+            return Err(StoreError::InvalidData(format!(
+                "apply_view_entity_diff requires kind='view' stream, got '{ident_kind}' for '{view_stream_id}'"
+            )));
+        }
+
+        // Load existing live nodes for target_id and target_id/%
+        let mut existing_nodes: HashMap<String, (String, String, String)> = HashMap::new();
+        {
+            let mut stmt = tx.prepare(
+                "SELECT id, type, name, properties
+                 FROM nodes
+                 WHERE identity_id = ?1
+                   AND is_latest = 1
+                   AND op = 'upsert'
+                   AND (id = ?2 OR id LIKE ?3 ESCAPE '\\')",
+            )?;
+            let rows = stmt.query_map(params![ident_id, target_id, like_pat], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            })?;
+            for r in rows {
+                let (id, ty, name, props) = r?;
+                existing_nodes.insert(id, (ty, name, props));
+            }
+        }
+
+        // Load existing live edges for target_id and target_id/%
+        // When deleting target_id completely (`desired_nodes.is_empty()`), also include incoming
+        // edges inside this view stream pointing to `target_id` so no dangling edges remain.
+        let mut existing_edges: HashMap<String, (String, String, String, String)> = HashMap::new();
+        {
+            let sql = if desired_nodes.is_empty() {
+                "SELECT edge_id, source_id, relation, target_id, properties
+                 FROM edges
+                 WHERE identity_id = ?1
+                   AND is_latest = 1
+                   AND op = 'upsert'
+                   AND (source_id = ?2 OR source_id LIKE ?3 ESCAPE '\\' OR target_id = ?2)"
+            } else {
+                "SELECT edge_id, source_id, relation, target_id, properties
+                 FROM edges
+                 WHERE identity_id = ?1
+                   AND is_latest = 1
+                   AND op = 'upsert'
+                   AND (source_id = ?2 OR source_id LIKE ?3 ESCAPE '\\')"
+            };
+            let mut stmt = tx.prepare(sql)?;
+            let rows = stmt.query_map(params![ident_id, target_id, like_pat], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                ))
+            })?;
+            for r in rows {
+                let (eid, src, rel, tgt, props) = r?;
+                existing_edges.insert(eid, (src, rel, tgt, props));
+            }
+        }
+
+        let mut stats = ViewDiffStats::default();
+        let mut first_commit_seq: Option<u64> = None;
+        let mut last_commit_seq: u64 = 0;
+        let mut touched_node_types: BTreeSet<String> = BTreeSet::new();
+        let mut touched_relations: BTreeSet<String> = BTreeSet::new();
+
+        // 1. Node upserts
+        let mut desired_node_ids: HashSet<&str> = HashSet::with_capacity(desired_nodes.len());
+        for dn in desired_nodes {
+            desired_node_ids.insert(dn.id.as_str());
+            let canon_props = canonical_json_string(&dn.properties)?;
+            let unchanged = existing_nodes.get(&dn.id).map_or(false, |(t, n, p)| {
+                t == &dn.node_type && n == &dn.name && p == &canon_props
+            });
+            if !unchanged {
+                let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+                let cs = Self::insert_node_event_tx(
+                    &tx,
+                    ident_id,
+                    seq,
+                    EventOp::Upsert,
+                    &dn.id,
+                    &dn.node_type,
+                    &dn.name,
+                    &canon_props,
+                    timestamp,
+                )?;
+                if first_commit_seq.is_none() {
+                    first_commit_seq = Some(cs);
+                }
+                last_commit_seq = cs;
+                if !dn.node_type.is_empty() {
+                    touched_node_types.insert(dn.node_type.clone());
+                }
+                stats.nodes_upserted += 1;
+            }
+        }
+
+        // 2. Node tombstones (deterministic order)
+        let mut removed_node_ids: Vec<&String> = existing_nodes
+            .keys()
+            .filter(|id| !desired_node_ids.contains(id.as_str()))
+            .collect();
+        removed_node_ids.sort();
+        for rid in removed_node_ids {
+            let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+            let cs = Self::insert_node_event_tx(
+                &tx,
+                ident_id,
+                seq,
+                EventOp::Tombstone,
+                rid,
+                "",
+                "",
+                "{}",
+                timestamp,
+            )?;
+            if first_commit_seq.is_none() {
+                first_commit_seq = Some(cs);
+            }
+            last_commit_seq = cs;
+            stats.nodes_tombstoned += 1;
+        }
+
+        // 3. Edge upserts
+        let mut desired_edge_ids: HashSet<&str> = HashSet::with_capacity(desired_edges.len());
+        for de in desired_edges {
+            desired_edge_ids.insert(de.edge_id.as_str());
+            let canon_props = canonical_json_string(&de.properties)?;
+            let unchanged = existing_edges
+                .get(&de.edge_id)
+                .map_or(false, |(s, r, t, p)| {
+                    s == &de.source_id
+                        && r == &de.relation
+                        && t == &de.target_id
+                        && p == &canon_props
+                });
+            if !unchanged {
+                let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+                let cs = Self::insert_edge_event_tx(
+                    &tx,
+                    ident_id,
+                    seq,
+                    EventOp::Upsert,
+                    &de.edge_id,
+                    &de.source_id,
+                    &de.relation,
+                    &de.target_id,
+                    &canon_props,
+                    timestamp,
+                )?;
+                if first_commit_seq.is_none() {
+                    first_commit_seq = Some(cs);
+                }
+                last_commit_seq = cs;
+                if !de.relation.is_empty() {
+                    touched_relations.insert(de.relation.clone());
+                }
+                stats.edges_upserted += 1;
+            }
+        }
+
+        // 4. Edge tombstones (deterministic order)
+        let mut removed_edge_ids: Vec<&String> = existing_edges
+            .keys()
+            .filter(|eid| !desired_edge_ids.contains(eid.as_str()))
+            .collect();
+        removed_edge_ids.sort();
+        for eid in removed_edge_ids {
+            let (src, rel, tgt, _) = &existing_edges[eid];
+            let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+            let cs = Self::insert_edge_event_tx(
+                &tx,
+                ident_id,
+                seq,
+                EventOp::Tombstone,
+                eid,
+                src,
+                rel,
+                tgt,
+                "{}",
+                timestamp,
+            )?;
+            if first_commit_seq.is_none() {
+                first_commit_seq = Some(cs);
+            }
+            last_commit_seq = cs;
+            stats.edges_tombstoned += 1;
+        }
+
+        tx.commit()?;
+
+        if let Some(first_cs) = first_commit_seq {
+            self.emit_commit(CommitNotice {
+                prev_frontier: first_cs.saturating_sub(1),
+                new_frontier: last_commit_seq,
+                touched_streams: vec![view_stream_id.to_string()],
+                touched_node_types: touched_node_types.into_iter().collect(),
+                touched_relations: touched_relations.into_iter().collect(),
+                has_tombstone: stats.nodes_tombstoned > 0 || stats.edges_tombstoned > 0,
+            });
+        }
+
+        Ok(stats)
+    }
+
+    /// Grants `view_stream_id` in `persona_streams` to every persona that holds visibility to
+    /// ALL non-schema streams in `input_stream_ids`.
+    pub fn sync_view_persona_grants(
+        &self,
+        view_stream_id: &str,
+        input_stream_ids: &[&str],
+    ) -> Result<usize> {
+        let Some(view_row_id): Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT id FROM identities WHERE identifier = ?1 LIMIT 1",
+                params![view_stream_id],
+                |r| r.get(0),
+            )
+            .optional()?
+        else {
+            return Err(StoreError::StreamNotFound(view_stream_id.to_string()));
+        };
+
+        let mut required_row_ids: Vec<i64> = Vec::new();
+        for sid in input_stream_ids {
+            let row: Option<(i64, String)> = self
+                .conn
+                .query_row(
+                    "SELECT id, kind FROM identities WHERE identifier = ?1 LIMIT 1",
+                    params![sid],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            if let Some((rid, kind)) = row {
+                if kind != "schema" && !required_row_ids.contains(&rid) {
+                    required_row_ids.push(rid);
+                }
+            } else {
+                // Missing input stream -> no persona has all inputs.
+                return Ok(0);
+            }
+        }
+        if required_row_ids.is_empty() {
+            return Ok(0);
+        }
+
+        let placeholders: String = (0..required_row_ids.len())
+            .map(|i| format!("?{}", i + 1))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let count_param_idx = required_row_ids.len() + 1;
+        let sql = format!(
+            "SELECT persona_root
+             FROM persona_streams
+             WHERE stream_row_id IN ({placeholders})
+             GROUP BY persona_root
+             HAVING COUNT(DISTINCT stream_row_id) = ?{count_param_idx}"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let mut param_vals: Vec<rusqlite::types::Value> = required_row_ids
+            .iter()
+            .map(|&id| rusqlite::types::Value::Integer(id))
+            .collect();
+        param_vals.push(rusqlite::types::Value::Integer(
+            required_row_ids.len() as i64
+        ));
+        let personas: Vec<String> = stmt
+            .query_map(rusqlite::params_from_iter(param_vals), |r| {
+                r.get::<_, String>(0)
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+
+        let mut synced = 0usize;
+        for p in &personas {
+            self.conn.execute(
+                "INSERT OR IGNORE INTO persona_streams (persona_root, stream_row_id) VALUES (?1, ?2)",
+                params![p, view_row_id],
+            )?;
+            synced += 1;
+        }
+        Ok(synced)
     }
 
     /// Searches live nodes using the FTS5 index.

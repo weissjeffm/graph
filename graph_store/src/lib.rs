@@ -34,8 +34,9 @@ pub use merkle::Hash;
 pub use migrate::{migrate_legacy_db, MigrationReport};
 pub use schema_loader::{load_schemas_from_paths, SchemaLoadReport};
 pub use store::{
-    CommitHook, CommitNotice, EdgeRecord, GraphStore, IdentityStatus, KeyringEntry, NodeRecord,
-    StreamInfo, TrustPathStatus, VerifiedChunk,
+    CommitHook, CommitNotice, DesiredEdge, DesiredNode, EdgeRecord, EntityTreeSnapshot, GraphStore,
+    IdentityStatus, KeyringEntry, NodeRecord, StreamInfo, TrustPathStatus, VerifiedChunk,
+    ViewDiffStats,
 };
 
 #[cfg(test)]
@@ -1930,5 +1931,199 @@ mod integration_tests {
         let act_b_ids: Vec<&str> = act_b.iter().map(|n| n.id.as_str()).collect();
         assert!(act_b_ids.contains(&"p_b") && act_b_ids.contains(&"dm_b"));
         assert!(!act_b_ids.contains(&"p_a"));
+    }
+
+    #[test]
+    fn view_stream_provenance_diff_tombstone_and_isolation() {
+        let sk_jeff = generate_signing_key();
+        let pk_jeff = sk_jeff.verifying_key().to_bytes();
+        let sk_geo = generate_signing_key();
+        let pk_geo = sk_geo.verifying_key().to_bytes();
+        let sk_local = generate_signing_key();
+        let pk_local = sk_local.verifying_key().to_bytes();
+
+        let mut store = GraphStore::open_in_memory().unwrap();
+        // Raw source stream authored by Jeff, plus a separate geography stream asserting city_austin.
+        store
+            .create_stream_with_auth("jeff_raw", &pk_jeff, "stream", false, "ed25519", Some(&pk_jeff))
+            .unwrap();
+        store
+            .create_stream("geo_stream", &pk_geo, "stream", false)
+            .unwrap();
+        store
+            .append_node_upsert("geo_stream", "city_austin", "City", "Austin", &json!({}), 100)
+            .unwrap();
+
+        // 1:1 view stream inherits Jeff's root_id and asserter
+        store
+            .ensure_view_stream("view:jeff_raw", Some("jeff_raw"), &pk_local)
+            .unwrap();
+        let info = store.stream_info("view:jeff_raw").unwrap();
+        assert_eq!(info.kind, "view");
+        assert_eq!(info.pubkey, pk_jeff);
+        assert_eq!(info.root_id, Some(pk_jeff));
+
+        // Guard: view streams cannot be sealed as P2P chunks
+        let stats1 = store
+            .apply_view_entity_diff(
+                "view:jeff_raw",
+                "root",
+                &[
+                    DesiredNode {
+                        id: "root".into(),
+                        node_type: "SubverseIdentity".into(),
+                        name: "jeff".into(),
+                        properties: json!({}),
+                    },
+                    DesiredNode {
+                        id: "root/has_email/work".into(),
+                        node_type: "EmailAddress".into(),
+                        name: "".into(),
+                        properties: json!({"address": "foo@bar.com"}),
+                    },
+                    DesiredNode {
+                        id: "root/has_email/home".into(),
+                        node_type: "EmailAddress".into(),
+                        name: "".into(),
+                        properties: json!({"address": "jeff@home.org"}),
+                    },
+                ],
+                &[
+                    DesiredEdge {
+                        edge_id: "root:has_email:root/has_email/work".into(),
+                        source_id: "root".into(),
+                        relation: "has_email".into(),
+                        target_id: "root/has_email/work".into(),
+                        properties: json!({"_key": "work"}),
+                    },
+                    DesiredEdge {
+                        edge_id: "root:has_email:root/has_email/home".into(),
+                        source_id: "root".into(),
+                        relation: "has_email".into(),
+                        target_id: "root/has_email/home".into(),
+                        properties: json!({"_key": "home"}),
+                    },
+                    DesiredEdge {
+                        edge_id: "root:lives_in:city_austin".into(),
+                        source_id: "root".into(),
+                        relation: "lives_in".into(),
+                        target_id: "city_austin".into(),
+                        properties: json!({}),
+                    },
+                ],
+                200,
+            )
+            .unwrap();
+        assert_eq!(stats1.nodes_upserted, 3);
+        assert_eq!(stats1.edges_upserted, 3);
+        assert!(store.seal_chunk("view:jeff_raw", &sk_jeff, None, 201).is_err());
+
+        // No-op diff produces zero writes
+        let snap1 = store.load_view_entity_tree("view:jeff_raw", "root").unwrap();
+        assert_eq!(snap1.nodes.len(), 3);
+        assert_eq!(snap1.edges.len(), 3);
+
+        let stats_noop = store
+            .apply_view_entity_diff(
+                "view:jeff_raw",
+                "root",
+                &[
+                    DesiredNode {
+                        id: "root".into(),
+                        node_type: "SubverseIdentity".into(),
+                        name: "jeff".into(),
+                        properties: json!({}),
+                    },
+                    DesiredNode {
+                        id: "root/has_email/work".into(),
+                        node_type: "EmailAddress".into(),
+                        name: "".into(),
+                        properties: json!({"address": "foo@bar.com"}),
+                    },
+                    DesiredNode {
+                        id: "root/has_email/home".into(),
+                        node_type: "EmailAddress".into(),
+                        name: "".into(),
+                        properties: json!({"address": "jeff@home.org"}),
+                    },
+                ],
+                &[
+                    DesiredEdge {
+                        edge_id: "root:has_email:root/has_email/work".into(),
+                        source_id: "root".into(),
+                        relation: "has_email".into(),
+                        target_id: "root/has_email/work".into(),
+                        properties: json!({"_key": "work"}),
+                    },
+                    DesiredEdge {
+                        edge_id: "root:has_email:root/has_email/home".into(),
+                        source_id: "root".into(),
+                        relation: "has_email".into(),
+                        target_id: "root/has_email/home".into(),
+                        properties: json!({"_key": "home"}),
+                    },
+                    DesiredEdge {
+                        edge_id: "root:lives_in:city_austin".into(),
+                        source_id: "root".into(),
+                        relation: "lives_in".into(),
+                        target_id: "city_austin".into(),
+                        properties: json!({}),
+                    },
+                ],
+                205,
+            )
+            .unwrap();
+        assert_eq!(stats_noop.total_writes(), 0);
+
+        // Update work email + remove home email + remove lives_in edge to city_austin
+        let stats2 = store
+            .apply_view_entity_diff(
+                "view:jeff_raw",
+                "root",
+                &[
+                    DesiredNode {
+                        id: "root".into(),
+                        node_type: "SubverseIdentity".into(),
+                        name: "jeff".into(),
+                        properties: json!({}),
+                    },
+                    DesiredNode {
+                        id: "root/has_email/work".into(),
+                        node_type: "EmailAddress".into(),
+                        name: "".into(),
+                        properties: json!({"address": "bar@bar.com"}),
+                    },
+                ],
+                &[DesiredEdge {
+                    edge_id: "root:has_email:root/has_email/work".into(),
+                    source_id: "root".into(),
+                    relation: "has_email".into(),
+                    target_id: "root/has_email/work".into(),
+                    properties: json!({"_key": "work"}),
+                }],
+                210,
+            )
+            .unwrap();
+        assert_eq!(stats2.nodes_upserted, 1); // only work email changed
+        assert_eq!(stats2.nodes_tombstoned, 1); // home email tombstoned
+        assert_eq!(stats2.edges_upserted, 0);
+        assert_eq!(stats2.edges_tombstoned, 2); // home email edge + lives_in edge
+
+        // FTS5 reflects updated email and excludes tombstoned home email
+        assert_eq!(store.fts_search("\"bar@bar.com\"").unwrap(), vec!["root/has_email/work"]);
+        assert!(store.fts_search("\"jeff@home.org\"").unwrap().is_empty());
+
+        // city_austin in geo_stream is completely untouched!
+        assert_eq!(store.fts_search("Austin").unwrap(), vec!["city_austin"]);
+
+        // Persona visibility sync: only personas holding all input streams get the view stream
+        store.grant_persona_stream("persona_a", "jeff_raw").unwrap();
+        store.grant_persona_stream("persona_b", "geo_stream").unwrap();
+        let synced = store
+            .sync_view_persona_grants("view:jeff_raw", &["jeff_raw"])
+            .unwrap();
+        assert_eq!(synced, 1);
+        assert!(store.persona_has_stream("persona_a", "view:jeff_raw").unwrap());
+        assert!(!store.persona_has_stream("persona_b", "view:jeff_raw").unwrap());
     }
 }

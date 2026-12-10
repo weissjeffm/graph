@@ -13,7 +13,7 @@ export RUSTUP_HOME="/home/v/.rustup" CARGO_HOME="/home/v/.cargo" PATH="/home/v/.
 timeout 60s cargo test --manifest-path /home/jweiss/workspace/graph_node/graph_store/Cargo.toml
 ```
 
-Expected: all unit and integration tests pass (`29 passed; 0 failed`).
+Expected: all unit and integration tests pass (`30 passed; 0 failed`).
 
 ---
 
@@ -85,4 +85,52 @@ let act = store.spreading_activation(
     },
 )?;
 assert!(act.is_empty());
+```
+
+---
+
+## 3. Local Materialized View Streams (`kind = 'view'`)
+
+Materialized views are stored as local-only derived streams (`identities.kind = 'view'`) that participate automatically in `current_nodes`, `current_edges`, `nodes_fts`, Cypher, `graph-query`, `graph-watch`, spreading activation, and `persona_streams`, while refusing P2P chunk sealing (`seal_chunk`).
+
+| Method | Purpose |
+| :--- | :--- |
+| `store.ensure_view_stream(view_id, source_id_opt, fallback_pk)` | Register/fetch a `kind = 'view'` stream. When `source_id_opt` is `Some(src)`, inherits `pubkey`, `auth_mode`, `root_id`, and `asserter` from `src`. |
+| `store.load_view_entity_tree(view_id, target_id)` | Hydrate live node `target_id` and its owned `target_id/*` sub-nodes and outgoing edges in two indexed queries ($O(\text{entity size})$). |
+| `store.apply_view_entity_diff(view_id, target_id, &nodes, &edges, ts)` | Atomically diff desired nodes/edges against live `target_id` + `target_id/*` rows, appending only changed upserts and tombstones for removed nodes/edges (emitting a single `CommitNotice`). |
+| `store.sync_view_persona_grants(view_id, &input_stream_ids)` | Grant `view_id` in `persona_streams` to every persona holding access to all non-schema `input_stream_ids`. |
+
+### Concrete Usage Example
+
+```rust
+use graph_store::{DesiredEdge, DesiredNode, GraphStore};
+use serde_json::json;
+
+store.ensure_view_stream("view:jeff_raw", Some("jeff_raw"), &local_pk)?;
+let stats = store.apply_view_entity_diff(
+    "view:jeff_raw",
+    "root",
+    &[
+        DesiredNode {
+            id: "root".into(),
+            node_type: "SubverseIdentity".into(),
+            name: "jeff".into(),
+            properties: json!({}),
+        },
+        DesiredNode {
+            id: "root/has_email/work".into(),
+            node_type: "EmailAddress".into(),
+            name: "".into(),
+            properties: json!({"address": "bar@bar.com"}),
+        },
+    ],
+    &[DesiredEdge {
+        edge_id: "root:has_email:root/has_email/work".into(),
+        source_id: "root".into(),
+        relation: "has_email".into(),
+        target_id: "root/has_email/work".into(),
+        properties: json!({"_key": "work"}),
+    }],
+    1700000000,
+)?;
 ```
