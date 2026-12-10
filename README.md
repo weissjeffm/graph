@@ -2,6 +2,8 @@
 
 A lightweight, zero-dependency embedded Property Graph database built on **SQLite**, designed to act as a local node in a shared knowledge network.
 
+For Rust `graph_store` build/test commands and multi-persona `persona_streams` query scoping, see [USAGE.md](USAGE.md).
+
 ---
 
 ## Key Features
