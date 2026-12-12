@@ -1,0 +1,165 @@
+{
+  "name": "Subverse Blind Backup & Storage Lease Schema",
+  "description": "Entity schemas and relationship types for Subverse friend-to-friend blind (opaque) stream backups, keyless backup manifests, half-life decay retention hints, per-contact storage quotas, and future economic storage lease parameters.",
+  "stream_id": "stream_schema_subverse_backup_v1",
+  "icon": "🗄️",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_subverse_public_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_backup_target",
+      "type": "NodeType",
+      "name": "BackupTarget",
+      "properties": {
+        "aliases": [
+          "ArchiveTarget",
+          "PinTarget"
+        ],
+        "description": "Keyless stream descriptor published in an encrypted Backup Manifest stream. Carries no decryption key; specifies tier and half-life decay hint for quota-pressured eviction.",
+        "format_string": "$tier:$stream_id",
+        "fields": {
+          "stream_id": "string (required)",
+          "pubkey": "bytes (required)",
+          "root_id": "bytes (optional)",
+          "script_hash": "bytes (optional)",
+          "encrypted": "boolean (optional)",
+          "tier": "string (required: core | data)",
+          "half_life": "integer (optional, seconds; longest schema half-life in stream)",
+          "estimated_bytes": "integer (optional)",
+          "updated_at_ms": "integer (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_backup_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "updated_at_ms"
+        ]
+      }
+    },
+    {
+      "id": "node_backup_offer",
+      "type": "NodeType",
+      "name": "BackupOffer",
+      "properties": {
+        "aliases": [
+          "BackupRequest",
+          "StorageRequest"
+        ],
+        "description": "DM invitation from a requester asking a peer to blindly archive streams listed in an encrypted keyless Backup Manifest, with optional economic lease terms.",
+        "format_string": "BackupOffer from $requester_root ($estimated_bytes bytes)",
+        "fields": {
+          "id": "string (required)",
+          "requester_root": "string (required)",
+          "manifest_stream": "association (required: Stream read capability for Backup Manifest)",
+          "estimated_bytes": "integer (optional)",
+          "note": "string (optional)",
+          "payment_method": "string (optional: gift | reciprocal | lightning)",
+          "price_sats_per_gb_month": "integer (optional, reserved for future economy)",
+          "currency": "string (optional, reserved for future economy)",
+          "billing_period_seconds": "integer (optional, reserved for future economy)",
+          "min_retention_seconds": "integer (optional, reserved for future economy)",
+          "deposit_sats": "integer (optional, reserved for future economy)",
+          "created_at_ms": "integer (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_backup_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at_ms"
+        ]
+      }
+    },
+    {
+      "id": "node_backup_acceptance",
+      "type": "NodeType",
+      "name": "BackupAcceptance",
+      "properties": {
+        "aliases": [
+          "StorageLease",
+          "BackupGrant"
+        ],
+        "description": "Explicit acceptance by a backup provider allocating a fixed byte cap and/or free-disk percentage quota to a requester's Backup Manifest, with optional economic lease terms.",
+        "format_string": "BackupAcceptance for $requester_root ($status)",
+        "fields": {
+          "id": "string (required)",
+          "offer_id": "string (optional)",
+          "requester_root": "string (required)",
+          "provider_root": "string (required)",
+          "manifest_stream_id": "string (required)",
+          "manifest_stream": "association (optional: Stream read capability for Backup Manifest)",
+          "status": "string (required: active | paused | revoked)",
+          "quota_bytes": "integer (optional: hard cap in bytes)",
+          "quota_free_pct": "number (optional: percentage of free disk space, 0..100)",
+          "payment_method": "string (optional: gift | reciprocal | lightning)",
+          "price_sats_per_gb_month": "integer (optional, reserved for future economy)",
+          "currency": "string (optional, reserved for future economy)",
+          "billing_period_seconds": "integer (optional, reserved for future economy)",
+          "paid_until_ms": "integer (optional, reserved for future economy)",
+          "invoice_id": "string (optional, reserved for future economy)",
+          "accepted_at_ms": "integer (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_backup_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "accepted_at_ms",
+          "paid_until_ms"
+        ]
+      }
+    },
+    {
+      "id": "node_backup_status",
+      "type": "NodeType",
+      "name": "BackupStatus",
+      "properties": {
+        "aliases": [
+          "StorageUsage"
+        ],
+        "description": "Snapshot of a backup provider's stored bytes, pinned stream count, quota, and evictions for a requester.",
+        "format_string": "BackupStatus $requester_root ($stored_bytes / $quota_bytes bytes)",
+        "fields": {
+          "id": "string (required)",
+          "requester_root": "string (required)",
+          "provider_root": "string (required)",
+          "pinned_streams": "integer (required)",
+          "stored_bytes": "integer (required)",
+          "quota_bytes": "integer (required)",
+          "evicted_streams": "integer (optional)",
+          "updated_at_ms": "integer (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_subverse_backup_v1",
+        "half_life": 2592000,
+        "date_fields": [
+          "updated_at_ms"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "rel_backs_up",
+      "type": "RelationType",
+      "name": "backs_up",
+      "properties": {
+        "description": "Links a BackupAcceptance or provider identity to the requester identity or stream it blindly archives.",
+        "inverse": "backed_up_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_backup_v1"
+      }
+    },
+    {
+      "id": "rel_accepts_backup_offer",
+      "type": "RelationType",
+      "name": "accepts_backup_offer",
+      "properties": {
+        "description": "Links a BackupAcceptance to the BackupOffer it accepted.",
+        "inverse": "accepted_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_backup_v1"
+      }
+    }
+  ]
+}

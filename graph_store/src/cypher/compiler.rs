@@ -493,16 +493,30 @@ impl CypherCompiler {
 
             let sql_expr = if node_map.contains_key(&expr_str) {
                 json_columns.insert(alias.clone());
-                format!(
-                    "CASE WHEN n_{v}.id IS NULL THEN NULL ELSE json_object('id', n_{v}.id, 'type', n_{v}.type, 'name', n_{v}.name, 'properties', json(n_{v}.properties)) END",
-                    v = expr_str
-                )
+                if nodes_tbl != "nodes" {
+                    format!(
+                        "CASE WHEN n_{v}.id IS NULL THEN NULL ELSE json_object('id', n_{v}.id, 'type', n_{v}.type, 'name', n_{v}.name, 'stream_id', n_{v}._stream_id, 'properties', json(n_{v}.properties)) END",
+                        v = expr_str
+                    )
+                } else {
+                    format!(
+                        "CASE WHEN n_{v}.id IS NULL THEN NULL ELSE json_object('id', n_{v}.id, 'type', n_{v}.type, 'name', n_{v}.name, 'properties', json(n_{v}.properties)) END",
+                        v = expr_str
+                    )
+                }
             } else if edge_map.contains_key(&expr_str) {
                 json_columns.insert(alias.clone());
-                format!(
-                    "CASE WHEN e_{v}.source_id IS NULL THEN NULL ELSE json_object('source_id', e_{v}.source_id, 'target_id', e_{v}.target_id, 'relation', e_{v}.relation, 'properties', json(e_{v}.properties)) END",
-                    v = expr_str
-                )
+                if edges_tbl != "edges" {
+                    format!(
+                        "CASE WHEN e_{v}.source_id IS NULL THEN NULL ELSE json_object('source_id', e_{v}.source_id, 'target_id', e_{v}.target_id, 'relation', e_{v}.relation, 'stream_id', e_{v}._stream_id, 'properties', json(e_{v}.properties)) END",
+                        v = expr_str
+                    )
+                } else {
+                    format!(
+                        "CASE WHEN e_{v}.source_id IS NULL THEN NULL ELSE json_object('source_id', e_{v}.source_id, 'target_id', e_{v}.target_id, 'relation', e_{v}.relation, 'properties', json(e_{v}.properties)) END",
+                        v = expr_str
+                    )
+                }
             } else {
                 if expr_str.to_ascii_lowercase().contains("collect(") {
                     json_columns.insert(alias.clone());
