@@ -127,6 +127,7 @@
           "stored_bytes": "integer (required)",
           "quota_bytes": "integer (required)",
           "evicted_streams": "integer (optional)",
+          "stream_heads": "list (optional: per-stream [stream_id, tree_size, stored_bytes] snapshots)",
           "updated_at_ms": "integer (optional)"
         },
         "is_core": false,
