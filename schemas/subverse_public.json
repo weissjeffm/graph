@@ -1,0 +1,777 @@
+{
+  "name": "Subverse Public Identity & Cryptography Schema",
+  "description": "Entity schemas and relationship types for Subverse decentralized root identities, delegated signing locks, X25519 Diffie-Hellman rendezvous keys, monotonic key/identity revocations, and public stream descriptors.",
+  "stream_id": "stream_schema_subverse_public_v1",
+  "icon": "🔐",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_people_and_family_v1",
+    "stream_schema_telecom_v1",
+    "stream_schema_contacts_v1",
+    "stream_schema_email_v1",
+    "stream_schema_internet_and_web_v1",
+    "stream_schema_communication_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_subverse_identity",
+      "type": "NodeType",
+      "name": "SubverseIdentity",
+      "properties": {
+        "aliases": [
+          "SubverseAddress",
+          "SubverseRoot",
+          "SubverseAccount",
+          "SubverseEndpoint"
+        ],
+        "description": "Decentralized Subverse identity anchored by a 32-byte SHA-256 root lock script digest (address = b64(root_id)), which also serves as its public root stream identifier.",
+        "format_string": "$display_name ($address)",
+        "fields": {
+          "address": "string (required)",
+          "display_name": "string (optional)",
+          "bio": "string (optional)",
+          "avatar_stream": "string (optional)",
+          "status": "string (optional)",
+          "revoked_reason": "string (optional)",
+          "public_profile_stream": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "node_delegated_key",
+      "type": "NodeType",
+      "name": "DelegatedKey",
+      "properties": {
+        "aliases": [
+          "SubverseSigningKey",
+          "ChildLock",
+          "DeviceKey",
+          "LeafKey"
+        ],
+        "description": "Authorized child lock script or Ed25519 device key delegated by a SubverseIdentity.",
+        "format_string": "$label ($key_hash)",
+        "fields": {
+          "key_hash": "string (required)",
+          "pubkey": "string (optional)",
+          "delegation_proof": "string (optional)",
+          "parent_hash": "string (optional)",
+          "label": "string (optional)",
+          "status": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "node_lock_script",
+      "type": "NodeType",
+      "name": "LockScript",
+      "properties": {
+        "aliases": [
+          "AuthScript",
+          "ScriptPreimage",
+          "PredicateScript"
+        ],
+        "description": "Content-addressed kcats authentication lock script preimage stored in a public stream and indexed by SHA-256 script_hash.",
+        "format_string": "$role ($script_hash)",
+        "fields": {
+          "script_hash": "string (required)",
+          "script_edn": "string (required)",
+          "role": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "node_dh_key",
+      "type": "NodeType",
+      "name": "DiffieHellmanKey",
+      "properties": {
+        "aliases": [
+          "X25519Key",
+          "EncryptionKey",
+          "RendezvousKey",
+          "PreKey"
+        ],
+        "description": "X25519 Diffie-Hellman public key advertised in a SubverseIdentity public stream for non-interactive E2EE stream rendezvous.",
+        "format_string": "$algorithm:$pubkey",
+        "fields": {
+          "pubkey": "string (required)",
+          "algorithm": "string (optional)",
+          "label": "string (optional)",
+          "status": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "node_key_revocation",
+      "type": "NodeType",
+      "name": "KeyRevocation",
+      "properties": {
+        "aliases": [
+          "Revocation",
+          "RevocationCertificate",
+          "KeyKillSwitch"
+        ],
+        "description": "Sticky monotonic revocation of a DelegatedKey, DiffieHellmanKey, or the SubverseIdentity itself, optionally pinning pre-compromise Merkle stream checkpoints.",
+        "format_string": "$revocation_kind:$target_hash",
+        "fields": {
+          "revocation_kind": "string (required)",
+          "target_hash": "string (required)",
+          "pubkey": "string (optional)",
+          "reason": "string (optional)",
+          "checkpoints": "JSON (optional)",
+          "timestamp": "datetime (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "timestamp",
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "node_subverse_stream",
+      "type": "NodeType",
+      "name": "SubverseStream",
+      "properties": {
+        "aliases": [
+          "PublicStream",
+          "ProfileStream",
+          "FeedStream"
+        ],
+        "description": "Append-only verifiable Merkle stream advertised or superseded by a SubverseIdentity.",
+        "format_string": "$stream_role ($stream_id)",
+        "fields": {
+          "stream_id": "string (required)",
+          "stream_role": "string (optional)",
+          "encrypted": "boolean (optional)",
+          "superseded_by": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 315360000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "rel_delegates_to",
+      "type": "RelationType",
+      "name": "delegates_to",
+      "properties": {
+        "aliases": [
+          "assigned_key",
+          "authorizes_key",
+          "delegates"
+        ],
+        "description": "Links a SubverseIdentity to an authorized child DelegatedKey.",
+        "inverse": "delegated_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "rel_advertises_key",
+      "type": "RelationType",
+      "name": "advertises_key",
+      "properties": {
+        "aliases": [
+          "uses_dh_key",
+          "encryption_key",
+          "has_dh_key"
+        ],
+        "description": "Links a SubverseIdentity to an X25519 DiffieHellmanKey used for E2EE stream rendezvous.",
+        "inverse": "key_of",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "rel_revokes",
+      "type": "RelationType",
+      "name": "revokes",
+      "properties": {
+        "aliases": [
+          "revoked",
+          "invalidates"
+        ],
+        "description": "Links a SubverseIdentity or KeyRevocation to a revoked key or self-revoked identity.",
+        "inverse": "revoked_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "rel_publishes_stream",
+      "type": "RelationType",
+      "name": "publishes_stream",
+      "properties": {
+        "aliases": [
+          "owns_stream",
+          "hosts_stream"
+        ],
+        "description": "Links a SubverseIdentity to a SubverseStream it authors.",
+        "inverse": "published_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "rel_supersedes",
+      "type": "RelationType",
+      "name": "supersedes",
+      "properties": {
+        "aliases": [
+          "replaces",
+          "rotates_from"
+        ],
+        "description": "Indicates a newer SubverseStream or DelegatedKey supersedes a frozen or rotated predecessor.",
+        "inverse": "superseded_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "rel_uses_script",
+      "type": "RelationType",
+      "name": "uses_script",
+      "properties": {
+        "aliases": [
+          "has_script",
+          "script_preimage"
+        ],
+        "description": "Links a SubverseIdentity or DelegatedKey to its content-addressed LockScript preimage.",
+        "inverse": "script_for",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "rel_introduced",
+      "type": "RelationType",
+      "name": "introduced",
+      "properties": {
+        "aliases": [
+          "introduces",
+          "vouched_for",
+          "trusts"
+        ],
+        "description": "Directed trust-graph introduction edge from an introducer SubverseIdentity (or self for out-of-band QR meets) to an introduced SubverseIdentity, carrying method, can_introduce, trust_level, and optional local_name.",
+        "inverse": "introduced_by",
+        "fields": {
+          "method": "string (optional)",
+          "can_introduce": "boolean (optional)",
+          "trust_level": "integer (optional)",
+          "local_name": "string (optional)",
+          "introduced_at": "datetime (optional)",
+          "notes": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "node_audio",
+      "type": "NodeType",
+      "name": "Audio",
+      "properties": {
+        "aliases": [
+          "VoiceNote",
+          "AudioClip",
+          "Recording"
+        ],
+        "description": "Audio recording or voice note backed by an encrypted media blob sub-stream.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (required)",
+          "mime_type": "string (optional)",
+          "duration_ms": "integer (optional)",
+          "byte_size": "integer (optional)",
+          "sha256": "string (optional)",
+          "blob_stream_id": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 2592000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "rel_responds_to",
+      "type": "RelationType",
+      "name": "responds_to",
+      "properties": {
+        "aliases": [
+          "replies_to",
+          "in_response_to",
+          "answers"
+        ],
+        "description": "Directed response relation from any item (Message, Document, Audio, Image, etc.) to a target item.",
+        "inverse": "responded_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "rel_cites",
+      "type": "RelationType",
+      "name": "cites",
+      "properties": {
+        "aliases": [
+          "quotes",
+          "cites_item"
+        ],
+        "description": "Directed citation edge from a Document or item to another Document, Stream, or item.",
+        "inverse": "cited_by",
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "node_snippet",
+      "type": "NodeType",
+      "name": "Snippet",
+      "properties": {
+        "aliases": [
+          "PatchSnippet",
+          "MaterializerSnippet"
+        ],
+        "description": "Append-only kcats patch snippet targeting an entity ID in a materialized view stream.",
+        "format_string": "Snippet($target)",
+        "fields": {
+          "target": "string (required)",
+          "code": "string (optional)",
+          "op": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 31536000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
+      "id": "node_persona",
+      "type": "NodeType",
+      "name": "Persona",
+      "properties": {
+        "aliases": [
+          "LocalPersona",
+          "ActingAsPersona"
+        ],
+        "description": "A local Subverse persona with a root address, display label, and avatar glyph.",
+        "format_string": "$label ($address)",
+        "fields": {
+          "address": "string (required)",
+          "label": "string (optional)",
+          "display_name": "string (optional)",
+          "glyph": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "node_stream_cap",
+      "type": "NodeType",
+      "name": "Stream",
+      "properties": {
+        "aliases": [
+          "StreamCap",
+          "StreamDescriptor"
+        ],
+        "description": "Shareable read descriptor or capability for a verifiable Merkle stream.",
+        "format_string": "Stream ($id)",
+        "fields": {
+          "pubkey": "bytes (optional)",
+          "key": "bytes (optional)",
+          "encrypted": "boolean (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "node_stream_meta",
+      "type": "NodeType",
+      "name": "StreamMeta",
+      "properties": {
+        "description": "Stream header metadata node describing a stream's title, kind, and author.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (optional)",
+          "kind": "string (optional)",
+          "author_id": "string (optional)",
+          "stream_id": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "id": "node_weave",
+      "type": "NodeType",
+      "name": "Weave",
+      "properties": {
+        "aliases": [
+          "WeaveSpec"
+        ],
+        "description": "Reactive Subverse weave specification or persisted weave definition.",
+        "format_string": "$title",
+        "fields": {
+          "title": "string (optional)",
+          "icon": "string (optional)",
+          "status": "string (optional)",
+          "weave_kind": "string (optional)",
+          "program": "list (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_subverse_identity",
+      "relation": "introduced",
+      "properties": {
+        "description": "Schema template: SubverseIdentity introduced SubverseIdentity",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_lock_script",
+      "relation": "uses_script",
+      "properties": {
+        "description": "Schema template: SubverseIdentity uses_script LockScript",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_delegated_key",
+      "target_id": "node_lock_script",
+      "relation": "uses_script",
+      "properties": {
+        "description": "Schema template: DelegatedKey uses_script LockScript",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_person",
+      "target_id": "node_subverse_identity",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Person reachable_by SubverseIdentity",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_organization",
+      "target_id": "node_subverse_identity",
+      "relation": "reachable_by",
+      "properties": {
+        "description": "Schema template: Organization reachable_by SubverseIdentity",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_delegated_key",
+      "relation": "delegates_to",
+      "properties": {
+        "description": "Schema template: SubverseIdentity delegates_to DelegatedKey",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_dh_key",
+      "relation": "advertises_key",
+      "properties": {
+        "description": "Schema template: SubverseIdentity advertises_key DiffieHellmanKey",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_key_revocation",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: KeyRevocation recorded under SubverseIdentity",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_key_revocation",
+      "target_id": "node_delegated_key",
+      "relation": "revokes",
+      "properties": {
+        "description": "Schema template: KeyRevocation revokes DelegatedKey",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_key_revocation",
+      "target_id": "node_dh_key",
+      "relation": "revokes",
+      "properties": {
+        "description": "Schema template: KeyRevocation revokes DiffieHellmanKey",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_key_revocation",
+      "target_id": "node_subverse_identity",
+      "relation": "revokes",
+      "properties": {
+        "description": "Schema template: KeyRevocation self-revokes SubverseIdentity",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_subverse_stream",
+      "relation": "publishes_stream",
+      "properties": {
+        "description": "Schema template: SubverseIdentity publishes_stream SubverseStream",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_stream",
+      "target_id": "node_subverse_stream",
+      "relation": "supersedes",
+      "properties": {
+        "description": "Schema template: SubverseStream supersedes frozen SubverseStream",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_chat_session",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: SubverseIdentity participant is part_of ChatSession",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_message",
+      "relation": "sent",
+      "properties": {
+        "description": "Schema template: SubverseIdentity sent Message",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "node_message",
+      "relation": "received",
+      "properties": {
+        "description": "Schema template: SubverseIdentity received Message",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_message",
+      "target_id": "node_subverse_identity",
+      "relation": "references",
+      "properties": {
+        "description": "Schema template: Message references SubverseIdentity",
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "address",
+        "required": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "display_name",
+        "required": false,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "bio",
+        "required": false,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "avatar_stream",
+        "required": false,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_identity",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "status",
+        "required": false,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_delegated_key",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "key_hash",
+        "required": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_dh_key",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "pubkey",
+        "required": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_key_revocation",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "revocation_kind",
+        "required": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_key_revocation",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "target_hash",
+        "required": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_key_revocation",
+      "target_id": "val_json",
+      "relation": "has_field",
+      "properties": {
+        "name": "checkpoints",
+        "required": false,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    },
+    {
+      "source_id": "node_subverse_stream",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "stream_id",
+        "required": true,
+        "stream_id": "stream_schema_subverse_public_v1"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "query_subverse_person_and_contacts_by_root",
+      "name": "Find Person & Contact Endpoints by Subverse Root Hash",
+      "description": "Given a 32-byte Subverse root hash (URL-safe Base64), retrieve the Person, active X25519 rendezvous key, and any linked contact endpoints (EmailAddress, PhoneNumber, etc.).",
+      "params": {
+        "address": {
+          "type": "string",
+          "default": "",
+          "description": "43-char URL-safe Base64 SHA-256 Subverse root identity digest"
+        }
+      },
+      "cypher": "MATCH (s:SubverseIdentity {address: $address})\nOPTIONAL MATCH (p:Person)-[:reachable_by]->(s)\nOPTIONAL MATCH (s)-[:advertises_key]->(dh:DiffieHellmanKey {status: 'active'})\nOPTIONAL MATCH (p)-[:reachable_by]->(contact)\nRETURN s.address AS root_id, p.name AS person_name, dh.pubkey AS dh_pubkey, contact.type AS contact_type, contact.name AS contact_value"
+    },
+    {
+      "id": "query_subverse_key_lifecycle",
+      "name": "Inspect Subverse Identity Keys & Revocations",
+      "description": "Audit delegated keys, Diffie-Hellman keys, and revocations published in a SubverseIdentity root stream.",
+      "params": {
+        "address": {
+          "type": "string",
+          "default": "",
+          "description": "43-char URL-safe Base64 SHA-256 Subverse root identity digest"
+        }
+      },
+      "cypher": "MATCH (s:SubverseIdentity {address: $address})\nOPTIONAL MATCH (s)-[:delegates_to]->(dk:DelegatedKey)\nOPTIONAL MATCH (kr:KeyRevocation)-[:revokes]->(dk)\nRETURN s.status AS identity_status, dk.label AS device, dk.key_hash AS key_hash, dk.status AS key_status, kr.reason AS revocation_reason"
+    },
+    {
+      "id": "query_subverse_trust_path",
+      "name": "Reachable Subverse Identities in Trust Graph",
+      "description": "Traverse directed introduced edges from a root SubverseIdentity up to 6 hops away.",
+      "params": {
+        "me_address": {
+          "type": "string",
+          "default": "",
+          "description": "43-char URL-safe Base64 SHA-256 Subverse root identity digest"
+        }
+      },
+      "cypher": "MATCH (me:SubverseIdentity {address: $me_address})-[r:introduced*1..6]->(peer:SubverseIdentity)\nRETURN DISTINCT peer.address AS address, peer.display_name AS display_name, r.depth AS hops"
+    }
+  ],
+  "kcats_module": {
+    "id": "module_stream_schema_subverse_public_v1",
+    "name": "Subverse",
+    "description": "Domain-typed kcats graph-query builders and contextual word suggestion boosts for Subverse identities, streams, weaves, and documents.",
+    "schemas": [
+      "stream_schema_subverse_public_v1"
+    ],
+    "code": "[[identity-keys [[spec [[[SubverseIdentity identity]] [list list]]] [doc \"Query builder auditing DelegatedKeys, DiffieHellmanKeys, and KeyRevocations for a SubverseIdentity (compose with `graph-query` or `graph-watch`).\"] [definition [[address] 🔍 [[s? SubverseIdentity [[address 1️⃣]]] [optional [s? delegates_to dk?] [dk? DelegatedKey]] [optional [s? advertises_key dh?] [dh? DiffieHellmanKey]] [optional [kr? KeyRevocation] [kr? revokes dk?]]] 🎒 [[identity_status s?.status] [device dk?.label] [key_hash dk?.key_hash] [key_status dk?.status] [dh_pubkey dh?.pubkey] [revocation_reason kr?.reason]]]]]] [identity-contacts [[spec [[[SubverseIdentity identity]] [list list]]] [doc \"Query builder retrieving linked Person records, DiffieHellmanKeys, and reachable contact endpoints for a SubverseIdentity (compose with `trusted`, `graph-query`, or `graph-watch`).\"] [definition [[address] 🔍 [[s? SubverseIdentity [[address 1️⃣]]] [optional [p? Person] [p? reachable_by s?]] [optional [s? advertises_key dh?] [dh? DiffieHellmanKey]] [optional [p? reachable_by c?]]] 🎒 [[address s?.address] [person p?.name] [dh_pubkey dh?.pubkey] [contact_type c?.type] [contact c?.name]]]]]] [introduced-peers [[spec [[[SubverseIdentity identity]] [list list]]] [doc \"Query builder traversing directed `introduced` trust edges (1..6 hops) from a SubverseIdentity (compose with `trusted`, `graph-query`, or `graph-watch`).\"] [definition [[address] 🔍 [[me? SubverseIdentity [[address 1️⃣]]] [me? r? introduced [1 6] peer?] [peer? SubverseIdentity] [distinct]] 🎒 [[peer peer?] [hops r?.depth]]]]]] [identity-links [[spec [[[SubverseIdentity identity]] [list list]]] [doc \"Query builder for verified `same_actor_as` identity links involving a SubverseIdentity (compose with `trusted`, `graph-query`, or `graph-watch`).\"] [definition [[address] 🔍 [[me? SubverseIdentity [[address 1️⃣]]] [me? r? [same_actor_as] other?] [other? SubverseIdentity]] 🎒 [[identity other?] [verified r?.verified_at_ms]]]]]] [identity-streams [[spec [[[SubverseIdentity identity]] [list list]]] [doc \"Query builder for StreamMeta records authored by a SubverseIdentity (compose with `trusted`, `graph-query`, or `graph-watch`).\"] [definition [[address] 🔍 [[s? StreamMeta [[_asserter 1️⃣]]]] 🎒 [s?]]]]] [person-endpoints [[spec [[[Person person]] [list list]]] [doc \"Query builder finding SubverseIdentity and contact endpoints reachable by a Person (compose with `trusted`, `graph-query`, or `graph-watch`).\"] [definition [[id] 🔍 [[p? Person [[id 1️⃣]]] [p? reachable_by target?]] 🎒 [target?]]]]]]",
+    "suggest": "[[stack] 🔍 [empty?] 🛡️ [🗑️ 🗑️ 🔳] [first [schema_type] 🔍 [[[\"SubverseIdentity\" =] [🗑️ [[follow 98] [identity-status 108] [identity-keys 8] [identity-contacts 6] [introduced-peers 4] [identity-streams 2] [act-as 80] [item-ref 60] [cited-by 55] [responses 55]]]] [[\"Persona\" =] [🗑️ [[act-as 95] [identity-status 105] [set-profile 80]]]] [[\"Weave\" =] [🗑️ [[weave 110] [item-ref 65] [cited-by 55]]]] [[\"Stream\" =] [🗑️ [[follow 98] [stream-info 100] [stream 82] [stream-query 95] [stream-clauses 93] [item-ref 65]]]] [[\"StreamMeta\" =] [🗑️ [[stream 98] [stream-info 95] [item-ref 65] [cited-by 60] [responses 60]]]] [[\"SubverseStream\" =] [🗑️ [[stream 90] [stream-info 95] [item-ref 65]]]] [[\"NodeType\" =] [🗑️ [[schema 95] [item-ref 60]]]] [[[\"Document\" \"Message\"] 🔀 contains?] [🗑️ [[responses 90] [cited-by 88] [item-ref 85] [respond-to 70] [cite 68]]]] [[[\"Image\" \"Audio\" \"File\"] 🔀 contains?] [🗑️ [[responses 88] [cited-by 85] [item-ref 85] [blob-info 92]]]] [[\"Blob\" =] [🗑️ [[blob-info 98] [item-ref 75]]]] [[\"Person\" =] [🗑️ [[person-endpoints 8] [item-ref 75] [cited-by 70] [responses 70]]]] [[✅] [🗑️ 🔳]]] decide •🗑️] ⚖️ ▶️]"
+  }
+}

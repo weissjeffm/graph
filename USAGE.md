@@ -134,3 +134,34 @@ let stats = store.apply_view_entity_diff(
     1700000000,
 )?;
 ```
+
+---
+
+## 4. Schema-Packaged `KcatsModule` Nodes (`kcats_module`)
+
+Schema JSON files loaded by `GraphStore::load_schema_path` (without adding any `kcats` or `subverse` crate dependency to `graph_store`) can package pure-data `KcatsModule` nodes alongside `NodeType` and `RelationType` declarations inside the same `SchemaStream`:
+
+- **Top-level schema JSON field**: `"kcats_module": { ... }` (or `"kcats_modules": [ ... ]`), or an explicit node with `"type": "KcatsModule"` inside `"nodes"`.
+- **Properties**: `name` (required), `code` (required EDN module source string), `suggest` (optional EDN quotation for local functional stack scoring), `description` (optional), and `schemas` (optional list of governing `SchemaStream` IDs; defaults to `[stream_id]`).
+- **Graph representation**: `schema_loader` inserts a `KcatsModule` node (`id` defaults to `module_<stream_id>` or `module_<stream_id>_<slug>`) and emits `(KcatsModule)-[:part_of]->(SchemaStream)`.
+
+### Example (`schemas/subverse_backup.json`)
+
+```json
+"kcats_module": {
+  "id": "module_stream_schema_subverse_backup_v1",
+  "name": "Backup",
+  "description": "Composable kcats graph-query builders for BackupTarget manifests and BackupAcceptance leases.",
+  "schemas": ["stream_schema_subverse_backup_v1"],
+  "code": "[[backup-targets [[spec [🔳 [list list]]] [doc \"Query builder for BackupTarget descriptors (compose with `graph-query` or `graph-watch`).\"] [definition [[[t? BackupTarget]] [t?]]]]] [backup-acceptances [[spec [🔳 [list list]]] [doc \"Query builder for BackupAcceptance leases (compose with `graph-query` or `graph-watch`).\"] [definition [[[a? BackupAcceptance]] [a?]]]]]]"
+}
+```
+
+Verify via Cypher:
+
+```cypher
+MATCH (m:KcatsModule)-[:part_of]->(s:SchemaStream {id: 'stream_schema_subverse_backup_v1'})
+RETURN m.id AS id, m.name AS name, m.code AS code
+```
+
+`schemas/subverse_public.json` also defines `NodeType` entries (`SubverseIdentity`, `Persona`, `Stream`, `StreamMeta`, `Weave`, etc.) and a `kcats_module` (`module_stream_schema_subverse_public_v1`, `"Subverse"`) packaging domain-typed query builders (`identity-keys`, `identity-contacts`, `introduced-peers`, `identity-links`, `identity-streams`, `person-endpoints`) plus a contextual `"suggest"` booster for Subverse entity types.

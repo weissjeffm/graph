@@ -136,6 +136,24 @@
       }
     },
     {
+      "id": "type_kcats_module",
+      "type": "Type",
+      "name": "KcatsModule",
+      "properties": {
+        "description": "Metatype representing a schema-packaged kcats module with composable word definitions and an optional functional score-booster quotation.",
+        "format_string": "$name",
+        "fields": {
+          "name": "string (required)",
+          "description": "string (optional)",
+          "code": "string (required)",
+          "suggest": "string (optional)",
+          "schemas": "json (optional)",
+          "stream_id": "string (optional)"
+        },
+        "is_core": true
+      }
+    },
+    {
       "id": "rel_defines_type",
       "type": "RelationType",
       "name": "defines_type",
@@ -1375,7 +1393,7 @@
       "name": "Audit Schema Unrecognized Types",
       "description": "Find graph nodes whose type is not declared in any loaded ontology schema.",
       "params": {},
-      "cypher": "MATCH (n)\nWHERE NOT EXISTS {\n  MATCH (t) WHERE t.type IN ['NodeType', 'ValueType', 'Type'] AND t.name = n.type\n} AND NOT n.type IN ['NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction']\nRETURN n.id AS NodeID, n.type AS NodeType"
+      "cypher": "MATCH (n)\nWHERE NOT EXISTS {\n  MATCH (t) WHERE t.type IN ['NodeType', 'ValueType', 'Type'] AND t.name = n.type\n} AND NOT n.type IN ['NodeType', 'ValueType', 'Type', 'RelationType', 'DerivedRelation', 'SchemaStream', 'DataStream', 'NamedQuery', 'PathSummary', 'QueryFunction', 'KcatsModule']\nRETURN n.id AS NodeID, n.type AS NodeType"
     }
   ]
 }

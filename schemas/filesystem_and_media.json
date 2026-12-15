@@ -124,6 +124,35 @@
       }
     },
     {
+      "id": "node_blob",
+      "type": "NodeType",
+      "name": "Blob",
+      "properties": {
+        "aliases": [
+          "BinaryBlob",
+          "CasBlob",
+          "BlobAttachment"
+        ],
+        "description": "Content-addressed Merkle-chunked binary payload managed by BlobStore.",
+        "format_string": "$filename ($merkle_root)",
+        "fields": {
+          "merkle_root": "string (required)",
+          "byte_size": "integer (required)",
+          "chunk_size": "integer (required)",
+          "mime_type": "string (optional)",
+          "encrypted": "boolean (optional)",
+          "sha256": "string (optional)",
+          "filename": "string (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
+      }
+    },
+    {
       "id": "rel_evidenced_by",
       "type": "RelationType",
       "name": "evidenced_by",
@@ -150,6 +179,21 @@
         ],
         "description": "Associates a Document, File, or Model3D with a rendered thumbnail Image preview.",
         "inverse": "preview_of",
+        "is_core": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "id": "rel_has_blob",
+      "type": "RelationType",
+      "name": "has_blob",
+      "properties": {
+        "aliases": [
+          "blob_attachment",
+          "attached_blob"
+        ],
+        "description": "Associates a domain entity (File, Book, Document, Audio, Video, Image) with its content-addressed Blob payload.",
+        "inverse": "blob_of",
         "is_core": false,
         "stream_id": "stream_schema_filesystem_and_media_v1"
       }
@@ -465,6 +509,85 @@
       "relation": "has_field",
       "properties": {
         "name": "description",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_file",
+      "target_id": "node_blob",
+      "relation": "has_blob",
+      "properties": {
+        "description": "Schema template: File has_blob Blob",
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_blob",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "merkle_root",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_blob",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "byte_size",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_blob",
+      "target_id": "val_integer",
+      "relation": "has_field",
+      "properties": {
+        "name": "chunk_size",
+        "required": true,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_blob",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "mime_type",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_blob",
+      "target_id": "val_boolean",
+      "relation": "has_field",
+      "properties": {
+        "name": "encrypted",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_blob",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "sha256",
+        "required": false,
+        "stream_id": "stream_schema_filesystem_and_media_v1"
+      }
+    },
+    {
+      "source_id": "node_blob",
+      "target_id": "val_string",
+      "relation": "has_field",
+      "properties": {
+        "name": "filename",
         "required": false,
         "stream_id": "stream_schema_filesystem_and_media_v1"
       }

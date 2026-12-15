@@ -238,6 +238,8 @@ pub fn load_schemas_from_paths<P: AsRef<Path>>(
                 .unwrap_or(stream_id.as_str());
             let nodes_arr = data.get("nodes").and_then(|v| v.as_array());
             let is_schema = stream_id.starts_with("stream_schema_")
+                || data.get("kcats_module").is_some_and(|v| v.is_object())
+                || data.get("kcats_modules").is_some_and(|v| v.as_array().is_some_and(|a| !a.is_empty()))
                 || nodes_arr.is_some_and(|arr| {
                     arr.iter().any(|n| {
                         matches!(
@@ -250,6 +252,7 @@ pub fn load_schemas_from_paths<P: AsRef<Path>>(
                                     | "NamedQuery"
                                     | "PathSummary"
                                     | "QueryFunction"
+                                    | "KcatsModule"
                             )
                         )
                     })
@@ -356,6 +359,50 @@ pub fn load_schemas_from_paths<P: AsRef<Path>>(
                     push_node(ident_id, &psid, "PathSummary", ps_summary, &ps_props)?;
                 }
             }
+
+            // 1f. Schema-packaged kcats modules (`kcats_module` / `kcats_modules`) -> KcatsModule nodes
+            let mut kcats_mods: Vec<(&Value, bool)> = Vec::new();
+            if let Some(m) = data.get("kcats_module").filter(|v| v.is_object()) {
+                kcats_mods.push((m, true));
+            }
+            if let Some(arr) = data.get("kcats_modules").and_then(|v| v.as_array()) {
+                for m in arr {
+                    if m.is_object() {
+                        kcats_mods.push((m, false));
+                    }
+                }
+            }
+            for (km, is_singular) in kcats_mods {
+                let m_name = km
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or(stream_name);
+                let mid = km
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| {
+                        if is_singular {
+                            format!("module_{stream_id}")
+                        } else {
+                            format!("module_{}_{}", stream_id, slugify(m_name))
+                        }
+                    });
+                let schemas_val = km
+                    .get("schemas")
+                    .cloned()
+                    .unwrap_or_else(|| json!([stream_id]));
+                let m_props = json!({
+                    "name": m_name,
+                    "description": km.get("description").and_then(|v| v.as_str()).unwrap_or(""),
+                    "code": km.get("code").and_then(|v| v.as_str()).unwrap_or(""),
+                    "suggest": km.get("suggest").and_then(|v| v.as_str()).unwrap_or(""),
+                    "schemas": schemas_val,
+                    "stream_id": stream_id,
+                });
+                push_node(ident_id, &mid, "KcatsModule", m_name, &m_props)?;
+            }
         }
         drop(ins_node);
         drop(mark_node_old);
@@ -431,9 +478,42 @@ pub fn load_schemas_from_paths<P: AsRef<Path>>(
                                 &stream_ref_props,
                             )?;
                         }
+                        Some("KcatsModule") => {
+                            push_edge(ident_id, nid, "part_of", stream_id, &stream_ref_props)?;
+                        }
                         _ => {}
                     }
                 }
+            }
+
+            let mut kcats_mod_ids: Vec<String> = Vec::new();
+            if let Some(m) = data.get("kcats_module").filter(|v| v.is_object()) {
+                let mid = m
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| format!("module_{stream_id}"));
+                kcats_mod_ids.push(mid);
+            }
+            if let Some(arr) = data.get("kcats_modules").and_then(|v| v.as_array()) {
+                for m in arr {
+                    if m.is_object() {
+                        let m_name = m
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .filter(|s| !s.trim().is_empty())
+                            .unwrap_or(stream_id.as_str());
+                        let mid = m
+                            .get("id")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string())
+                            .unwrap_or_else(|| format!("module_{}_{}", stream_id, slugify(m_name)));
+                        kcats_mod_ids.push(mid);
+                    }
+                }
+            }
+            for mid in kcats_mod_ids {
+                push_edge(ident_id, &mid, "part_of", stream_id, &stream_ref_props)?;
             }
 
             if let Some(arr) = data.get("queries").and_then(|v| v.as_array()) {
@@ -619,5 +699,30 @@ mod tests {
         assert_eq!(r2.streams_skipped, r1.streams_loaded);
         assert_eq!(r2.nodes_loaded, 0);
         assert_eq!(r2.edges_loaded, 0);
+    }
+
+    #[test]
+    fn loads_kcats_module_in_schema_stream() {
+        let schemas_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("schemas");
+        let mut store = GraphStore::open_in_memory().unwrap();
+        store.load_schema_path(&schemas_dir).unwrap();
+
+        let res = store
+            .execute_cypher(
+                "MATCH (m:KcatsModule)-[:part_of]->(s:SchemaStream {id: 'stream_schema_subverse_backup_v1'}) RETURN m.id AS mid, m.name AS name, m.code AS code",
+                &HashMap::new(),
+            )
+            .unwrap();
+        assert_eq!(res.rows.len(), 1);
+        assert_eq!(
+            res.rows[0]["mid"],
+            json!("module_stream_schema_subverse_backup_v1")
+        );
+        assert!(res.rows[0]["code"]
+            .as_str()
+            .is_some_and(|c| c.contains("backup-targets")));
     }
 }

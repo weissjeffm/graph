@@ -121,7 +121,7 @@
         "format_string": "BackupStatus $requester_root ($stored_bytes / $quota_bytes bytes)",
         "fields": {
           "id": "string (required)",
-          "requester_root": "string (required)",
+          "requester_root": "string (optional)",
           "provider_root": "string (required)",
           "pinned_streams": "integer (required)",
           "stored_bytes": "integer (required)",
@@ -136,6 +136,32 @@
         "date_fields": [
           "updated_at_ms"
         ]
+      }
+    },
+    {
+      "id": "node_backup_health",
+      "type": "NodeType",
+      "name": "BackupHealth",
+      "properties": {
+        "aliases": [
+          "BackupProgress"
+        ],
+        "description": "Materialized backup health progress card comparing BackupStatus stream_heads against local BackupTarget nodes and live stream-info.",
+        "format_string": "BackupHealth ($synced_streams / $total_streams streams)",
+        "fields": {
+          "provider_root": "string (optional)",
+          "manifest_stream_id": "string (optional)",
+          "total_bytes": "integer (optional)",
+          "backed_up_bytes": "integer (optional)",
+          "missing_bytes": "integer (optional)",
+          "synced_streams": "integer (optional)",
+          "ahead_streams": "integer (optional)",
+          "total_streams": "integer (optional)",
+          "progress": "number (optional)"
+        },
+        "is_core": false,
+        "stream_id": "stream_schema_subverse_backup_v1",
+        "half_life": 2592000
       }
     }
   ],
@@ -162,5 +188,14 @@
         "stream_id": "stream_schema_subverse_backup_v1"
       }
     }
-  ]
+  ],
+  "kcats_module": {
+    "id": "module_stream_schema_subverse_backup_v1",
+    "name": "Backup",
+    "description": "Composable kcats graph-query builders for BackupTarget manifests and BackupAcceptance leases.",
+    "schemas": [
+      "stream_schema_subverse_backup_v1"
+    ],
+    "code": "[[backup-targets [[spec [🔳 [list list]]] [doc \"Query builder for BackupTarget descriptors (compose with `graph-query` or `graph-watch`).\"] [definition [[[t? BackupTarget]] [t?]]]]] [backup-acceptances [[spec [🔳 [list list]]] [doc \"Query builder for BackupAcceptance leases (compose with `graph-query` or `graph-watch`).\"] [definition [[[a? BackupAcceptance]] [a?]]]]]]"
+  }
 }

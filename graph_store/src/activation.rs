@@ -360,6 +360,7 @@ pub fn spreading_activation(
         "NamedQuery",
         "PathSummary",
         "QueryFunction",
+        "KcatsModule",
     ]
     .into_iter()
     .collect();
