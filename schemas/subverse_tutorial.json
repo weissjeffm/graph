@@ -1,0 +1,70 @@
+{
+  "name": "Subverse Interactive Tutorial Schema",
+  "description": "Entity schemas for interactive kcats tutorial curriculum lessons and cross-device synced tutorial progress records.",
+  "stream_id": "stream_schema_subverse_tutorial_v1",
+  "icon": "🎓",
+  "dependencies": [
+    "stream_schema_core_v1",
+    "stream_schema_subverse_public_v1"
+  ],
+  "nodes": [
+    {
+      "id": "node_tutorial_lesson",
+      "type": "NodeType",
+      "name": "TutorialLesson",
+      "properties": {
+        "aliases": [
+          "KcatsLesson",
+          "InteractiveLesson"
+        ],
+        "description": "Curriculum lesson and interactive REPL challenge published for an interactive kcats tutorial stream.",
+        "format_string": "$chapter.$order $title",
+        "fields": {
+          "id": "string (required)",
+          "course": "string (required)",
+          "chapter": "integer (required)",
+          "order": "integer (required)",
+          "title": "string (required)",
+          "words_introduced": "list (optional)",
+          "concept_markdown": "string (required)",
+          "challenge_prompt": "string (required)",
+          "mode": "string (required: value | quotation)",
+          "starter_edn": "string (optional)",
+          "expected_edn": "string (optional)",
+          "test_cases_edn": "string (optional)",
+          "hint": "string (optional)",
+          "explanation": "string (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_tutorial_v1",
+        "half_life": 788940000
+      }
+    },
+    {
+      "id": "node_tutorial_progress",
+      "type": "NodeType",
+      "name": "TutorialProgress",
+      "properties": {
+        "aliases": [
+          "LessonProgress"
+        ],
+        "description": "Per-device synced progress checkpoint recording completed lessons or resets in an interactive tutorial.",
+        "format_string": "$course:$lesson_id ($status)",
+        "fields": {
+          "id": "string (required)",
+          "course": "string (required)",
+          "lesson_id": "string (optional)",
+          "status": "string (required: completed | reset)",
+          "updated_at_ms": "integer (required)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_subverse_tutorial_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "updated_at_ms"
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

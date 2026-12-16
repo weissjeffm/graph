@@ -165,3 +165,5 @@ RETURN m.id AS id, m.name AS name, m.code AS code
 ```
 
 `schemas/subverse_public.json` also defines `NodeType` entries (`SubverseIdentity`, `Persona`, `Stream`, `StreamMeta`, `Weave`, etc.) and a `kcats_module` (`module_stream_schema_subverse_public_v1`, `"Subverse"`) packaging domain-typed query builders (`identity-keys`, `identity-contacts`, `introduced-peers`, `identity-links`, `identity-streams`, `person-endpoints`) plus a contextual `"suggest"` booster for Subverse entity types.
+
+`schemas/subverse_tutorial.json` (`stream_schema_subverse_tutorial_v1`) defines `TutorialLesson` and `TutorialProgress` `NodeType`s used by Subverse's `🎓 Learn kcats` interactive tutorial weave to sync chapter curriculum lessons over public keyed streams and merge cross-device progress/reset records via the `"tutorial"` role stream.
