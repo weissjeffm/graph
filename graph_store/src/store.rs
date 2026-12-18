@@ -1700,6 +1700,70 @@ impl GraphStore {
         }
     }
 
+    fn is_head_covered_by_checkpoint(
+        &self,
+        eff_root: &[u8; 32],
+        head: &StreamHead,
+    ) -> Result<bool> {
+        if let Some((cp_size, cp_root)) =
+            self.get_revocation_checkpoint(eff_root, &head.stream_id)?
+        {
+            if head.tree_size < cp_size
+                || (head.tree_size == cp_size && head.root_hash == cp_root)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn check_head_dead_identity(
+        &self,
+        eff_root: &[u8; 32],
+        pubkey_32: &[u8; 32],
+        head: &StreamHead,
+    ) -> Result<()> {
+        if let Some(reason) = self.dead_identity_reason(eff_root)? {
+            if !self.is_head_covered_by_checkpoint(eff_root, head)? {
+                return Err(StoreError::IdentityDead {
+                    root_id_hex: encode_b64(eff_root),
+                    reason,
+                });
+            }
+        }
+        if eff_root != pubkey_32 {
+            if let Some(reason) = self.dead_identity_reason(pubkey_32)? {
+                if !self.is_head_covered_by_checkpoint(eff_root, head)? {
+                    return Err(StoreError::IdentityDead {
+                        root_id_hex: encode_b64(pubkey_32),
+                        reason,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn check_head_revocations(
+        &self,
+        eff_root: &[u8; 32],
+        is_root_stream: bool,
+        head: &StreamHead,
+        trace: &[[u8; 32]],
+    ) -> Result<()> {
+        for step_hash in trace {
+            if self.is_key_revoked_for_head(eff_root, step_hash, is_root_stream, head.tree_size)?
+                && !self.is_head_covered_by_checkpoint(eff_root, head)?
+            {
+                return Err(StoreError::KeyRevoked {
+                    stream_id: head.stream_id.clone(),
+                    key_hex: encode_b64(step_hash),
+                });
+            }
+        }
+        Ok(())
+    }
+
     fn verify_head_crypto(
         &self,
         ident: &IdentityRow,
@@ -1712,37 +1776,7 @@ impl GraphStore {
             .map_err(|_| StoreError::InvalidKey("corrupt 32-byte stream pubkey".into()))?;
         let eff_root: [u8; 32] = ident.root_id.unwrap_or(pubkey_32);
 
-        let covered_by_checkpoint = |store: &Self| -> Result<bool> {
-            if let Some((cp_size, cp_root)) =
-                store.get_revocation_checkpoint(&eff_root, &head.stream_id)?
-            {
-                if head.tree_size < cp_size
-                    || (head.tree_size == cp_size && head.root_hash == cp_root)
-                {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
-        };
-
-        if let Some(reason) = self.dead_identity_reason(&eff_root)? {
-            if !covered_by_checkpoint(self)? {
-                return Err(StoreError::IdentityDead {
-                    root_id_hex: encode_b64(&eff_root),
-                    reason,
-                });
-            }
-        }
-        if eff_root != pubkey_32 {
-            if let Some(reason) = self.dead_identity_reason(&pubkey_32)? {
-                if !covered_by_checkpoint(self)? {
-                    return Err(StoreError::IdentityDead {
-                        root_id_hex: encode_b64(&pubkey_32),
-                        reason,
-                    });
-                }
-            }
-        }
+        self.check_head_dead_identity(&eff_root, &pubkey_32, head)?;
 
         if ident.auth_mode == "script" {
             let verifier = self
@@ -1768,29 +1802,13 @@ impl GraphStore {
                 &head.signature,
                 &|h| self.get_lock_script(h).ok().flatten(),
             )?;
-            let is_root_stream = ident.kind == "root";
-            for step_hash in &verified.trace {
-                if self.is_key_revoked_for_head(&eff_root, step_hash, is_root_stream, head.tree_size)?
-                    && !covered_by_checkpoint(self)?
-                {
-                    return Err(StoreError::KeyRevoked {
-                        stream_id: head.stream_id.clone(),
-                        key_hex: encode_b64(step_hash),
-                    });
-                }
-            }
+            self.check_head_revocations(&eff_root, ident.kind == "root", head, &verified.trace)?;
             Ok((verified.trace, verified.signer_hash))
         } else {
             head.verify(&ident.pubkey)?;
-            if self.is_key_revoked_for_head(&eff_root, &pubkey_32, ident.kind == "root", head.tree_size)?
-                && !covered_by_checkpoint(self)?
-            {
-                return Err(StoreError::KeyRevoked {
-                    stream_id: head.stream_id.clone(),
-                    key_hex: encode_b64(&pubkey_32),
-                });
-            }
-            Ok((vec![pubkey_32], Some(pubkey_32)))
+            let trace = vec![pubkey_32];
+            self.check_head_revocations(&eff_root, ident.kind == "root", head, &trace)?;
+            Ok((trace, Some(pubkey_32)))
         }
     }
 
@@ -1802,6 +1820,48 @@ impl GraphStore {
         proof: Option<&[Hash]>,
     ) -> Result<()> {
         let ident = self.get_identity(&head.stream_id)?;
+
+        // Fast path: if this exact signed `(tree_size, root_hash, seq_end, timestamp, signature)`
+        // tuple was already verified and persisted in `stream_heads`, re-check local death /
+        // revocation policy and skip redundant cryptographic / `kcats` script verification.
+        if head.tree_size > 0
+            && head.tree_size <= ident.tree_size
+            && ident.frozen_tree_size.is_none_or(|f| head.tree_size <= f)
+        {
+            let existing_verified: Option<(Vec<u8>, i64, i64, Vec<u8>, Option<Vec<u8>>)> = self
+                .conn
+                .query_row(
+                    "SELECT root_hash, seq_end, timestamp, signature, auth_trace
+                     FROM stream_heads
+                     WHERE identity_id = ?1 AND tree_size = ?2",
+                    params![ident.id, head.tree_size as i64],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
+                .optional()?;
+            if let Some((stored_root, stored_seq_end, stored_ts, stored_sig, stored_trace)) =
+                existing_verified
+            {
+                if stored_root.as_slice() == head.root_hash.as_slice()
+                    && stored_seq_end == head.seq_end as i64
+                    && stored_ts == head.timestamp
+                    && !stored_sig.is_empty()
+                    && stored_sig.as_slice() == head.signature.as_slice()
+                {
+                    let pubkey_32: [u8; 32] = ident.pubkey.as_slice().try_into().map_err(|_| {
+                        StoreError::InvalidKey("corrupt 32-byte stream pubkey".into())
+                    })?;
+                    let eff_root: [u8; 32] = ident.root_id.unwrap_or(pubkey_32);
+                    self.check_head_dead_identity(&eff_root, &pubkey_32, head)?;
+                    let trace = stored_trace
+                        .and_then(|b| decode_proof_blob(&b).ok())
+                        .filter(|t| !t.is_empty())
+                        .unwrap_or_else(|| vec![pubkey_32]);
+                    self.check_head_revocations(&eff_root, ident.kind == "root", head, &trace)?;
+                    return Ok(());
+                }
+            }
+        }
+
         let (trace, signer_hash) = self.verify_head_crypto(&ident, head)?;
 
         if let Some(frozen) = ident.frozen_tree_size {

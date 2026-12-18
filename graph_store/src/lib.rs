@@ -2126,4 +2126,149 @@ mod integration_tests {
         assert!(store.persona_has_stream("persona_a", "view:jeff_raw").unwrap());
         assert!(!store.persona_has_stream("persona_b", "view:jeff_raw").unwrap());
     }
+
+    #[test]
+    fn verify_and_accept_head_fast_paths_already_verified_heads_while_enforcing_policy() {
+        use ed25519_dalek::{Signature, Signer, Verifier, VerifyingKey};
+        use sha2::{Digest, Sha256};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+
+        struct CountingVerifier {
+            calls: Arc<AtomicUsize>,
+        }
+
+        impl HeadVerifier for CountingVerifier {
+            fn verify_script_head(
+                &self,
+                script_hash: &[u8; 32],
+                signing_bytes: &[u8],
+                sig_payload: &[u8],
+            ) -> Result<VerifiedScriptHead> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                if sig_payload.len() != 1 + 32 + 64 + 32 + 64 || sig_payload[0] != 1 {
+                    return Err(StoreError::InvalidSignature("bad proof".into()));
+                }
+                let rpk: [u8; 32] = sig_payload[1..33].try_into().unwrap();
+                let h: [u8; 32] = Sha256::digest(rpk).into();
+                if &h != script_hash {
+                    return Err(StoreError::InvalidSignature("script hash mismatch".into()));
+                }
+                let rvk = VerifyingKey::from_bytes(&rpk).unwrap();
+                let del_sig = Signature::from_bytes(sig_payload[33..97].try_into().unwrap());
+                let cpk: [u8; 32] = sig_payload[97..129].try_into().unwrap();
+                let child_hash: [u8; 32] = Sha256::digest(cpk).into();
+                rvk.verify(&child_hash, &del_sig)
+                    .map_err(|_| StoreError::InvalidSignature("bad delegation".into()))?;
+                let cvk = VerifyingKey::from_bytes(&cpk).unwrap();
+                let csig = Signature::from_bytes(sig_payload[129..193].try_into().unwrap());
+                cvk.verify(signing_bytes, &csig)
+                    .map_err(|_| StoreError::InvalidSignature("bad child sig".into()))?;
+                Ok(VerifiedScriptHead {
+                    trace: vec![*script_hash, child_hash],
+                    signer_hash: Some(child_hash),
+                })
+            }
+        }
+
+        let alice_calls = Arc::new(AtomicUsize::new(0));
+        let bob_calls = Arc::new(AtomicUsize::new(0));
+        let alice_verifier = Arc::new(CountingVerifier {
+            calls: alice_calls.clone(),
+        });
+        let bob_verifier = Arc::new(CountingVerifier {
+            calls: bob_calls.clone(),
+        });
+
+        let root_sk = generate_signing_key();
+        let root_pk = root_sk.verifying_key().to_bytes();
+        let root_id: [u8; 32] = Sha256::digest(root_pk).into();
+        let root_sid = hex::encode(root_id);
+
+        let dev1_sk = generate_signing_key();
+        let dev1_pk = dev1_sk.verifying_key().to_bytes();
+        let dev1_hash: [u8; 32] = Sha256::digest(dev1_pk).into();
+        let del1 = root_sk.sign(&dev1_hash).to_bytes();
+
+        let sign_dev1 = |msg: &[u8]| -> Result<Vec<u8>> {
+            let mut out = vec![1u8];
+            out.extend_from_slice(&root_pk);
+            out.extend_from_slice(&del1);
+            out.extend_from_slice(&dev1_pk);
+            out.extend_from_slice(&dev1_sk.sign(msg).to_bytes());
+            Ok(out)
+        };
+
+        let mut alice = GraphStore::open_in_memory().unwrap();
+        alice.set_head_verifier(alice_verifier);
+        let feed_id = "fast_path_feed";
+        alice
+            .create_stream_with_auth(feed_id, &root_id, "stream", false, "script", Some(&root_id))
+            .unwrap();
+        alice
+            .append_node_upsert(feed_id, "n1", "Post", "one", &json!({}), 10)
+            .unwrap();
+        let h1 = alice
+            .seal_chunk_script(feed_id, None, 11, sign_dev1)
+            .unwrap()
+            .unwrap();
+        alice
+            .append_node_upsert(feed_id, "n2", "Post", "two", &json!({}), 12)
+            .unwrap();
+        let h2 = alice
+            .seal_chunk_script(feed_id, None, 13, sign_dev1)
+            .unwrap()
+            .unwrap();
+        let cproof_1_to_2 = alice.consistency_proof(feed_id, 1, 2).unwrap();
+
+        let mut bob = GraphStore::open_in_memory().unwrap();
+        bob.set_head_verifier(bob_verifier);
+        bob.create_stream_with_auth(&root_sid, &root_id, "root", false, "script", None)
+            .unwrap();
+        bob.create_stream_with_auth(feed_id, &root_id, "stream", false, "script", Some(&root_id))
+            .unwrap();
+
+        // First acceptance of latest (h2) and historical (h1) heads calls HeadVerifier twice.
+        bob.verify_and_accept_head(&h2, None).unwrap();
+        bob.verify_and_accept_head(&h1, Some(&cproof_1_to_2)).unwrap();
+        assert_eq!(bob_calls.load(Ordering::SeqCst), 2);
+
+        // Re-submitting identical latest and historical heads hits fast path with 0 verifier calls.
+        bob.verify_and_accept_head(&h2, None).unwrap();
+        bob.verify_and_accept_head(&h1, Some(&cproof_1_to_2)).unwrap();
+        assert_eq!(bob_calls.load(Ordering::SeqCst), 2);
+
+        // Conflicting root_hash at already-verified tree_size still runs verifier & detects fork.
+        let mut forked_h2 = h2.clone();
+        forked_h2.root_hash[0] ^= 0xff;
+        let msg = StreamHead::signing_bytes(
+            &forked_h2.stream_id,
+            forked_h2.tree_size,
+            forked_h2.seq_end,
+            &forked_h2.root_hash,
+            forked_h2.timestamp,
+        );
+        forked_h2.signature = sign_dev1(&msg).unwrap();
+        let fork_err = bob.verify_and_accept_head(&forked_h2, None).unwrap_err();
+        assert!(matches!(fork_err, StoreError::ForkDetected { .. }));
+        assert_eq!(bob_calls.load(Ordering::SeqCst), 3);
+
+        // Revoking dev1 causes fast-pathed re-submission of h2 to fail with KeyRevoked without calling verifier.
+        bob.connection()
+            .execute(
+                "INSERT INTO revoked_keys (root_id, child_hash, revoked_at_seq, revoked_at_root_tree_size, reason, updated_at)
+                 VALUES (?1, ?2, 1, 1, 'compromised', unixepoch())",
+                rusqlite::params![root_id.as_slice(), dev1_hash.as_slice()],
+            )
+            .unwrap();
+        let rev_err = bob.verify_and_accept_head(&h2, None).unwrap_err();
+        assert!(matches!(rev_err, StoreError::KeyRevoked { .. }));
+        assert_eq!(bob_calls.load(Ordering::SeqCst), 3);
+
+        // Marking root identity dead causes fast-pathed re-submission to fail with IdentityDead without calling verifier.
+        bob.mark_identity_dead(&root_id, "compromised root").unwrap();
+        let dead_err = bob.verify_and_accept_head(&h2, None).unwrap_err();
+        assert!(matches!(dead_err, StoreError::IdentityDead { .. }));
+        assert_eq!(bob_calls.load(Ordering::SeqCst), 3);
+    }
 }
