@@ -452,6 +452,16 @@
         "priority": 1,
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
+    },
+    {
+      "source_id": "node_agent_persona",
+      "target_id": "node_role",
+      "relation": "composed_of",
+      "properties": {
+        "description": "Schema template: AgentPersona is composed_of Role",
+        "retention": "pin_target",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     }
   ],
   "queries": [

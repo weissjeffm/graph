@@ -412,7 +412,8 @@
       "relation": "repeats_with",
       "properties": {
         "description": "Schema template: CalendarEvent repeats_with RecurrenceRule",
-        "stream_id": "stream_schema_calendar_v1"
+        "stream_id": "stream_schema_calendar_v1",
+        "retention": "owned_by_source"
       }
     },
     {
@@ -421,7 +422,8 @@
       "relation": "has_reminder",
       "properties": {
         "description": "Schema template: CalendarEvent has_reminder EventReminder",
-        "stream_id": "stream_schema_calendar_v1"
+        "stream_id": "stream_schema_calendar_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -439,7 +441,8 @@
       "relation": "has_address",
       "properties": {
         "description": "Schema template: CalendarEvent has_address PostalAddress",
-        "stream_id": "stream_schema_calendar_v1"
+        "stream_id": "stream_schema_calendar_v1",
+        "retention": "pin_target"
       }
     },
     {

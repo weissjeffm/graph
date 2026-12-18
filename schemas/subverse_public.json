@@ -396,7 +396,11 @@
           "glyph": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -416,7 +420,11 @@
           "encrypted": "boolean (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 315360000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -433,7 +441,11 @@
           "stream_id": "string (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     },
     {
@@ -454,7 +466,11 @@
           "program": "list (optional)"
         },
         "is_core": true,
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "half_life": 788940000,
+        "date_fields": [
+          "created_at"
+        ]
       }
     }
   ],
@@ -474,7 +490,8 @@
       "relation": "uses_script",
       "properties": {
         "description": "Schema template: SubverseIdentity uses_script LockScript",
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -483,7 +500,8 @@
       "relation": "uses_script",
       "properties": {
         "description": "Schema template: DelegatedKey uses_script LockScript",
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -510,7 +528,8 @@
       "relation": "delegates_to",
       "properties": {
         "description": "Schema template: SubverseIdentity delegates_to DelegatedKey",
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -519,7 +538,8 @@
       "relation": "advertises_key",
       "properties": {
         "description": "Schema template: SubverseIdentity advertises_key DiffieHellmanKey",
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -537,7 +557,8 @@
       "relation": "revokes",
       "properties": {
         "description": "Schema template: KeyRevocation revokes DelegatedKey",
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -546,7 +567,8 @@
       "relation": "revokes",
       "properties": {
         "description": "Schema template: KeyRevocation revokes DiffieHellmanKey",
-        "stream_id": "stream_schema_subverse_public_v1"
+        "stream_id": "stream_schema_subverse_public_v1",
+        "retention": "pin_target"
       }
     },
     {

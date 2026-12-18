@@ -46,7 +46,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: WhatsAppAddress network is part_of DomainName",
-        "stream_id": "stream_schema_whatsapp_v1"
+        "stream_id": "stream_schema_whatsapp_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -55,7 +56,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: WhatsAppAddress is part_of PhoneNumber",
-        "stream_id": "stream_schema_whatsapp_v1"
+        "stream_id": "stream_schema_whatsapp_v1",
+        "retention": "pin_target"
       }
     },
     {

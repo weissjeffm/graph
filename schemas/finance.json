@@ -180,7 +180,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: Organization is composed_of FinancialInstitution (subtyping composition: FinancialInstitution is a type of Organization)",
-        "stream_id": "stream_schema_finance_v1"
+        "stream_id": "stream_schema_finance_v1",
+        "retention": "co_expire"
       }
     },
     {

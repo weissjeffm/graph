@@ -163,9 +163,7 @@
         "stream_id": "stream_schema_subverse_backup_v1",
         "half_life": 2592000
       }
-    }
-  ],
-  "edges": [
+    },
     {
       "id": "rel_backs_up",
       "type": "RelationType",
@@ -185,6 +183,18 @@
         "description": "Links a BackupAcceptance to the BackupOffer it accepted.",
         "inverse": "accepted_by",
         "is_core": true,
+        "stream_id": "stream_schema_subverse_backup_v1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source_id": "node_backup_acceptance",
+      "target_id": "node_backup_offer",
+      "relation": "accepts_backup_offer",
+      "properties": {
+        "description": "Schema template: BackupAcceptance accepts_backup_offer BackupOffer",
+        "retention": "pin_target",
         "stream_id": "stream_schema_subverse_backup_v1"
       }
     }

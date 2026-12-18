@@ -133,7 +133,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: RealEstateProperty is part_of Property asset holding",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "co_expire"
       }
     },
     {
@@ -142,7 +143,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: Property asset holding is composed_of RealEstateProperty",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "co_expire"
       }
     },
     {
@@ -151,7 +153,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Structure is part_of RealEstateProperty",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "owned_by_target"
       }
     },
     {
@@ -160,7 +163,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Structure is part_of Property",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "owned_by_target"
       }
     },
     {
@@ -169,7 +173,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Zone is part_of Structure",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "owned_by_target"
       }
     },
     {
@@ -178,7 +183,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Zone (yard, grounds, parcel) is part_of RealEstateProperty",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "owned_by_target"
       }
     },
     {
@@ -187,7 +193,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Structure is part_of RealEstateProperty",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "owned_by_target"
       }
     },
     {
@@ -196,7 +203,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Sub-Zone is part_of parent Zone",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "owned_by_target"
       }
     },
     {
@@ -241,7 +249,8 @@
       "relation": "has_address",
       "properties": {
         "description": "Schema template: RealEstateProperty has_address PostalAddress",
-        "stream_id": "stream_schema_property_and_assets_v1"
+        "stream_id": "stream_schema_property_and_assets_v1",
+        "retention": "pin_target"
       }
     },
     {

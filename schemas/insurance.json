@@ -266,7 +266,8 @@
       "relation": "has_coverage",
       "properties": {
         "description": "Schema template: InsuranceQuote has_coverage Coverage",
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "retention": "owned_by_source"
       }
     },
     {
@@ -320,7 +321,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: Organization is composed_of Insurer (subtyping composition: Insurer is a type of Organization)",
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "retention": "co_expire"
       }
     },
     {
@@ -329,7 +331,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: Organization is composed_of InsuranceBroker (subtyping composition: InsuranceBroker is a type of Organization)",
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "retention": "co_expire"
       }
     },
     {
@@ -338,7 +341,8 @@
       "relation": "has_coverage",
       "properties": {
         "description": "Schema template: InsurancePolicy has_coverage Coverage",
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "retention": "owned_by_source"
       }
     },
     {
@@ -347,7 +351,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Coverage is part_of InsuranceQuote",
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "retention": "owned_by_target"
       }
     },
     {
@@ -356,7 +361,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Coverage is part_of InsurancePolicy",
-        "stream_id": "stream_schema_insurance_v1"
+        "stream_id": "stream_schema_insurance_v1",
+        "retention": "owned_by_target"
       }
     },
     {

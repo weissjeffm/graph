@@ -192,7 +192,7 @@ struct IdentityRow {
 }
 
 pub struct GraphStore {
-    conn: Connection,
+    pub(crate) conn: Connection,
     blob_dir: PathBuf,
     owns_temp_blob_dir: bool,
     verifier: Option<Arc<dyn HeadVerifier>>,

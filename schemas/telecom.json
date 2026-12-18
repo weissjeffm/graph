@@ -122,7 +122,8 @@
       "target_id": "node_area_code",
       "relation": "part_of",
       "properties": {
-        "description": "Schema template: PhoneNumber is part_of AreaCode"
+        "description": "Schema template: PhoneNumber is part_of AreaCode",
+        "retention": "pin_target"
       }
     },
     {
@@ -130,7 +131,8 @@
       "target_id": "node_country_code",
       "relation": "part_of",
       "properties": {
-        "description": "Schema template: AreaCode is part_of CountryCode"
+        "description": "Schema template: AreaCode is part_of CountryCode",
+        "retention": "pin_target"
       }
     },
     {
@@ -138,7 +140,8 @@
       "target_id": "node_country_code",
       "relation": "part_of",
       "properties": {
-        "description": "Schema template: PhoneNumber is part_of CountryCode"
+        "description": "Schema template: PhoneNumber is part_of CountryCode",
+        "retention": "pin_target"
       }
     },
     {
@@ -205,7 +208,8 @@
       "target_id": "node_telecom_carrier",
       "relation": "composed_of",
       "properties": {
-        "description": "Schema template: Organization is composed_of TelecomCarrier (subtyping composition: TelecomCarrier is a type of Organization)"
+        "description": "Schema template: Organization is composed_of TelecomCarrier (subtyping composition: TelecomCarrier is a type of Organization)",
+        "retention": "co_expire"
       }
     },
     {

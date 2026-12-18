@@ -201,7 +201,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: EmailAddress domain is part_of DomainName",
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -264,7 +265,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: EmailMessage is part_of EmailThread",
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -309,7 +311,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: EmailMessage is composed_of Message",
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "retention": "co_expire"
       }
     },
     {
@@ -345,7 +348,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Message is part_of EmailThread",
-        "stream_id": "stream_schema_email_v1"
+        "stream_id": "stream_schema_email_v1",
+        "retention": "pin_target"
       }
     },
     {

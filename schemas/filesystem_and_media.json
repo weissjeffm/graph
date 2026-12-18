@@ -206,7 +206,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: File is part_of Folder",
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -215,7 +216,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Folder is part_of parent Folder",
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -224,7 +226,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Document is part_of Folder",
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -233,7 +236,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Image is part_of Folder",
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -242,7 +246,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Model3D is part_of Folder",
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -519,7 +524,8 @@
       "relation": "has_blob",
       "properties": {
         "description": "Schema template: File has_blob Blob",
-        "stream_id": "stream_schema_filesystem_and_media_v1"
+        "stream_id": "stream_schema_filesystem_and_media_v1",
+        "retention": "pin_target"
       }
     },
     {

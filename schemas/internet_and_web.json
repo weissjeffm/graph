@@ -199,7 +199,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: DomainName is part_of TopLevelDomain",
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -208,7 +209,8 @@
       "relation": "subdomain_of",
       "properties": {
         "description": "Schema template: DomainName is subdomain_of parent DomainName",
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -217,7 +219,8 @@
       "relation": "hosted_on",
       "properties": {
         "description": "Schema template: Website is hosted_on DomainName",
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -262,7 +265,8 @@
       "relation": "owns_domain",
       "properties": {
         "description": "Schema template: Organization owns_domain DomainName",
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -271,7 +275,8 @@
       "relation": "owns_domain",
       "properties": {
         "description": "Schema template: Person owns_domain DomainName",
-        "stream_id": "stream_schema_internet_and_web_v1"
+        "stream_id": "stream_schema_internet_and_web_v1",
+        "retention": "pin_target"
       }
     },
     {

@@ -5,6 +5,7 @@ pub mod crypto;
 pub mod cypher;
 pub mod error;
 pub mod ffi;
+pub mod gc;
 pub mod merkle;
 pub mod migrate;
 pub mod schema_loader;
@@ -30,6 +31,11 @@ pub use cypher::{
 };
 pub use ed25519_dalek;
 pub use error::{Result, StoreError};
+pub use gc::{
+    compute_pressure_adjusted_threshold, measure_db_bytes, parse_epoch_str, parse_epoch_value,
+    EdgeRetention, GcOptions, GcReport, GcTypeStats, StorageSpaceStats,
+    DEFAULT_SCHEMA_HALF_LIFE_SECS, DEFAULT_THRESHOLD_HALF_LIVES, PROTECTED_META_TYPES,
+};
 pub use merkle::Hash;
 pub use migrate::{migrate_legacy_db, MigrationReport};
 pub use schema_loader::{load_schemas_from_paths, SchemaLoadReport};

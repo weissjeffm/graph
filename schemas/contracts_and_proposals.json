@@ -240,7 +240,8 @@
       "relation": "has_party",
       "properties": {
         "description": "Schema template: Contract has_party ContractParty",
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "retention": "owned_by_source"
       }
     },
     {
@@ -249,7 +250,8 @@
       "relation": "has_party",
       "properties": {
         "description": "Schema template: Quote has_party ContractParty",
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "retention": "owned_by_source"
       }
     },
     {
@@ -258,7 +260,8 @@
       "relation": "has_party",
       "properties": {
         "description": "Schema template: Invoice has_party ContractParty",
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "retention": "owned_by_source"
       }
     },
     {
@@ -285,7 +288,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: QuoteOption is part_of Quote",
-        "stream_id": "stream_schema_contracts_and_proposals_v1"
+        "stream_id": "stream_schema_contracts_and_proposals_v1",
+        "retention": "owned_by_target"
       }
     },
     {

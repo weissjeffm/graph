@@ -308,7 +308,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: School composed_of Place campus",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "co_expire"
       }
     },
     {
@@ -326,7 +327,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: PostalAddress is composed_of Street",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -335,7 +337,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: PostalAddress is composed_of Neighborhood",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -344,7 +347,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: Neighborhood is part_of City",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -353,7 +357,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: PostalAddress is composed_of PostalCode",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -362,7 +367,8 @@
       "relation": "composed_of",
       "properties": {
         "description": "Schema template: PostalAddress is composed_of City",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -371,7 +377,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: City is part_of StateOrProvince",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -380,7 +387,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: StateOrProvince is part_of Country",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -398,7 +406,8 @@
       "relation": "has_address",
       "properties": {
         "description": "Schema template: Person has_address PostalAddress",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -407,7 +416,8 @@
       "relation": "has_address",
       "properties": {
         "description": "Schema template: Organization has_address PostalAddress",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {
@@ -416,7 +426,8 @@
       "relation": "has_address",
       "properties": {
         "description": "Schema template: Place has_address PostalAddress",
-        "stream_id": "stream_schema_contacts_v1"
+        "stream_id": "stream_schema_contacts_v1",
+        "retention": "pin_target"
       }
     },
     {

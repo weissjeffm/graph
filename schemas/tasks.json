@@ -198,6 +198,26 @@
       "properties": {
         "stream_id": "stream_schema_tasks_v1"
       }
+    },
+    {
+      "source_id": "node_task",
+      "target_id": "node_goal",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Task is part_of Goal",
+        "retention": "pin_target",
+        "stream_id": "stream_schema_tasks_v1"
+      }
+    },
+    {
+      "source_id": "node_task",
+      "target_id": "node_task",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: Subtask is part_of parent Task",
+        "retention": "pin_target",
+        "stream_id": "stream_schema_tasks_v1"
+      }
     }
   ],
   "queries": [

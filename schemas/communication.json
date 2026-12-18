@@ -281,7 +281,8 @@
       "target_id": "node_chat_session",
       "relation": "part_of",
       "properties": {
-        "description": "Schema template: Message is part_of ChatSession"
+        "description": "Schema template: Message is part_of ChatSession",
+        "retention": "pin_target"
       }
     },
     {

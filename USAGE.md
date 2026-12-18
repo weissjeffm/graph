@@ -167,3 +167,39 @@ RETURN m.id AS id, m.name AS name, m.code AS code
 `schemas/subverse_public.json` also defines `NodeType` entries (`SubverseIdentity`, `Persona`, `Stream`, `StreamMeta`, `Weave`, etc.) and a `kcats_module` (`module_stream_schema_subverse_public_v1`, `"Subverse"`) packaging domain-typed query builders (`identity-keys`, `identity-contacts`, `introduced-peers`, `identity-links`, `identity-streams`, `person-endpoints`) plus a contextual `"suggest"` booster for Subverse entity types.
 
 `schemas/subverse_tutorial.json` (`stream_schema_subverse_tutorial_v1`) defines `TutorialLesson` and `TutorialProgress` `NodeType`s used by Subverse's `🎓 Learn kcats` interactive tutorial weave to sync chapter curriculum lessons over public keyed streams and merge cross-device progress/reset records via the `"tutorial"` role stream.
+
+---
+
+## 5. Half-Life Garbage Collection & Edge `retention` Coupling
+
+Both Python `GraphEngine.cleanup_expired_data` (`graph_engine.py`, exposed via MCP tool `cleanup_expired_data`) and Rust `GraphStore::cleanup_expired_data` (`graph_store/src/gc.rs`) prune expired data nodes using a cycle-safe SQLite `WITH RECURSIVE` mark-and-sweep pass:
+
+- **Default fallback `half_life`**: All `NodeType` declarations in `schemas/*.json` carry an integer `half_life` (in seconds). Any custom or unregistered `NodeType` omitting `half_life` falls back to `DEFAULT_SCHEMA_HALF_LIFE_SECS = 5_184_000` (60 days / ~2 months).
+- **Exemptions**: Meta/system node types, `is_enum: true` singleton types (e.g. `EventReminder`), `'schema'`/`'root'` streams, and nodes with `pinned: true`, `is_starred: true`, or `half_life <= 0` are exempt.
+- **Gradual-typed edge `retention` property** (declared as a default on schema template edges `(NodeType)-[:rel {retention: ...}]->(NodeType)` in `schemas/*.json`, with optional per-instance edge override):
+  - `"independent"` (default when omitted): neither endpoint affects the other's lifetime.
+  - `"pin_target"` / `"pin_source"`: a live `source` (or `target`) keeps the other endpoint alive while referenced (e.g., `EmailAddress -[:part_of {retention: "pin_target"}]-> DomainName`, `Message -[:part_of {retention: "pin_target"}]-> ChatSession`).
+  - `"owned_by_target"` / `"owned_by_source"`: child delegates its lifetime to its owning parent(s), staying alive while any owner lives and cascading when all owners expire (e.g., `Coverage -[:part_of {retention: "owned_by_target"}]-> InsurancePolicy`).
+  - `"co_expire"`: bidirectional atomic coupling for subtyping composition ("whoever expires last", e.g., `EmailMessage -[:composed_of {retention: "co_expire"}]-> Message`, `Organization -[:composed_of {retention: "co_expire"}]-> Insurer`).
+
+### Python & Rust Usage
+
+```python
+from graph_engine import GraphEngine
+
+engine = GraphEngine("graph.db")
+preview = engine.cleanup_expired_data(n=7.0, dry_run=True)
+result = engine.cleanup_expired_data(n=7.0, dry_run=False)
+```
+
+```rust
+use graph_store::{GcOptions, GraphStore};
+
+let mut store = GraphStore::open("subverse.db")?;
+let report = store.cleanup_expired_data(&GcOptions {
+    threshold_half_lives: 7.0,
+    dry_run: false,
+    ..Default::default()
+})?;
+```
+

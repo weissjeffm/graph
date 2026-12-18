@@ -1194,13 +1194,18 @@ class GraphEngine:
 
             stream_id = data.get("stream_id")
             for e in data.get("edges", []):
+                src_id = e.get("source_id") or e.get("source")
+                tgt_id = e.get("target_id") or e.get("target")
+                rel_name = e.get("relation")
+                if not src_id or not tgt_id or not rel_name:
+                    continue
                 e_props = dict(e.get("properties") or {})
                 if stream_id and "stream_id" not in e_props:
                     e_props["stream_id"] = stream_id
                 self.upsert_edge(
-                    source_id=e["source_id"],
-                    target_id=e["target_id"],
-                    relation=e["relation"],
+                    source_id=src_id,
+                    target_id=tgt_id,
+                    relation=rel_name,
                     properties=e_props,
                 )
                 edges_count += 1
@@ -3602,37 +3607,53 @@ class GraphEngine:
         props["name"] = row["name"]
         return props
 
+    DEFAULT_SCHEMA_HALF_LIFE_SECS = 60 * 86400  # ~2 months (5,184,000s) conservative fallback
+    PROTECTED_META_TYPES = {
+        "NodeType", "RelationType", "DerivedRelation", "ValueType", "Type",
+        "SchemaStream", "DataStream", "QueryFunction", "PathSummary",
+        "NamedQuery", "KcatsModule", "StreamMeta", "Weave", "Persona",
+    }
+
     def get_effective_half_life(
         self,
         node_type: str,
         node_id: Optional[str] = None,
         node_props: Optional[Dict[str, Any]] = None,
+        default_half_life: int = DEFAULT_SCHEMA_HALF_LIFE_SECS,
     ) -> Optional[int]:
         """
         Calculates the effective half-life in seconds for a node or node type.
-        Extensible for future first-class ExpirationRule / RetentionRule nodes.
+        Returns None when the node/type is exempt from expiration.
         """
+        if not node_type or node_type in self.PROTECTED_META_TYPES:
+            return None
+
         # 1. Node-level overrides
         if node_props:
             if node_props.get("is_starred") or node_props.get("pinned"):
                 return None  # Exempt from expiration
-            if "half_life" in node_props:
+            raw_override = node_props.get("half_life", node_props.get("half_life_seconds"))
+            if raw_override is not None:
                 try:
-                    return int(node_props["half_life"])
+                    val = int(raw_override)
+                    return val if val > 0 else None
                 except (ValueError, TypeError):
                     pass
 
-        # 2. Extensibility hook for future first-class Rule nodes in graph
-        # (e.g. (:ExpirationRule)-[:applies_to]->(:NodeType))
-
-        # 3. Fall back to NodeType schema default
+        # 2. Schema NodeType definition (with `is_enum` exemption)
         type_info = self.get_node_type_info(node_type)
-        if type_info and "half_life" in type_info and type_info["half_life"] is not None:
-            try:
-                return int(type_info["half_life"])
-            except (ValueError, TypeError):
-                pass
-        return None
+        if type_info:
+            if type_info.get("is_enum"):
+                return None
+            if "half_life" in type_info and type_info["half_life"] is not None:
+                try:
+                    val = int(type_info["half_life"])
+                    return val if val > 0 else None
+                except (ValueError, TypeError):
+                    pass
+
+        # 3. Conservative ~2-month fallback when schema omits half_life
+        return int(default_half_life) if default_half_life and default_half_life > 0 else None
 
     def cleanup_expired_data(
         self,
@@ -3641,164 +3662,242 @@ class GraphEngine:
         node_types: Optional[List[str]] = None,
         batch_size: int = 1000,
         current_time: Optional[int] = None,
+        default_half_life: int = DEFAULT_SCHEMA_HALF_LIFE_SECS,
     ) -> Dict[str, Any]:
         """
-        Prunes expired data nodes and their connected edges based on schema half-life and threshold n.
+        Prunes expired data nodes and their connected edges via half-life mark-and-sweep,
+        honoring schema and instance edge `retention` coupling (`independent`, `pin_target`,
+        `pin_source`, `owned_by_target`, `owned_by_source`, `co_expire`).
 
         Args:
-            n: Threshold multiplier for number of half-lives elapsed (e.g., 7.0 = <1% value remaining, 25.0 = conservative, 5.0 = aggressive).
+            n: Threshold multiplier for number of half-lives elapsed (e.g., 7.0 = <1% value remaining).
             dry_run: If True, calculates candidate counts and estimated edges without deleting.
-            node_types: Optional list of node types to restrict cleanup to.
+            node_types: Optional list of node types to restrict deletion to (coupled liveness across
+                all node types is still respected).
             batch_size: Chunk size for batched deletion to prevent memory bloat and long locks.
             current_time: Optional unix epoch timestamp override (defaults to current time).
+            default_half_life: Fallback half-life in seconds when a NodeType omits `half_life`.
 
         Returns:
             Dictionary summarizing cleanup results per node type and overall totals.
         """
         now = current_time if current_time is not None else int(time.time())
-        meta_types = {
-            "NodeType", "RelationType", "DerivedRelation", "ValueType", "Type",
-            "SchemaStream", "DataStream", "QueryFunction", "PathSummary"
-        }
+        eff_default_hl = int(default_half_life) if default_half_life and default_half_life > 0 else self.DEFAULT_SCHEMA_HALF_LIFE_SECS
+        allowed_types = set(node_types) if node_types else None
 
-        # Query all registered NodeTypes
+        # 1. Load registered NodeTypes
         rows = self.conn.execute("SELECT id, name, properties FROM nodes WHERE type = 'NodeType';").fetchall()
-
-        type_configs = []
+        type_configs: Dict[str, Dict[str, Any]] = {}
         for r in rows:
             t_name = r["name"]
-            if not t_name or t_name in meta_types:
-                continue
-            if node_types and t_name not in node_types:
+            if not t_name:
                 continue
             p = json.loads(r["properties"] or "{}")
-            half_life = p.get("half_life")
-            if half_life is None:
-                continue
-            try:
-                hl_int = int(half_life)
-                if hl_int <= 0:
-                    continue
-            except (ValueError, TypeError):
-                continue
-
-            date_fields = p.get("date_fields")
-            if not date_fields:
+            is_enum = bool(p.get("is_enum"))
+            raw_hl = p.get("half_life")
+            hl_opt: Optional[int] = None
+            if raw_hl is not None:
+                try:
+                    hl_opt = int(raw_hl)
+                except (ValueError, TypeError):
+                    hl_opt = None
+            dfs = p.get("date_fields")
+            if not dfs:
                 single_df = p.get("date_field")
-                date_fields = [single_df] if single_df else ["created_at"]
+                dfs = [single_df] if single_df else ["created_at"]
+            type_configs[t_name] = {
+                "half_life": hl_opt,
+                "date_fields": list(dfs),
+                "is_enum": is_enum,
+            }
 
-            type_configs.append({
-                "type": t_name,
-                "half_life": hl_int,
-                "date_fields": date_fields,
-            })
-
-        total_nodes = 0
-        total_edges = 0
-        details = {}
-
-        for cfg in type_configs:
-            t_name = cfg["type"]
-            hl = cfg["half_life"]
-            dfs = cfg["date_fields"]
-            cutoff = now - int(n * hl)
-
-            # Build SQL COALESCE expression for candidate date fields
-            coalesce_parts = []
-            for df in dfs:
-                if df == "created_at":
-                    coalesce_parts.append("created_at")
-                else:
-                    coalesce_parts.append(f"parse_epoch(json_extract(properties, '$.{df}'))")
-            if "created_at" not in dfs:
-                coalesce_parts.append("created_at")
-
-            if len(coalesce_parts) > 1:
-                date_expr = f"COALESCE({', '.join(coalesce_parts)})"
-            elif coalesce_parts:
-                date_expr = coalesce_parts[0]
-            else:
-                date_expr = "created_at"
-
-            # Base query filter ensuring node-level pinned/starred exemptions
-            where_clause = f"""
-                type = ?
-                AND {date_expr} <= ?
-                AND COALESCE(json_extract(properties, '$.is_starred'), 0) != 1
-                AND COALESCE(json_extract(properties, '$.pinned'), 0) != 1
+        # 2. Stage per-node intrinsic liveness into temp._gc_candidates
+        self.conn.execute("DROP TABLE IF EXISTS temp._gc_candidates;")
+        self.conn.execute(
             """
+            CREATE TEMP TABLE _gc_candidates (
+                id TEXT PRIMARY KEY,
+                type TEXT NOT NULL,
+                eff_hl INTEGER NOT NULL,
+                always_alive INTEGER NOT NULL,
+                within_hl INTEGER NOT NULL
+            );
+            """
+        )
+
+        cand_rows = self.conn.execute("SELECT id, type, properties, created_at FROM nodes;").fetchall()
+        to_stage = []
+        for r in cand_rows:
+            nid = r["id"]
+            nty = r["type"] or ""
+            cfg = type_configs.get(nty)
+            dfs = cfg["date_fields"] if cfg else ["created_at"]
+            is_protected_type = (not nty) or (nty in self.PROTECTED_META_TYPES) or bool(cfg and cfg["is_enum"])
+
+            props: Dict[str, Any] = {}
+            if r["properties"]:
+                try:
+                    parsed = json.loads(r["properties"])
+                    if isinstance(parsed, dict):
+                        props = parsed
+                except Exception:
+                    props = {}
+
+            prop_exempt = bool(props.get("is_starred") or props.get("pinned"))
+            override_hl: Optional[int] = None
+            raw_ov = props.get("half_life", props.get("half_life_seconds"))
+            if raw_ov is not None:
+                try:
+                    override_hl = int(raw_ov)
+                except (ValueError, TypeError):
+                    override_hl = None
+
+            eff_hl = override_hl if override_hl is not None else (cfg["half_life"] if (cfg and cfg["half_life"] is not None) else eff_default_hl)
+            always_alive = is_protected_type or prop_exempt or (eff_hl <= 0)
+
+            if always_alive:
+                within_hl = True
+            else:
+                anchor_ts: Optional[int] = None
+                for df in dfs:
+                    if df == "created_at":
+                        anchor_ts = _parse_epoch(props.get("created_at")) or _parse_epoch(r["created_at"])
+                    else:
+                        raw_dt = props.get(df)
+                        if df.endswith("_year") and isinstance(raw_dt, (int, float)) and 1000 <= int(raw_dt) <= 3000:
+                            anchor_ts = int(datetime(int(raw_dt), 1, 1).timestamp())
+                        else:
+                            anchor_ts = _parse_epoch(raw_dt)
+                    if anchor_ts is not None:
+                        break
+                if anchor_ts is None:
+                    anchor_ts = _parse_epoch(r["created_at"]) or now
+                within_hl = (anchor_ts + int(n * eff_hl)) > now
+
+            to_stage.append((nid, nty, max(0, eff_hl), 1 if always_alive else 0, 1 if within_hl else 0))
+
+        self.conn.executemany(
+            "INSERT INTO temp._gc_candidates (id, type, eff_hl, always_alive, within_hl) VALUES (?, ?, ?, ?, ?);",
+            to_stage,
+        )
+
+        # 3. Mark-and-sweep via cycle-safe SQLite WITH RECURSIVE
+        expired_rows = self.conn.execute(
+            """
+            WITH RECURSIVE
+            schema_ret(src_type, relation, tgt_type, retention) AS (
+                SELECT DISTINCT ns.name, e.relation, nt.name,
+                       json_extract(e.properties, '$.retention')
+                FROM edges e
+                JOIN nodes ns ON ns.id = e.source_id AND ns.type = 'NodeType'
+                JOIN nodes nt ON nt.id = e.target_id AND nt.type = 'NodeType'
+                WHERE json_extract(e.properties, '$.retention') IS NOT NULL
+            ),
+            resolved_edges(source_id, target_id, ret) AS (
+                SELECT e.source_id, e.target_id,
+                       COALESCE(json_extract(e.properties, '$.retention'), sr.retention, 'independent')
+                FROM edges e
+                JOIN temp._gc_candidates ns ON ns.id = e.source_id
+                JOIN temp._gc_candidates nt ON nt.id = e.target_id
+                LEFT JOIN schema_ret sr
+                  ON sr.src_type = ns.type AND sr.relation = e.relation AND sr.tgt_type = nt.type
+                WHERE COALESCE(json_extract(e.properties, '$.retention'), sr.retention, 'independent') <> 'independent'
+            ),
+            owned_ids(id) AS (
+                SELECT source_id FROM resolved_edges WHERE ret = 'owned_by_target'
+                UNION
+                SELECT target_id FROM resolved_edges WHERE ret = 'owned_by_source'
+            ),
+            keep_alive(keeper_id, kept_id) AS (
+                SELECT source_id, target_id FROM resolved_edges
+                WHERE ret IN ('pin_target', 'owned_by_source', 'co_expire')
+                UNION ALL
+                SELECT target_id, source_id FROM resolved_edges
+                WHERE ret IN ('pin_source', 'owned_by_target', 'co_expire')
+            ),
+            alive(id) AS (
+                SELECT id FROM temp._gc_candidates
+                WHERE always_alive = 1
+                   OR (within_hl = 1 AND id NOT IN (SELECT id FROM owned_ids))
+                UNION
+                SELECT k.kept_id
+                FROM alive a
+                JOIN keep_alive k ON k.keeper_id = a.id
+            )
+            SELECT id, type, eff_hl
+            FROM temp._gc_candidates
+            WHERE id NOT IN (SELECT id FROM alive);
+            """
+        ).fetchall()
+
+        self.conn.execute("DROP TABLE IF EXISTS temp._gc_candidates;")
+
+        by_type: Dict[str, List[Tuple[str, int]]] = {}
+        all_target_ids: List[str] = []
+        for r in expired_rows:
+            nty = r["type"]
+            if allowed_types is not None and nty not in allowed_types:
+                continue
+            by_type.setdefault(nty, []).append((r["id"], int(r["eff_hl"])))
+            all_target_ids.append(r["id"])
+
+        total_nodes = len(all_target_ids)
+        total_edges = 0
+        details: Dict[str, Any] = {}
+
+        if all_target_ids:
+            # Compute distinct incident edge count across the sweep set
+            seen_edge_ids: Set[int] = set()
+            for start in range(0, len(all_target_ids), batch_size):
+                chunk = all_target_ids[start:start + batch_size]
+                ph = ",".join("?" for _ in chunk)
+                erows = self.conn.execute(
+                    f"SELECT id FROM edges WHERE source_id IN ({ph}) OR target_id IN ({ph});",
+                    chunk + chunk,
+                ).fetchall()
+                for er in erows:
+                    seen_edge_ids.add(er["id"])
+            total_edges = len(seen_edge_ids)
+
+        for t_name, items in sorted(by_type.items()):
+            cfg = type_configs.get(t_name)
+            hl = cfg["half_life"] if (cfg and cfg["half_life"] is not None) else items[0][1]
+            dfs = cfg["date_fields"] if cfg else ["created_at"]
+            cutoff = now - int(n * hl)
+            ids_for_type = [x[0] for x in items]
+
+            type_edges: Set[int] = set()
+            for start in range(0, len(ids_for_type), batch_size):
+                chunk = ids_for_type[start:start + batch_size]
+                ph = ",".join("?" for _ in chunk)
+                erows = self.conn.execute(
+                    f"SELECT id FROM edges WHERE source_id IN ({ph}) OR target_id IN ({ph});",
+                    chunk + chunk,
+                ).fetchall()
+                for er in erows:
+                    type_edges.add(er["id"])
 
             if dry_run:
-                cnt_row = self.conn.execute(
-                    f"SELECT count(*) FROM nodes WHERE {where_clause};",
-                    (t_name, cutoff),
-                ).fetchone()
-                count = cnt_row[0] if cnt_row else 0
-
-                edge_cnt_row = self.conn.execute(
-                    f"""
-                    SELECT count(*) FROM edges WHERE source_id IN (
-                        SELECT id FROM nodes WHERE {where_clause}
-                    ) OR target_id IN (
-                        SELECT id FROM nodes WHERE {where_clause}
-                    );
-                    """,
-                    (t_name, cutoff, t_name, cutoff),
-                ).fetchone()
-                edge_count = edge_cnt_row[0] if edge_cnt_row else 0
-
                 details[t_name] = {
                     "half_life": hl,
                     "date_fields": dfs,
                     "cutoff_timestamp": cutoff,
-                    "nodes_to_delete": count,
-                    "edges_to_delete": edge_count,
+                    "nodes_to_delete": len(ids_for_type),
+                    "edges_to_delete": len(type_edges),
                 }
-                total_nodes += count
-                total_edges += edge_count
             else:
-                deleted_for_type = 0
-                edges_deleted_for_type = 0
-
-                while True:
-                    batch_rows = self.conn.execute(
-                        f"SELECT id FROM nodes WHERE {where_clause} LIMIT ?;",
-                        (t_name, cutoff, batch_size),
-                    ).fetchall()
-                    if not batch_rows:
-                        break
-                    ids = [r["id"] for r in batch_rows]
-                    placeholders = ",".join("?" for _ in ids)
-
-                    # Count edges that will be cascaded
-                    edge_cnt_row = self.conn.execute(
-                        f"SELECT count(*) FROM edges WHERE source_id IN ({placeholders}) OR target_id IN ({placeholders});",
-                        ids + ids,
-                    ).fetchone()
-                    edge_batch_cnt = edge_cnt_row[0] if edge_cnt_row else 0
-
-                    # Delete nodes (foreign keys CASCADE deletes edges, triggers update nodes_fts)
-                    self.conn.execute(
-                        f"DELETE FROM nodes WHERE id IN ({placeholders});",
-                        ids,
-                    )
+                for start in range(0, len(ids_for_type), batch_size):
+                    chunk = ids_for_type[start:start + batch_size]
+                    ph = ",".join("?" for _ in chunk)
+                    self.conn.execute(f"DELETE FROM nodes WHERE id IN ({ph});", chunk)
                     self.conn.commit()
-
-                    deleted_for_type += len(ids)
-                    edges_deleted_for_type += edge_batch_cnt
-
-                    if len(ids) < batch_size:
-                        break
-
                 details[t_name] = {
                     "half_life": hl,
                     "date_fields": dfs,
                     "cutoff_timestamp": cutoff,
-                    "nodes_deleted": deleted_for_type,
-                    "edges_deleted": edges_deleted_for_type,
+                    "nodes_deleted": len(ids_for_type),
+                    "edges_deleted": len(type_edges),
                 }
-                total_nodes += deleted_for_type
-                total_edges += edges_deleted_for_type
 
         return {
             "n": n,

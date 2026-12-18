@@ -82,6 +82,12 @@ The ontology is stored **inside the graph itself**. All schemas are loaded as fi
 **Why this matters**:
 This avoids brittle, deep object-oriented inheritance hierarchies. An entity can participate in general organizational queries while extending specialized insurance or banking fields when needed.
 
+* **Edge `retention` coupling for half-life GC**:
+  Every `NodeType` declares an integer `half_life` in seconds (defaulting to `5184000` / 60 days if omitted). Unannotated edges default to `"retention": "independent"`. On schema template edges (or individual instance edges), set `"retention"` when lifetimes are coupled:
+  - `"co_expire"` on subtyping `composed_of` edges (`EmailMessage -> Message`, `Organization -> Insurer`) so both halves live and expire as one unit.
+  - `"owned_by_target"` / `"owned_by_source"` on dependent sub-parts (`Coverage -[:part_of]-> InsurancePolicy`) so parts cascade with their owner.
+  - `"pin_target"` / `"pin_source"` on shared normalized components or active containers (`PostalAddress -> City`, `EmailAddress -> DomainName`, `Message -> ChatSession`) so targets stay alive while referenced.
+
 ---
 
 ### Principle 3: Virtual Derived Relations (Macros) Over Redundant Storage

@@ -4376,6 +4376,98 @@ Here are the revised hitchhiker guide sections.
         self.engine.delete_node(recent_id)
         self.engine.delete_node(topic_id)
 
+    def test_72b_cleanup_edge_retention_and_fallback_half_life(self):
+        """Verifies co_expire, owned_by_target, pin_target, is_enum exemption, and 60d fallback half_life."""
+        now_ts = 1_800_000_000  # 2027-01-15T08:00:00Z
+        self.assertIsNone(self.engine.get_effective_half_life("EventReminder"))
+        self.assertEqual(
+            self.engine.get_effective_half_life("UnregisteredCustomWidget"),
+            self.engine.DEFAULT_SCHEMA_HALF_LIFE_SECS,
+        )
+
+        # 1. co_expire: Starred EmailMessage keeps its composed Message alive (even when node_types=["Message"])
+        em_star = self.engine.upsert_node(
+            node_type="EmailMessage",
+            name="Starred Email",
+            properties={"subject": "Keep", "sent_at": "2020-01-01T00:00:00Z", "is_starred": True},
+        )
+        msg_star_half = self.engine.upsert_node(
+            node_type="Message",
+            name="Starred Body",
+            properties={"text": "Protected via co_expire", "timestamp": "2020-01-01T00:00:00Z"},
+        )
+        self.engine.upsert_edge(em_star, msg_star_half, "composed_of")
+
+        # 2. owned_by_target: Coverage survives while InsurancePolicy is active, cascades when Policy expires
+        pol_live = self.engine.upsert_node(
+            node_type="InsurancePolicy",
+            name="Active Policy",
+            properties={"policy_number": "P-LIVE", "end_date": "2028-01-01T00:00:00Z"},
+        )
+        cov_live = self.engine.upsert_node(
+            node_type="Coverage",
+            name="Dwelling",
+            properties={"coverage_type": "Dwelling", "limit_amount": 500000, "created_at": "2018-01-01T00:00:00Z"},
+        )
+        self.engine.upsert_edge(cov_live, pol_live, "part_of")
+
+        pol_dead = self.engine.upsert_node(
+            node_type="InsurancePolicy",
+            name="Dead Policy",
+            properties={"policy_number": "P-DEAD", "end_date": "2018-01-01T00:00:00Z"},
+        )
+        cov_cascade = self.engine.upsert_node(
+            node_type="Coverage",
+            name="Orphan Rider",
+            properties={"coverage_type": "Rider", "limit_amount": 1000, "created_at": "2027-01-10T00:00:00Z"},
+        )
+        self.engine.upsert_edge(cov_cascade, pol_dead, "part_of")
+
+        # 3. pin_target: Live EmailAddress keeps old DomainName alive
+        addr_live = self.engine.upsert_node(
+            node_type="EmailAddress",
+            name="alice@pinned-test.org",
+            properties={"address": "alice@pinned-test.org", "created_at": "2026-01-01T00:00:00Z"},
+        )
+        dom_pinned = self.engine.upsert_node(
+            node_type="DomainName",
+            name="pinned-test.org",
+            properties={"name": "pinned-test.org", "registered_at": "2015-01-01T00:00:00Z"},
+        )
+        self.engine.upsert_edge(addr_live, dom_pinned, "part_of")
+
+        dom_dead = self.engine.upsert_node(
+            node_type="DomainName",
+            name="unpinned-test.org",
+            properties={"name": "unpinned-test.org", "registered_at": "2015-01-01T00:00:00Z"},
+        )
+
+        # Targeted Message pass must NOT tear starred EmailMessage's Message
+        self.engine.cleanup_expired_data(n=7.0, dry_run=False, node_types=["Message"], current_time=now_ts)
+        self.assertIsNotNone(self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (msg_star_half,)).fetchone())
+
+        # Full pass on test types
+        self.engine.cleanup_expired_data(
+            n=7.0,
+            dry_run=False,
+            node_types=["EmailMessage", "Message", "InsurancePolicy", "Coverage", "DomainName", "EventReminder"],
+            current_time=now_ts,
+        )
+
+        for alive in (em_star, msg_star_half, pol_live, cov_live, addr_live, dom_pinned, "reminder_15m"):
+            self.assertIsNotNone(
+                self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (alive,)).fetchone(),
+                f"Expected {alive} to survive GC",
+            )
+        for dead in (pol_dead, cov_cascade, dom_dead):
+            self.assertIsNone(
+                self.engine.conn.execute("SELECT id FROM nodes WHERE id = ?;", (dead,)).fetchone(),
+                f"Expected {dead} to expire in GC",
+            )
+
+        for cleanup_id in (em_star, msg_star_half, pol_live, cov_live, addr_live, dom_pinned):
+            self.engine.delete_node(cleanup_id)
+
     def test_73_optional_match_cypher(self):
         """Verifies openCypher OPTIONAL MATCH compilation and left-outer-join semantics."""
         # 1. Setup test nodes

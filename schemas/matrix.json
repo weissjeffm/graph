@@ -46,7 +46,8 @@
       "relation": "part_of",
       "properties": {
         "description": "Schema template: MatrixAddress homeserver is part_of DomainName",
-        "stream_id": "stream_schema_matrix_v1"
+        "stream_id": "stream_schema_matrix_v1",
+        "retention": "pin_target"
       }
     },
     {
