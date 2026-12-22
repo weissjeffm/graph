@@ -2563,6 +2563,16 @@ def evaluate_row_predicate(row: Dict[str, Any], predicate_str: str) -> bool:
         except Exception:
             return False
 
+    m_is_not_null = re.match(r"^(.*?)\s+IS\s+NOT\s+NULL$", pred, re.IGNORECASE)
+    if m_is_not_null:
+        val = eval_row_expr(row, m_is_not_null.group(1).strip())
+        return val is not None and val != ""
+
+    m_is_null = re.match(r"^(.*?)\s+IS\s+NULL$", pred, re.IGNORECASE)
+    if m_is_null:
+        val = eval_row_expr(row, m_is_null.group(1).strip())
+        return val is None or val == ""
+
     ops = [
         ("<=", lambda a, b: a <= b),
         (">=", lambda a, b: a >= b),
@@ -3405,7 +3415,23 @@ def execute_cypher(
             ord_field = m_ord.group(1).strip()
             is_desc = bool(re.search(r"\bDESC\b", ord_field, re.IGNORECASE))
             clean_ord = re.sub(r"\b(ASC|DESC)\b", "", ord_field, flags=re.IGNORECASE).strip()
-            final_rows.sort(key=lambda r: eval_row_expr(r, clean_ord) or 0, reverse=is_desc)
+            # Sort using pre-projection rows when available so `relative.birth_date` still resolves
+            # even if RETURN aliased `relative.name AS relative`. Place NULLs last.
+            if len(final_rows) == len(filtered_rows):
+                paired = list(zip(final_rows, filtered_rows))
+                def _sort_key(pair):
+                    proj_r, raw_r = pair
+                    v = eval_row_expr(raw_r, clean_ord)
+                    if v is None:
+                        v = eval_row_expr(proj_r, clean_ord)
+                    if v is None:
+                        return (1, "")
+                    return (0, str(v))
+                paired.sort(key=lambda p: _sort_key(p)[1], reverse=is_desc)
+                paired.sort(key=lambda p: _sort_key(p)[0])
+                final_rows = [p[0] for p in paired]
+            else:
+                final_rows.sort(key=lambda r: (eval_row_expr(r, clean_ord) is None, str(eval_row_expr(r, clean_ord) or "")), reverse=is_desc)
 
         m_lim = re.search(r"\bLIMIT\b\s+(\d+)", remainder, re.IGNORECASE)
         if m_lim:

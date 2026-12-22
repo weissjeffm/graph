@@ -96,13 +96,22 @@ def _parse_epoch(val: Any) -> Optional[int]:
 
 
 class GraphEngine:
-    def __init__(self, db_path: Union[str, sqlite3.Connection] = "graph.db", auto_init: bool = True):
+    def __init__(
+        self,
+        db_path: Union[str, sqlite3.Connection] = "graph.db",
+        auto_init: bool = True,
+        read_only: bool = False,
+    ):
+        self.read_only = read_only
         if isinstance(db_path, sqlite3.Connection):
             self.db_path = None
             self.conn = db_path
         else:
             self.db_path = str(db_path)
-            self.conn = sqlite3.connect(self.db_path, timeout=30.0)
+            if read_only:
+                self.conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True, timeout=5.0)
+            else:
+                self.conn = sqlite3.connect(self.db_path, timeout=30.0)
         self.conn.row_factory = sqlite3.Row
         self._configure_db()
         self._macro_cache: Dict[str, Dict[str, str]] = {}
@@ -114,14 +123,35 @@ class GraphEngine:
         self._identity_name_cache: Dict[int, str] = {}
         self._batch_identity_mode: bool = False
         self._batch_affected_buckets: Dict[int, Set[int]] = {}
+        self._rust_store = None
         if auto_init:
             self.ensure_initialized()
 
+    def _get_rust_store(self):
+        """Lazily opens the Rust `graph_store` backend for file-backed SQLite databases."""
+        if not self.db_path or self.db_path == ":memory:":
+            return None
+        # Flush any open Python sqlite3 write transaction so Rust sees latest writes immediately
+        if not self.read_only and getattr(self.conn, "in_transaction", False):
+            self.conn.commit()
+        if self._rust_store is not None:
+            return self._rust_store
+        try:
+            from rust_graph import RustGraphStore
+            self._rust_store = RustGraphStore(self.db_path)
+            return self._rust_store
+        except Exception:
+            return None
+
     def _configure_db(self):
-        self.conn.execute("PRAGMA busy_timeout = 30000;")
-        self.conn.execute("PRAGMA foreign_keys = ON;")
-        self.conn.execute("PRAGMA journal_mode = WAL;")
-        self.conn.execute("PRAGMA synchronous = NORMAL;")
+        if self.read_only:
+            self.conn.execute("PRAGMA query_only = ON;")
+            self.conn.execute("PRAGMA busy_timeout = 5000;")
+        else:
+            self.conn.execute("PRAGMA busy_timeout = 30000;")
+            self.conn.execute("PRAGMA foreign_keys = ON;")
+            self.conn.execute("PRAGMA journal_mode = WAL;")
+            self.conn.execute("PRAGMA synchronous = NORMAL;")
         self.conn.create_function("parse_epoch", 1, _parse_epoch)
         self.conn.create_function("contains", 2, lambda s, sub: False if s is None or sub is None else (str(sub).lower() in str(s).lower()))
         self.conn.create_function("startswith", 2, lambda s, pre: False if s is None or pre is None else str(s).lower().startswith(str(pre).lower()))
@@ -155,6 +185,8 @@ class GraphEngine:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name='nodes';"
             ).fetchone()
             if not table_check:
+                if self.read_only:
+                    return
                 self.init_schema()
                 self.load_bootstrap_ontology()
                 self.load_sample_data()
@@ -162,8 +194,10 @@ class GraphEngine:
                 self.refresh_macro_cache()
                 self.refresh_format_cache()
                 self.refresh_relation_cache()
-                self.migrate_named_queries_to_functions()
-            self.migrate_identities_schema()
+                if not self.read_only:
+                    self.migrate_named_queries_to_functions()
+            if not self.read_only:
+                self.migrate_identities_schema()
         except Exception:
             pass
 
@@ -644,16 +678,17 @@ class GraphEngine:
             self.conn.executescript(f.read())
         self.conn.commit()
 
-    def load_json(self, source: Union[str, dict]) -> Dict[str, int]:
+    def load_json(self, source: Union[str, dict], prune: bool = True) -> Dict[str, int]:
         """
         Unified importer for schemas and datasets in standard JSON format.
         Source can be a file path (str) or a parsed dictionary.
+        Set prune=False for incremental/batched upserts that share a stream_id.
         Returns count of inserted nodes and edges: {'nodes': int, 'edges': int}.
         """
         with self.batch_identity_updates():
-            return self._load_json_internal(source)
+            return self._load_json_internal(source, prune=prune)
 
-    def _load_json_internal(self, source: Union[str, dict]) -> Dict[str, int]:
+    def _load_json_internal(self, source: Union[str, dict], prune: bool = True) -> Dict[str, int]:
         if isinstance(source, str):
             with open(source, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -667,7 +702,7 @@ class GraphEngine:
 
         # Phase 0: Prune obsolete schema elements if stream_id is provided
         stream_id = data.get("stream_id")
-        if stream_id:
+        if stream_id and prune:
             new_node_ids = {stream_id}
             for n in data.get("nodes", []):
                 if n.get("id"):
@@ -1969,6 +2004,21 @@ class GraphEngine:
         if not anchor_ids:
             return []
 
+        rust_store = self._get_rust_store()
+        if rust_store is not None:
+            try:
+                return rust_store.spreading_activation(
+                    anchor_ids=anchor_ids,
+                    max_depth=max_depth,
+                    decay=decay,
+                    energy_cutoff=energy_cutoff,
+                    limit=limit,
+                    include_schema=include_schema,
+                    schema_limit=schema_limit,
+                )
+            except Exception:
+                pass
+
         import math
 
         # Scale legacy high cutoffs (e.g. 0.1 or 0.12 designed for un-normalized walks)
@@ -2405,11 +2455,32 @@ class GraphEngine:
                 break
         return expanded
 
+    def _can_use_rust_cypher(self, cypher_query: str) -> bool:
+        """Returns True if `cypher_query` is supported by the Rust Cypher compiler."""
+        if getattr(self, "_multi_macro_patterns", None):
+            for rel_name in self._multi_macro_patterns:
+                if f":{rel_name}" in cypher_query:
+                    return False
+        if re.search(r"\b(CALL|UNWIND|SHORTESTPATH|ALLPATHS)\b", cypher_query, re.IGNORECASE):
+            return False
+        return True
+
+    def _is_write_cypher(self, cypher_query: str) -> bool:
+        return bool(re.search(r"\b(CREATE|MERGE|SET|DELETE)\b", cypher_query, re.IGNORECASE))
+
     def compile_cypher_to_sql(self, cypher_query: str, expand_macros: bool = True) -> str:
         """Compiles an openCypher query to an executable SQLite SQL string."""
         import cypher_engine
         if not self._macro_cache and not getattr(self, "_multi_macro_patterns", None):
             self.refresh_macro_cache()
+
+        rust_store = self._get_rust_store()
+        if rust_store is not None and expand_macros and self._can_use_rust_cypher(cypher_query):
+            try:
+                expanded = self.expand_cypher_macros(cypher_query)
+                return rust_store.compile_cypher_to_sql(expanded)
+            except Exception:
+                pass
 
         return cypher_engine.compile_cypher_to_sql(
             cypher_query,
@@ -2424,6 +2495,30 @@ class GraphEngine:
         import cypher_engine
         if not self._macro_cache and not getattr(self, "_multi_macro_patterns", None):
             self.refresh_macro_cache()
+
+        rust_store = self._get_rust_store()
+        if rust_store is not None and self._can_use_rust_cypher(cypher_query):
+            try:
+                import time as _time
+                _t0 = _time.perf_counter()
+                if self._is_write_cypher(cypher_query):
+                    expanded = cypher_query
+                    res = rust_store.execute_cypher_write(cypher_query, params=params)
+                else:
+                    expanded = self.expand_cypher_macros(cypher_query)
+                    res = rust_store.execute_cypher(expanded, params=params)
+                _elapsed_ms = (_time.perf_counter() - _t0) * 1000.0
+                return cypher_engine.CypherResult(
+                    columns=res["columns"],
+                    rows=res["rows"],
+                    matched_node_ids=set(),
+                    matched_edge_ids=set(),
+                    execution_time_ms=_elapsed_ms,
+                    compiled_sql=res["sql"],
+                    expanded_cypher=expanded,
+                )
+            except Exception:
+                pass
 
         return cypher_engine.execute_cypher(
             self.conn,
@@ -3909,4 +4004,10 @@ class GraphEngine:
         }
 
     def close(self):
+        if getattr(self, "_rust_store", None) is not None:
+            try:
+                self._rust_store.close()
+            except Exception:
+                pass
+            self._rust_store = None
         self.conn.close()
