@@ -213,6 +213,11 @@ class WhatsAppSynchronizer:
         self.history_sync_received = False
         self.idle_timer: Optional[threading.Timer] = None
         self.shutdown_flag = threading.Event()
+        self._conv_lock = threading.Lock()
+        self._flush_lock = threading.Lock()
+        self._flush_timer: Optional[threading.Timer] = None
+        self._flush_debounce_sec = 2.0
+        self._contacts_dirty = False
 
         # Metadata stores
         # JID -> {"name": ..., "push_name": ..., "phone": ...}
@@ -364,12 +369,84 @@ class WhatsAppSynchronizer:
         self.shutdown_flag.set()
         if self.idle_timer:
             self.idle_timer.cancel()
+        if self._flush_timer:
+            self._flush_timer.cancel()
         try:
             neonize_client.stop_event.set()
             if self.client:
                 self.client.stop()
         except Exception as e:
             logger.debug("Error while stopping client: %s", e)
+
+    def _schedule_watch_flush(self, delay: Optional[float] = None, sync_contacts: bool = False):
+        """Schedules a debounced flush of buffered messages to graph.db when in --watch mode."""
+        if not self.watch or self.shutdown_flag.is_set():
+            return
+        if sync_contacts:
+            self._contacts_dirty = True
+        wait_sec = self._flush_debounce_sec if delay is None else delay
+        with self._conv_lock:
+            if self._flush_timer:
+                self._flush_timer.cancel()
+            self._flush_timer = threading.Timer(wait_sec, self.flush_pending_to_graph)
+            self._flush_timer.daemon = True
+            self._flush_timer.start()
+
+    def flush_pending_to_graph(self, sync_contacts: bool = False) -> Dict[str, int]:
+        """Atomically drains buffered conversations and upserts them into graph.db."""
+        with self._conv_lock:
+            if not self.conversations and not (sync_contacts or self._contacts_dirty):
+                return {"chats": 0, "messages": 0, "nodes": 0, "edges": 0}
+            pending_convs = {}
+            for cid, chat_data in self.conversations.items():
+                if chat_data.get("entries"):
+                    pending_convs[cid] = {
+                        "title": chat_data["title"],
+                        "entries": list(chat_data["entries"]),
+                    }
+                    chat_data["entries"].clear()
+            do_contacts = sync_contacts or self._contacts_dirty
+            self._contacts_dirty = False
+
+        summary = {"chats": len(pending_convs), "messages": 0, "nodes": 0, "edges": 0}
+        if not self.import_db or not os.path.exists(self.graph_db):
+            return summary
+
+        with self._flush_lock:
+            engine = GraphEngine(self.graph_db)
+            try:
+                for cid, chat_data in pending_convs.items():
+                    title = chat_data["title"]
+                    entries = chat_data["entries"]
+                    if not entries:
+                        continue
+                    entries.sort(key=lambda x: x["timestamp"])
+                    summary["messages"] += len(entries)
+                    slug = slugify(title)[:40].strip("_")
+                    chat_id = f"chat_wa_{slug}"
+                    dataset = build_graph_dataset(
+                        entries,
+                        chat_title=title,
+                        chat_id=chat_id,
+                        since=self.since,
+                        db_engine=engine,
+                    )
+                    is_valid, errors, _warnings = engine.validate_dataset(dataset)
+                    if not is_valid:
+                        logger.warning("Schema validation failed for '%s': %s", title, errors[:3])
+                        continue
+                    res = engine.load_json(dataset)
+                    summary["nodes"] += res.get("nodes", 0)
+                    summary["edges"] += res.get("edges", 0)
+                    logger.info(
+                        "Flushed WhatsApp batch for '%s' (%d msgs -> %d nodes, %d edges)",
+                        title, len(entries), res.get("nodes", 0), res.get("edges", 0),
+                    )
+                if do_contacts:
+                    self.sync_contacts_to_graph(engine)
+            finally:
+                engine.close()
+        return summary
 
     def on_qr(self, client: NewClient, qr_data: bytes):
         """Custom QR Code event handler with styled terminal display."""
@@ -395,6 +472,7 @@ class WhatsAppSynchronizer:
 
     def on_connected(self, client: NewClient, ev: ConnectedEv):
         self.is_connected = True
+        self._reconnect_delay = 5
         print("\n⚡ Connected to WhatsApp WebSocket network!")
         print("Session persistence: %s" % self.session_db)
         self._reset_idle_timer()
@@ -413,6 +491,8 @@ class WhatsAppSynchronizer:
 
     def on_offline_sync_completed(self, client: NewClient, ev: OfflineSyncCompletedEv):
         print(f"✓ Offline sync completed ({ev.Count} items processed).")
+        if self.watch:
+            self._schedule_watch_flush(delay=0.5, sync_contacts=True)
         self._reset_idle_timer()
 
     def on_history_sync(self, client: NewClient, ev: HistorySyncEv):
@@ -452,33 +532,36 @@ class WhatsAppSynchronizer:
 
         # 4. Ingest conversations and messages
         total_msgs = 0
-        for conv in data.conversations:
-            cid = clean_jid(conv.ID)
-            # Skip broadcast channels or status
-            if "status@broadcast" in cid or "@broadcast" in cid:
-                continue
+        with self._conv_lock:
+            for conv in data.conversations:
+                cid = clean_jid(conv.ID)
+                # Skip broadcast channels or status
+                if "status@broadcast" in cid or "@broadcast" in cid:
+                    continue
 
-            # Resolve chat title
-            title = conv.name or conv.displayName
-            if not title:
-                contact_info = self.contacts_map.get(cid, {})
-                title = contact_info.get("name") or contact_info.get("push_name")
-            if not title:
-                phone_num = jid_to_phone(cid)
-                title = format_phone_number(phone_num) if phone_num else cid.split("@")[0]
+                # Resolve chat title
+                title = conv.name or conv.displayName
+                if not title:
+                    contact_info = self.contacts_map.get(cid, {})
+                    title = contact_info.get("name") or contact_info.get("push_name")
+                if not title:
+                    phone_num = jid_to_phone(cid)
+                    title = format_phone_number(phone_num) if phone_num else cid.split("@")[0]
 
-            chat_rec = self.conversations.setdefault(cid, {"title": title, "entries": []})
-            if title and chat_rec["title"] in (cid, cid.split("@")[0]):
-                chat_rec["title"] = title
+                chat_rec = self.conversations.setdefault(cid, {"title": title, "entries": []})
+                if title and chat_rec["title"] in (cid, cid.split("@")[0]):
+                    chat_rec["title"] = title
 
-            for hs_msg in conv.messages:
-                wmi = hs_msg.message
-                entry = self._parse_web_message_info(cid, wmi)
-                if entry:
-                    chat_rec["entries"].append(entry)
-                    total_msgs += 1
+                for hs_msg in conv.messages:
+                    wmi = hs_msg.message
+                    entry = self._parse_web_message_info(cid, wmi)
+                    if entry:
+                        chat_rec["entries"].append(entry)
+                        total_msgs += 1
 
         print(f"   ✓ Processed {total_msgs} messages across {convs_count} conversations in this chunk.")
+        if self.watch and (total_msgs > 0 or contacts_count > 0):
+            self._schedule_watch_flush(delay=2.0, sync_contacts=True)
         self._reset_idle_timer()
 
     def on_message(self, client: NewClient, ev: MessageEv):
@@ -508,7 +591,6 @@ class WhatsAppSynchronizer:
         resolved_sender = self.lid_to_phone_map.get(sender_jid, sender_jid)
         sender_phone = "" if is_from_me else (jid_to_phone(resolved_sender) or "")
 
-        chat_rec = self.conversations.setdefault(chat_jid, {"title": self._resolve_chat_title(chat_jid), "entries": []})
         entry = {
             "timestamp": dt.isoformat(),
             "author": author,
@@ -520,8 +602,13 @@ class WhatsAppSynchronizer:
         if sender_phone:
             entry["sender_phone"] = sender_phone
             entry["sender_phone_display"] = format_phone_number(sender_phone)
-        chat_rec["entries"].append(entry)
-        print(f"💬 [{chat_rec['title']}] {author}: {text[:60]}")
+        with self._conv_lock:
+            chat_rec = self.conversations.setdefault(chat_jid, {"title": self._resolve_chat_title(chat_jid), "entries": []})
+            chat_rec["entries"].append(entry)
+            chat_title = chat_rec["title"]
+        print(f"💬 [{chat_title}] {author}: {text[:60]}")
+        if self.watch:
+            self._schedule_watch_flush(delay=2.0)
         self._reset_idle_timer()
 
     def _resolve_author_name(self, is_from_me: bool, sender_jid: str, push_name: Optional[str] = None) -> str:
@@ -594,7 +681,7 @@ class WhatsAppSynchronizer:
             entry["sender_phone_display"] = format_phone_number(sender_phone)
         return entry
 
-    def run(self):
+    def run(self, register_signals: bool = True):
         """Starts client connection, registers event listeners, and processes sync."""
         os.makedirs(self.output_dir, exist_ok=True)
         print("🚀 Initializing WhatsApp client...")
@@ -607,37 +694,53 @@ class WhatsAppSynchronizer:
         else:
             print("ℹ️  No active session found. A QR code will be displayed below for authorization.")
 
-        self.client = NewClient(self.session_db)
-        self.client.qr(self.on_qr)
+        if register_signals and threading.current_thread() is threading.main_thread():
+            def _sig_handler(sig, frame):
+                print("\n🛑 Interrupt received. Shutting down cleanly...")
+                self._stop_and_finalize()
 
-        # Register event handlers
-        self.client.event(ConnectedEv)(self.on_connected)
-        self.client.event(PairStatusEv)(self.on_pair_status)
-        self.client.event(DisconnectedEv)(self.on_disconnected)
-        self.client.event(LoggedOutEv)(self.on_logged_out)
-        self.client.event(OfflineSyncCompletedEv)(self.on_offline_sync_completed)
-        self.client.event(HistorySyncEv)(self.on_history_sync)
-        self.client.event(MessageEv)(self.on_message)
+            signal.signal(signal.SIGINT, _sig_handler)
+            signal.signal(signal.SIGTERM, _sig_handler)
 
-        # Handle signals for clean shutdown
-        def _sig_handler(sig, frame):
-            print("\n🛑 Interrupt received. Shutting down cleanly...")
-            self._stop_and_finalize()
+        self._reconnect_delay = 5
+        while not self.shutdown_flag.is_set():
+            neonize_client.stop_event.clear()
+            self.client = NewClient(self.session_db)
+            self.client.qr(self.on_qr)
 
-        signal.signal(signal.SIGINT, _sig_handler)
-        signal.signal(signal.SIGTERM, _sig_handler)
+            # Register event handlers
+            self.client.event(ConnectedEv)(self.on_connected)
+            self.client.event(PairStatusEv)(self.on_pair_status)
+            self.client.event(DisconnectedEv)(self.on_disconnected)
+            self.client.event(LoggedOutEv)(self.on_logged_out)
+            self.client.event(OfflineSyncCompletedEv)(self.on_offline_sync_completed)
+            self.client.event(HistorySyncEv)(self.on_history_sync)
+            self.client.event(MessageEv)(self.on_message)
 
-        try:
-            print("Connecting... (Press Ctrl+C at any time to exit)")
-            self.client.connect()
-        except KeyboardInterrupt:
-            self._stop_and_finalize()
-        except Exception as e:
-            if "close to websocket" not in str(e).lower():
-                print(f"Connection ended: {e}")
+            try:
+                print("Connecting... (Press Ctrl+C at any time to exit)")
+                self.client.connect()
+            except KeyboardInterrupt:
+                self._stop_and_finalize()
+                break
+            except Exception as e:
+                if "close to websocket" not in str(e).lower():
+                    print(f"Connection ended: {e}")
+
+            if not self.watch or self.shutdown_flag.is_set():
+                break
+
+            delay = self._reconnect_delay
+            self._reconnect_delay = min(60, self._reconnect_delay * 2)
+            print(f"🔄 Reconnecting to WhatsApp in {delay}s...")
+            if self.shutdown_flag.wait(delay):
+                break
 
         # Post-sync processing
-        self.persist_and_import()
+        if self.watch:
+            self.flush_pending_to_graph(sync_contacts=True)
+        else:
+            self.persist_and_import()
 
     def persist_and_import(self):
         """Exports and imports all received conversations into Property Graph and files."""

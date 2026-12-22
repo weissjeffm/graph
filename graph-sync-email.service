@@ -1,0 +1,14 @@
+[Unit]
+Description=Graph Email Incremental Sync Service (Maildir -> graph.db)
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/jweiss/workspace/graph_node
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/jweiss/workspace/graph_node/sync_service.py run --only-email --no-pid-file --maildir /home/jweiss/Mail/Namecheap --email-interval 60 --log-file /home/jweiss/workspace/graph_node/sync_email.log
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

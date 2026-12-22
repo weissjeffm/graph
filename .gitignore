@@ -12,3 +12,7 @@ test_graph.db
 *.db.bootstrap
 *.sqlite3*
 whatsapp_session*
+graph_append_only.db
+email_sync_state.json
+sync_*.log
+sync_service.pid

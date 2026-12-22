@@ -436,6 +436,135 @@ def build_email_graph(messages: List[Dict[str, Any]], limit: Optional[int] = Non
     return dataset
 
 
+def _load_email_sync_state(state_file: str) -> Dict[str, Any]:
+    if os.path.exists(state_file):
+        try:
+            with open(state_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict) and isinstance(data.get("seen"), dict):
+                    return data
+        except Exception:
+            pass
+    return {"seen": {}, "last_sync": None}
+
+
+def _save_email_sync_state(state_file: str, state: Dict[str, Any]) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(state_file)), exist_ok=True)
+    tmp_path = f"{state_file}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(state, f, separators=(",", ":"))
+    os.replace(tmp_path, state_file)
+
+
+def sync_maildir_incremental(
+    mail_dir: str,
+    db_path: str = DEFAULT_DB,
+    state_file: Optional[str] = None,
+    batch_size: int = 100,
+    since_ts: Optional[float] = None,
+    initial_limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Incrementally discovers new or modified Maildir/RFC822 files since the last sync,
+    transforms them into Property Graph datasets, validates, and upserts into graph.db.
+    """
+    mail_dir = os.path.expanduser(mail_dir)
+    if state_file is None:
+        state_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "email_sync_state.json")
+
+    state = _load_email_sync_state(state_file)
+    seen: Dict[str, float] = state["seen"]
+    is_first_run = not os.path.exists(state_file)
+
+    if not os.path.exists(mail_dir):
+        return {"discovered": 0, "parsed": 0, "nodes": 0, "edges": 0, "errors": [f"Path not found: {mail_dir}"]}
+
+    pending: List[Tuple[float, str, str, str]] = []
+    for root, dirs, files in os.walk(mail_dir):
+        folder_name = os.path.basename(os.path.normpath(root))
+        if folder_name in ("cur", "new"):
+            parent_folder = os.path.basename(os.path.dirname(os.path.normpath(root)))
+            mailbox_name = parent_folder.lstrip(".") if parent_folder else "INBOX"
+            for f in files:
+                if f.startswith("."):
+                    continue
+                fp = os.path.join(root, f)
+                try:
+                    mt = os.path.getmtime(fp)
+                except OSError:
+                    continue
+                if since_ts is not None and mt < since_ts:
+                    continue
+                rel = os.path.relpath(fp, mail_dir)
+                prev_mt = seen.get(rel)
+                if prev_mt is None or abs(mt - prev_mt) > 1e-6:
+                    pending.append((mt, fp, rel, mailbox_name))
+        elif not any(sub in dirs for sub in ("cur", "new")):
+            for f in files:
+                if f.startswith(".") or f.endswith((".json", ".sqlite", ".db", ".txt")):
+                    continue
+                fp = os.path.join(root, f)
+                try:
+                    mt = os.path.getmtime(fp)
+                except OSError:
+                    continue
+                if since_ts is not None and mt < since_ts:
+                    continue
+                rel = os.path.relpath(fp, mail_dir)
+                prev_mt = seen.get(rel)
+                if prev_mt is None or abs(mt - prev_mt) > 1e-6:
+                    pending.append((mt, fp, rel, folder_name or "INBOX"))
+
+    pending.sort(key=lambda x: x[0], reverse=True)
+    if is_first_run and initial_limit and initial_limit > 0:
+        pending = pending[:initial_limit]
+
+    stats: Dict[str, Any] = {
+        "discovered": len(pending),
+        "parsed": 0,
+        "nodes": 0,
+        "edges": 0,
+        "errors": [],
+    }
+
+    if not pending:
+        state["last_sync"] = datetime.now(timezone.utc).isoformat()
+        _save_email_sync_state(state_file, state)
+        return stats
+
+    engine = GraphEngine(db_path)
+    try:
+        for i in range(0, len(pending), batch_size):
+            chunk = pending[i : i + batch_size]
+            parsed_msgs: List[Dict[str, Any]] = []
+            chunk_rels: List[Tuple[str, float]] = []
+            for mt, fp, rel, mbox in chunk:
+                p = parse_email_file(fp, mailbox_name=mbox)
+                if p:
+                    parsed_msgs.append(p)
+                chunk_rels.append((rel, mt))
+
+            stats["parsed"] += len(parsed_msgs)
+            if parsed_msgs:
+                dataset = build_email_graph(parsed_msgs)
+                is_valid, errors, _warnings = engine.validate_dataset(dataset)
+                if not is_valid:
+                    stats["errors"].extend(errors[:10])
+                    continue
+                res = engine.load_json(dataset, prune=False)
+                stats["nodes"] += res.get("nodes", 0)
+                stats["edges"] += res.get("edges", 0)
+
+            for rel, mt in chunk_rels:
+                seen[rel] = mt
+            state["last_sync"] = datetime.now(timezone.utc).isoformat()
+            _save_email_sync_state(state_file, state)
+    finally:
+        engine.close()
+
+    return stats
+
+
 def main():
     parser = argparse.ArgumentParser(description="Maildir / RFC 822 Email Exporter & Property Graph Importer")
     parser.add_argument("--dir", "-d", help="Path to Maildir folder or base mail directory")

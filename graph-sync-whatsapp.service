@@ -1,0 +1,15 @@
+[Unit]
+Description=Graph WhatsApp Live Streaming Sync Service (WhatsApp -> graph.db)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/jweiss/workspace/graph_node
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/jweiss/workspace/graph_node/sync_service.py run --only-whatsapp --no-pid-file --log-file /home/jweiss/workspace/graph_node/sync_whatsapp.log
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

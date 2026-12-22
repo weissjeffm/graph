@@ -1,0 +1,14 @@
+[Unit]
+Description=Graph Email & WhatsApp Sync Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/jweiss/workspace/graph_node
+ExecStart=/usr/bin/python3 /home/jweiss/workspace/graph_node/sync_service.py run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
