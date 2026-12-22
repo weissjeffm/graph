@@ -203,3 +203,67 @@ let report = store.cleanup_expired_data(&GcOptions {
 })?;
 ```
 
+---
+
+## 6. Python FFI Wrapper (`rust_graph.py`) & `GraphEngine` Delegation
+
+`rust_graph.py` wraps `libgraph_store.so` (`graph_store/src/ffi.rs`) over zero-dependency `ctypes`, and file-backed `GraphEngine` instances delegate read/write Cypher and spreading activation to `RustGraphStore` automatically when `libgraph_store.so` is built.
+
+- **Prerequisite**: Build `libgraph_store.so` under `graph_store/target/release/` (or override the path via `GRAPH_STORE_LIB=/path/to/libgraph_store.so`).
+- **Read-only connections**: `GraphEngine("graph.db", read_only=True)` opens SQLite with `?mode=ro` + `PRAGMA query_only = ON` so concurrent readers never block writers.
+
+```python
+from rust_graph import RustGraphStore, migrate_legacy_db
+
+# Direct append-only or legacy SQLite access via Rust FFI
+with RustGraphStore(":memory:") as gs:
+    gs.create_stream("notes", "11" * 32, kind="stream", encrypted=False)
+    gs.append_node_upsert("notes", "n1", "Person", "Alice", {"city": "Boulder"}, timestamp=1)
+    res = gs.execute_cypher("MATCH (p:Person) RETURN p.name AS name, p.city AS city")
+    # res["rows"] => [{"name": "Alice", "city": "Boulder"}]
+
+# Migrate a legacy graph.db to append-only signed chunks without mutating the source DB
+report = migrate_legacy_db("graph.db", "graph_append_only.db")
+```
+
+---
+
+## 7. Continuous Email & WhatsApp Sync Service (`sync_service.py`)
+
+`sync_service.py` combines incremental Maildir ingestion (`import_email.sync_maildir_incremental`) and live debounced WhatsApp WebSocket streaming (`sync_whatsapp.py --watch` with auto-reconnect) into a unified background daemon or `systemd --user` service.
+
+### CLI Commands & Flags
+
+```bash
+# Run both Email + WhatsApp sync in foreground
+python3 sync_service.py run --db graph.db --maildir ~/Maildir --email-interval 60
+
+# Detached daemon lifecycle & health check
+python3 sync_service.py start --only-email --maildir ~/Mail/Namecheap
+python3 sync_service.py status
+python3 sync_service.py stop
+```
+
+- **Key flags**: `--db`, `--maildir`, `--session-db`, `--email-state` (defaults to `email_sync_state.json`), `--email-interval` (seconds), `--email-initial-limit` (default `200`, `0` for unlimited), `--since` (ISO date), `--only-email`, `--only-whatsapp`, `--no-pid-file`, `--log-file`.
+- **User systemd units**: `graph-sync.service` (combined), `graph-sync-email.service`, and `graph-sync-whatsapp.service` can be copied/linked into `~/.config/systemd/user/` and enabled with `systemctl --user enable --now <unit>`.
+
+---
+
+## 8. Desktop Graph Spotlight & Natural Language Query (`spotlight.py`, `nl_query.py`)
+
+`spotlight.py` launches a single-instance PySide6 floating desktop query bar (re-invoking `python3 spotlight.py` from a desktop shortcut such as `Super+Space` toggles the existing window closed) with four modes backed by `nl_query.py`:
+
+1. **Ask AI**: Hybrid FTS/entity anchor extraction + `SchemaDiscoverer` + LocalAI Text2Cypher & answer synthesis.
+2. **Cascade SA**: Miller-column cascading Spreading Activation explorer with multi-select union walks.
+3. **Connect**: Bidirectional shortest-path finder between two entities.
+4. **Cypher**: Direct openCypher query console.
+
+### Environment Variables & Desktop Explorer CLI
+
+| Variable / Flag | Default | Purpose |
+| :--- | :--- | :--- |
+| `GRAPH_DB_PATH` | `./graph.db` | Default SQLite database opened by `spotlight.py` and `explorer_gui.py` / `gui.main_window`. |
+| `LOCALAI_URL` | `http://192.168.11.22:8080/v1/chat/completions` | OpenAI-compatible chat completions endpoint used by `nl_query.py` and `test_qwen_cypher.py`. |
+| `LOCALAI_MODEL` | `qwen3.8-27b` | Model identifier sent in chat completion payloads. |
+| `python3 explorer_gui.py -d /path/to/graph.db` | `GRAPH_DB_PATH` or `graph.db` | Open a specific SQLite graph database in the Desktop Explorer (`-d`/`--db` or positional `DB_PATH`). |
+

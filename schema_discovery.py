@@ -117,6 +117,13 @@ class SchemaDiscoverer:
     def __init__(self, conn: sqlite3.Connection, llm_caller: Callable[..., str]):
         self.conn = conn
         self.llm_caller = llm_caller
+        views = {
+            r[0] for r in self.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'view'"
+            ).fetchall()
+        }
+        self._nodes_tbl = "current_nodes" if "current_nodes" in views else "nodes"
+        self._edges_tbl = "current_edges" if "current_edges" in views else "edges"
 
     def search_candidate_types(self, keywords: List[str], limit_per_keyword: int = 6) -> List[SchemaCandidate]:
         """Deterministic search on NodeType, RelationType, and QueryFunction."""
@@ -126,19 +133,22 @@ class SchemaDiscoverer:
             if not kw or len(kw) < 2 or kw in STOPWORDS:
                 continue
 
-            sql = """
+            # Fetch all matching schema rows (schema catalog is small) and rank in Python
+            # before slicing so RelationTypes/QueryFunctions are never silently truncated
+            # behind NodeTypes by an unordered SQL LIMIT.
+            sql = f"""
             SELECT id, type, name, properties
-            FROM nodes
+            FROM {self._nodes_tbl}
             WHERE type IN ('NodeType', 'RelationType', 'QueryFunction')
               AND (
                 lower(name) = ?
                 OR json_extract(properties, '$.aliases') LIKE ?
                 OR lower(name) LIKE ?
                 OR json_extract(properties, '$.description') LIKE ?
-              )
-            LIMIT ?;
+              );
             """
-            for row in self.conn.execute(sql, (kw, f'%"%{kw}%"%', f'%{kw}%', f'%{kw}%', limit_per_keyword)).fetchall():
+            kw_matches: List[SchemaCandidate] = []
+            for row in self.conn.execute(sql, (kw, f'%"%{kw}%"%', f'%{kw}%', f'%{kw}%')).fetchall():
                 node_id, meta_type, name, props_raw = row
                 props = json.loads(props_raw or '{}')
                 aliases = [str(a).lower() for a in props.get('aliases', [])]
@@ -157,19 +167,35 @@ class SchemaDiscoverer:
                 elif kw in props.get('description', '').lower():
                     score = 40
 
-                if name not in found or score > found[name].score:
-                    found[name] = SchemaCandidate(
-                        id=node_id,
-                        meta_type=meta_type,
-                        name=name,
-                        description=props.get('description', '').strip(),
-                        stream_id=props.get('stream_id', ''),
-                        aliases=props.get('aliases', []),
-                        fields=props.get('fields', {}) if isinstance(props.get('fields'), dict) else {},
-                        inverse=props.get('inverse'),
-                        params=props.get('params', {}) if isinstance(props.get('params'), dict) else {},
-                        score=score
-                    )
+                kw_matches.append(SchemaCandidate(
+                    id=node_id,
+                    meta_type=meta_type,
+                    name=name,
+                    description=props.get('description', '').strip(),
+                    stream_id=props.get('stream_id', ''),
+                    aliases=props.get('aliases', []),
+                    fields=props.get('fields', {}) if isinstance(props.get('fields'), dict) else {},
+                    inverse=props.get('inverse'),
+                    params=props.get('params', {}) if isinstance(props.get('params'), dict) else {},
+                    score=score
+                ))
+
+            kw_matches.sort(key=lambda c: c.score, reverse=True)
+            selected = kw_matches[:limit_per_keyword]
+            # Ensure top matching RelationTypes aren't crowded out by NodeTypes on generic keywords
+            selected_names = {c.name for c in selected}
+            rel_added = 0
+            for c in kw_matches[limit_per_keyword:]:
+                if c.meta_type == 'RelationType' and c.name not in selected_names:
+                    selected.append(c)
+                    selected_names.add(c.name)
+                    rel_added += 1
+                    if rel_added >= 2:
+                        break
+
+            for cand in selected:
+                if cand.name not in found or cand.score > found[cand.name].score:
+                    found[cand.name] = cand
 
         # Sort by score descending
         return sorted(found.values(), key=lambda c: c.score, reverse=True)
@@ -280,9 +306,9 @@ Status Definitions:
             n_placeholders = ','.join('?' for _ in approved_node_names)
             sql_rel = f"""
             SELECT n1.name, e.relation, n2.name, json_extract(e.properties, '$.description')
-            FROM edges e
-            JOIN nodes n1 ON e.source_id = n1.id
-            JOIN nodes n2 ON e.target_id = n2.id
+            FROM {self._edges_tbl} e
+            JOIN {self._nodes_tbl} n1 ON e.source_id = n1.id
+            JOIN {self._nodes_tbl} n2 ON e.target_id = n2.id
             WHERE n1.type = 'NodeType' AND n2.type = 'NodeType'
               AND e.relation IN ({r_placeholders})
               AND (n1.name IN ({n_placeholders}) OR n2.name IN ({n_placeholders}))
@@ -292,23 +318,42 @@ Status Definitions:
                     if endpoint not in approved_node_names:
                         approved_node_names.append(endpoint)
 
+        # 1a. If only 1-2 focused non-hub NodeTypes are approved (e.g. just ['Message']),
+        # pull in their direct 1-hop template neighbor NodeTypes so incoming edges like
+        # (:EmailAddress)-[:sent]->(:Message) are never omitted.
+        non_hub_approved = [n for n in approved_node_names if n not in ('Person', 'Organization')]
+        if 1 <= len(approved_node_names) <= 2 and non_hub_approved:
+            nh_placeholders = ','.join('?' for _ in non_hub_approved)
+            sql_1hop = f"""
+            SELECT n1.name, n2.name
+            FROM {self._edges_tbl} e
+            JOIN {self._nodes_tbl} n1 ON e.source_id = n1.id
+            JOIN {self._nodes_tbl} n2 ON e.target_id = n2.id
+            WHERE n1.type = 'NodeType' AND n2.type = 'NodeType'
+              AND (n1.name IN ({nh_placeholders}) OR n2.name IN ({nh_placeholders}))
+            """
+            for src_name, tgt_name in self.conn.execute(sql_1hop, non_hub_approved + non_hub_approved).fetchall():
+                for endpoint in (src_name, tgt_name):
+                    if endpoint not in approved_node_names:
+                        approved_node_names.append(endpoint)
+
         # 1b. O(log N) 2-hop schema bridging between approved NodeTypes via indexed B-tree neighbor seeks
         if 2 <= len(approved_node_names) <= 12:
             nt_subset = approved_node_names[:8]
             nt_placeholders = ','.join('?' for _ in nt_subset)
             nt_id_rows = self.conn.execute(
-                f"SELECT id, name FROM nodes WHERE type = 'NodeType' AND name IN ({nt_placeholders})",
+                f"SELECT id, name FROM {self._nodes_tbl} WHERE type = 'NodeType' AND name IN ({nt_placeholders})",
                 nt_subset,
             ).fetchall()
             neighbor_sets: Dict[str, Set[str]] = {}
             for nt_id, _nt_name in nt_id_rows:
                 nbrs: Set[str] = set()
                 for (tgt,) in self.conn.execute(
-                    "SELECT target_id FROM edges WHERE source_id = ? LIMIT 32", (nt_id,)
+                    f"SELECT target_id FROM {self._edges_tbl} WHERE source_id = ? LIMIT 32", (nt_id,)
                 ).fetchall():
                     nbrs.add(tgt)
                 for (src,) in self.conn.execute(
-                    "SELECT source_id FROM edges WHERE target_id = ? LIMIT 32", (nt_id,)
+                    f"SELECT source_id FROM {self._edges_tbl} WHERE target_id = ? LIMIT 32", (nt_id,)
                 ).fetchall():
                     nbrs.add(src)
                 neighbor_sets[nt_id] = nbrs
@@ -322,19 +367,71 @@ Status Definitions:
             if bridge_ids:
                 b_placeholders = ','.join('?' for _ in bridge_ids)
                 for (b_name,) in self.conn.execute(
-                    f"SELECT name FROM nodes WHERE id IN ({b_placeholders}) AND type = 'NodeType'",
+                    f"SELECT name FROM {self._nodes_tbl} WHERE id IN ({b_placeholders}) AND type = 'NodeType'",
                     list(bridge_ids),
                 ).fetchall():
                     if b_name not in approved_node_names:
                         approved_node_names.append(b_name)
 
-        # 2. Fetch exact node properties & descriptions
+        # 2. Fetch template edges connecting the approved node types, plus polymorphic sibling
+        # source types for any matched (relation, target) edge (e.g. if (:Person)-[:sent]->(:Message)
+        # is included, also include (:EmailAddress|WhatsAppAddress|MatrixAddress)-[:sent]->(:Message)).
+        template_edges: List[Dict[str, str]] = []
+        seen_template_keys: Set[Tuple[str, str, str]] = set()
+        if approved_node_names:
+            placeholders = ','.join('?' for _ in approved_node_names)
+            sql = f"""
+            SELECT n1.name, e.relation, n2.name, json_extract(e.properties, '$.description')
+            FROM {self._edges_tbl} e
+            JOIN {self._nodes_tbl} n1 ON e.source_id = n1.id
+            JOIN {self._nodes_tbl} n2 ON e.target_id = n2.id
+            WHERE n1.type = 'NodeType' AND n2.type = 'NodeType'
+              AND n1.name IN ({placeholders})
+              AND n2.name IN ({placeholders})
+            """
+            for row in self.conn.execute(sql, approved_node_names + approved_node_names).fetchall():
+                key = (row[0], row[1], row[2])
+                if key not in seen_template_keys:
+                    seen_template_keys.add(key)
+                    template_edges.append({
+                        'source': row[0],
+                        'relation': row[1],
+                        'target': row[2],
+                        'description': row[3] or ''
+                    })
+                    approved_relations.add(row[1])
+
+            # Complete polymorphic sibling sources for matched (relation, target) pairs
+            rel_targets = {(te['relation'], te['target']) for te in template_edges if te['target'] not in ('Person', 'Organization')}
+            for rel_name, tgt_name in rel_targets:
+                sql_sib = f"""
+                SELECT n1.name, e.relation, n2.name, json_extract(e.properties, '$.description')
+                FROM {self._edges_tbl} e
+                JOIN {self._nodes_tbl} n1 ON e.source_id = n1.id
+                JOIN {self._nodes_tbl} n2 ON e.target_id = n2.id
+                WHERE n1.type = 'NodeType' AND n2.type = 'NodeType'
+                  AND e.relation = ? AND n2.name = ?
+                """
+                for row in self.conn.execute(sql_sib, (rel_name, tgt_name)).fetchall():
+                    key = (row[0], row[1], row[2])
+                    if key not in seen_template_keys:
+                        seen_template_keys.add(key)
+                        template_edges.append({
+                            'source': row[0],
+                            'relation': row[1],
+                            'target': row[2],
+                            'description': row[3] or ''
+                        })
+                        if row[0] not in approved_node_names:
+                            approved_node_names.append(row[0])
+
+        # 3. Fetch exact node properties & descriptions
         node_types: Dict[str, Dict[str, Any]] = {}
         if approved_node_names:
             placeholders = ','.join('?' for _ in approved_node_names)
             sql = f"""
             SELECT name, properties
-            FROM nodes
+            FROM {self._nodes_tbl}
             WHERE type = 'NodeType' AND name IN ({placeholders})
             """
             for row in self.conn.execute(sql, approved_node_names).fetchall():
@@ -353,34 +450,12 @@ Status Definitions:
                     'stream_id': props.get('stream_id', '')
                 }
 
-        # 3. Fetch template edges connecting the approved node types
-        template_edges: List[Dict[str, str]] = []
-        if approved_node_names:
-            placeholders = ','.join('?' for _ in approved_node_names)
-            sql = f"""
-            SELECT n1.name, e.relation, n2.name, json_extract(e.properties, '$.description')
-            FROM edges e
-            JOIN nodes n1 ON e.source_id = n1.id
-            JOIN nodes n2 ON e.target_id = n2.id
-            WHERE n1.type = 'NodeType' AND n2.type = 'NodeType'
-              AND n1.name IN ({placeholders})
-              AND n2.name IN ({placeholders})
-            """
-            for row in self.conn.execute(sql, approved_node_names + approved_node_names).fetchall():
-                template_edges.append({
-                    'source': row[0],
-                    'relation': row[1],
-                    'target': row[2],
-                    'description': row[3] or ''
-                })
-                approved_relations.add(row[1])
-
         # 4. Fetch DerivedRelation virtual macros and PathSummary patterns for relevant streams/types
         relevant_streams = {nt_info['stream_id'] for nt_info in node_types.values() if nt_info.get('stream_id')}
         if extra_stream_ids:
             relevant_streams.update(s for s in extra_stream_ids if s)
         derived_macros: List[Dict[str, str]] = []
-        for row in self.conn.execute("SELECT name, properties FROM nodes WHERE type = 'DerivedRelation'").fetchall():
+        for row in self.conn.execute(f"SELECT name, properties FROM {self._nodes_tbl} WHERE type = 'DerivedRelation'").fetchall():
             props = json.loads(row[1] or '{}')
             stream_id = props.get('stream_id', '')
             expansion = props.get('macro_expansion', '')
@@ -395,7 +470,7 @@ Status Definitions:
 
         q_tokens = set(extract_keywords(query))
         path_summary_map: Dict[str, Dict[str, Any]] = {}
-        for row in self.conn.execute("SELECT name, properties FROM nodes WHERE type = 'PathSummary'").fetchall():
+        for row in self.conn.execute(f"SELECT name, properties FROM {self._nodes_tbl} WHERE type = 'PathSummary'").fetchall():
             props = json.loads(row[1] or '{}')
             stream_id = props.get('stream_id', '')
             pattern = props.get('pattern', '')
@@ -426,7 +501,7 @@ Status Definitions:
             s_placeholders = ','.join('?' for _ in relevant_streams)
             q_tokens = set(extract_keywords(query))
             for row in self.conn.execute(
-                f"SELECT properties FROM nodes WHERE type = 'SchemaStream' AND id IN ({s_placeholders})",
+                f"SELECT properties FROM {self._nodes_tbl} WHERE type = 'SchemaStream' AND id IN ({s_placeholders})",
                 list(relevant_streams),
             ).fetchall():
                 props = json.loads(row[0] or '{}')
@@ -559,7 +634,7 @@ Rules:
             if nt in retained:
                 continue
             row = self.conn.execute(
-                "SELECT id, properties FROM nodes WHERE type = 'NodeType' AND name = ?",
+                f"SELECT id, properties FROM {self._nodes_tbl} WHERE type = 'NodeType' AND name = ?",
                 (nt,),
             ).fetchone()
             if row:
@@ -577,7 +652,7 @@ Rules:
             if rt in retained:
                 continue
             row = self.conn.execute(
-                "SELECT id, properties FROM nodes WHERE type = 'RelationType' AND name = ?",
+                f"SELECT id, properties FROM {self._nodes_tbl} WHERE type = 'RelationType' AND name = ?",
                 (rt,),
             ).fetchone()
             if row:

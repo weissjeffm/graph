@@ -3,6 +3,7 @@ Main Application Window for Graph Node Explorer & Editor.
 Coordinates toolbar controls, stream filtering, canvas viewports, and dock mixins.
 """
 
+import argparse
 import collections
 import json
 import math
@@ -51,6 +52,12 @@ from .topology import TopologyMixin
 from .view import GraphView
 
 
+def resolve_db_path(db_path: Optional[str] = None) -> str:
+    """Resolve the database path from explicit argument, GRAPH_DB_PATH env var, or DEFAULT_DB."""
+    resolved = db_path or os.environ.get("GRAPH_DB_PATH") or DEFAULT_DB
+    return os.path.expanduser(resolved)
+
+
 class GraphExplorerApp(
     QMainWindow,
     InspectorMixin,
@@ -66,11 +73,11 @@ class GraphExplorerApp(
 
     def __init__(self, db_path: Optional[str] = None, default_stream: Optional[str] = None):
         super().__init__()
-        self.db_path = db_path or DEFAULT_DB
+        self.db_path = resolve_db_path(db_path)
         self.engine = GraphEngine(self.db_path)
         self.default_stream = default_stream
 
-        self.setWindowTitle("Graph Node Explorer & Editor - SQLite Property Graph")
+        self.setWindowTitle(f"Graph Node Explorer & Editor - {os.path.basename(self.db_path)}")
         screen = QApplication.primaryScreen()
         if screen:
             avail = screen.availableGeometry()
@@ -1230,9 +1237,29 @@ class GraphExplorerApp(
         dialog.exec()
 
 
-def main():
-    db_file = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DB
-    app = QApplication(sys.argv)
+def main(argv: Optional[List[str]] = None):
+    parser = argparse.ArgumentParser(
+        description="Native Desktop Graph Explorer & Editor for SQLite Property Graph.",
+    )
+    parser.add_argument(
+        "db_pos",
+        nargs="?",
+        default=None,
+        metavar="DB_PATH",
+        help="Path to SQLite graph database (overrides GRAPH_DB_PATH; default: graph.db)",
+    )
+    parser.add_argument(
+        "-d",
+        "--db",
+        dest="db_opt",
+        default=None,
+        metavar="DB_PATH",
+        help="Path to SQLite graph database (overrides GRAPH_DB_PATH; default: graph.db)",
+    )
+    args, qt_args = parser.parse_known_args(argv)
+    db_file = resolve_db_path(args.db_opt or args.db_pos)
+
+    app = QApplication([sys.argv[0], *qt_args])
     app.setStyle(QStyleFactory.create("Fusion"))
 
     # In interactive exploration mode, default to the bounded Calendar stream to avoid rendering the whole graph at once

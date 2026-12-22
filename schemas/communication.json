@@ -149,7 +149,14 @@
       "type": "RelationType",
       "name": "sent",
       "properties": {
-        "description": "Indicates a person or agent dispatched a message.",
+        "aliases": [
+          "sender",
+          "sent_by",
+          "from",
+          "author",
+          "dispatched"
+        ],
+        "description": "Indicates a person, organization, or communication endpoint (EmailAddress, WhatsAppAddress, MatrixAddress) dispatched a message.",
         "inverse": "sent_by",
         "is_core": true
       }
@@ -161,9 +168,11 @@
       "properties": {
         "aliases": [
           "received_message",
-          "got"
+          "got",
+          "recipient",
+          "addressed_to"
         ],
-        "description": "Indicates a person or communication endpoint received a message.",
+        "description": "Indicates a person or communication endpoint (EmailAddress, WhatsAppAddress, MatrixAddress) is an intended recipient of a message.",
         "inverse": "received_by",
         "is_core": true
       }
@@ -427,7 +436,7 @@
     {
       "id": "query_messages_by_person",
       "name": "Messages Sent by Person Across All Protocols",
-      "description": "Find all messages sent by a person across any medium (chat, email, matrix).",
+      "description": "Find all messages sent by a person via any reachable endpoint (email, WhatsApp, Matrix) or directly.",
       "params": {
         "name": {
           "type": "string",
@@ -435,12 +444,12 @@
           "description": "Person name to find messages for"
         }
       },
-      "cypher": "MATCH (p:Person)-[:sent]->(m:Message)\nWHERE p.name CONTAINS $name\nRETURN p.name AS sender, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
+      "cypher": "MATCH (p:Person)-[:reachable_by]->(ep)-[:sent]->(m:Message)\nWHERE p.name CONTAINS $name\nRETURN p.name AS sender, ep.name AS endpoint, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
     },
     {
       "id": "query_messages_received_by_person",
       "name": "Messages Received by Person Across All Protocols",
-      "description": "Find all messages received by a person across any medium.",
+      "description": "Find all messages addressed to a person via any reachable endpoint (email, WhatsApp, Matrix) or directly.",
       "params": {
         "name": {
           "type": "string",
@@ -448,12 +457,12 @@
           "description": "Person name to find received messages for"
         }
       },
-      "cypher": "MATCH (p:Person)-[:received]->(m:Message)\nWHERE p.name CONTAINS $name\nRETURN p.name AS recipient, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
+      "cypher": "MATCH (p:Person)-[:reachable_by]->(ep)-[:received]->(m:Message)\nWHERE p.name CONTAINS $name\nRETURN p.name AS recipient, ep.name AS endpoint, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
     },
     {
       "id": "query_messages_search_all",
       "name": "Universal Message Keyword Search",
-      "description": "Search message text across all communication channels.",
+      "description": "Search message text across all communication channels and return the sender (endpoint or person).",
       "params": {
         "keyword": {
           "type": "string",
@@ -461,7 +470,7 @@
           "description": "Keyword to search in message text"
         }
       },
-      "cypher": "MATCH (p:Person)-[:sent]->(m:Message)\nWHERE m.text CONTAINS $keyword\nRETURN p.name AS sender, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
+      "cypher": "MATCH (sender)-[:sent]->(m:Message)\nOPTIONAL MATCH (p:Person)-[:reachable_by]->(sender)\nWHERE m.text CONTAINS $keyword\nRETURN sender.name AS sender, p.name AS person, m.timestamp AS timestamp, m.text AS text\nORDER BY m.timestamp DESC"
     }
   ]
 }

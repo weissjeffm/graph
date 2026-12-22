@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional
 
@@ -50,18 +51,22 @@ def call_qwen(
         headers={"Content-Type": "application/json"},
         data=json.dumps(payload).encode("utf-8"),
     )
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        choice = data["choices"][0]
-        finish_reason = choice.get("finish_reason")
-        msg = choice.get("message", {})
-        content = msg.get("content", "").strip()
-        if content:
-            content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
-            return content
-        if finish_reason == "length":
-            print(f"  {RED}Warning: Generation cut off by max_tokens limit ({max_tokens}){RESET}")
-        return msg.get("reasoning", "").strip()
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {e.code} from {LOCALAI_URL}: {err_body}") from e
+    choice = data["choices"][0]
+    finish_reason = choice.get("finish_reason")
+    msg = choice.get("message", {})
+    content = msg.get("content", "").strip()
+    if content:
+        content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
+        return content
+    if finish_reason == "length":
+        print(f"  {RED}Warning: Generation cut off by max_tokens limit ({max_tokens}){RESET}")
+    return msg.get("reasoning", "").strip()
 
 
 def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str, Any]]:
@@ -88,10 +93,31 @@ def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str,
     if content_tokens:
         fts_hits.extend(engine.search_fts(" ".join(content_tokens), limit=6))
 
+    # Exact node ID matches first (nodes_fts has `id UNINDEXED`, so IDs aren't found via FTS)
+    id_seeds: List[Dict[str, Any]] = []
+    seen_entity_ids = set()
+    id_tokens = list(dict.fromkeys(
+        t for t in re.findall(r"[A-Za-z0-9_-]+", clean_query)
+        if "_" in t or "-" in t or len(t) >= 8
+    ))
+    if id_tokens:
+        placeholders = ",".join("?" for _ in id_tokens)
+        for row in engine.conn.execute(
+            f"SELECT id, type, name, properties FROM nodes WHERE id IN ({placeholders})",
+            id_tokens,
+        ).fetchall():
+            if row[0] not in seen_entity_ids:
+                seen_entity_ids.add(row[0])
+                id_seeds.append({
+                    "id": row[0],
+                    "type": row[1],
+                    "name": row[2],
+                    "properties": row[3],
+                })
+
     # Prioritize exact/substring Person or Organization name matches for individual tokens
     # so lowercase entity names (e.g. "serena") aren't crowded out by short Topic titles
     entity_seeds: List[Dict[str, Any]] = []
-    seen_entity_ids = set()
     for tok in content_tokens:
         for row in engine.conn.execute(
             "SELECT id, type, name, properties FROM nodes "
@@ -108,10 +134,12 @@ def extract_grounding_anchors(engine: GraphEngine, query: str) -> List[Dict[str,
                 })
         fts_hits.extend(engine.search_fts(tok, limit=3))
 
-    # Deduplicate FTS seeds while preserving order (putting direct entity name matches first)
+    # Deduplicate seeds while preserving order. If the user explicitly named node ID(s),
+    # avoid diluting spreading activation with noisy generic FTS hits from words like "message".
     seen_seeds = set()
     seed_ids = []
-    for a in entity_seeds + fts_hits:
+    seed_pool = (id_seeds + entity_seeds) if id_seeds else (entity_seeds + fts_hits)
+    for a in seed_pool:
         if a["type"] in ("ValueType",):
             continue
         if a["id"] not in seen_seeds:
@@ -329,7 +357,10 @@ def run_test(engine: GraphEngine, query: str, allow_short_circuit: bool = True):
         if exec_attempt < max_exec_retries:
             reason = f"failed with error: {error_msg}" if error_msg else "returned 0 rows"
             print(f"  {YELLOW}🔄 Query {reason}; requesting Cypher repair ({exec_attempt + 1}/{max_exec_retries})...{RESET}")
-            llm_messages.append({"role": "assistant", "content": f"```cypher\n{cypher_query}\n```"})
+            # Keep context bounded: retain only the original [system, user] messages + latest failed query
+            del llm_messages[2:]
+            prev_q = cypher_query[:800] + ("..." if len(cypher_query) > 800 else "")
+            llm_messages.append({"role": "assistant", "content": f"```cypher\n{prev_q}\n```"})
             llm_messages.append({
                 "role": "user",
                 "content": (
@@ -339,11 +370,11 @@ def run_test(engine: GraphEngine, query: str, allow_short_circuit: bool = True):
                     "(for example, if the question asks for someone's mom/mother, traverse `[:child_of]->(:Person {gender: 'female'})` "
                     "instead of querying the child directly). "
                     "Double-check the exact node IDs, relation directions, and property names from the schema and activated paths, "
-                    "and output a corrected ```cypher ... ``` query."
+                    "and output ONLY a corrected ```cypher ... ``` query."
                 ),
             })
             t_rep = time.time()
-            raw_rep = call_qwen(llm_messages, temperature=0.0, max_tokens=4096)
+            raw_rep = call_qwen(llm_messages, temperature=0.0, max_tokens=1536)
             m_rep = re.search(r"```(?:cypher)?\s*(.*?)\s*```", raw_rep, re.DOTALL | re.IGNORECASE)
             cypher_query = m_rep.group(1).strip() if m_rep else raw_rep.strip()
             print(f"  • Repair Latency: {time.time() - t_rep:.2f}s")
@@ -356,20 +387,23 @@ def run_test(engine: GraphEngine, query: str, allow_short_circuit: bool = True):
     print(f"\n{BOLD}{MAGENTA}[5. Answer Synthesis via {MODEL_NAME}]{RESET}")
     t3 = time.time()
     if query_success:
-        clean_rows = []
-        for r in result_rows[:25]:
-            clean_r = {}
-            for k, v in r.items():
-                if isinstance(v, str) and len(v) > 250:
-                    clean_r[k] = v[:250] + "..."
-                else:
-                    clean_r[k] = v
-            clean_rows.append(clean_r)
+        def _truncate(val):
+            if isinstance(val, str) and len(val) > 250:
+                return val[:250] + "..."
+            if isinstance(val, dict):
+                return {k: _truncate(v) for k, v in val.items()}
+            if isinstance(val, list):
+                return [_truncate(x) for x in val[:25]]
+            return val
+
+        clean_rows = [_truncate(r) for r in result_rows[:25]]
 
         if len(result_rows) > 25:
             formatted_results = f"{json.dumps(clean_rows, default=str)}\n(Total {len(result_rows)} records returned. Above shows the first 25 records with text snippets.)"
         else:
             formatted_results = json.dumps(clean_rows, default=str)
+        if len(formatted_results) > 12000:
+            formatted_results = formatted_results[:12000] + "\n... (truncated)"
     else:
         formatted_results = f"Query failed with error: {error_msg}"
 
