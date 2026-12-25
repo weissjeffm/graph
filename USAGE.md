@@ -267,3 +267,30 @@ python3 sync_service.py stop
 | `LOCALAI_MODEL` | `qwen3.8-27b` | Model identifier sent in chat completion payloads. |
 | `python3 explorer_gui.py -d /path/to/graph.db` | `GRAPH_DB_PATH` or `graph.db` | Open a specific SQLite graph database in the Desktop Explorer (`-d`/`--db` or positional `DB_PATH`). |
 
+---
+
+## 9. Resumable Workflow Execution & Sub-Task Checkpoints (`schemas/agents_and_workflows.json`)
+
+`schemas/agents_and_workflows.json` (`stream_schema_agents_and_workflows_v1`) defines both declarative state-machine workflows (`Workflow`, `State`, `[:transitions_to {condition, priority}]`, `Role`, `AgentPersona`) and persisted, crash-resumable runtime checkpoints used by `subverse-assistant`:
+
+- **Runtime `NodeType`s (`half_life: 604800` / 7 days)**:
+  - `WorkflowRun`: execution instance tracking `workflow_id`, `current_state`, `status` (`running | waiting_subtasks | waiting_input | completed | failed | cancelled`), hierarchical sub-task lineage (`parent_run_id`, `root_run_id`, `spawned_by_call_id`, `depth`, `max_depth`), `weave_id`, `scope_id`, `iteration`, `messages_json`, and `result_summary`.
+  - `WorkflowStep`: individual state-visit record (`run_id`, `state_id`, `step_index`, `status`, `reasoning_text`, `duration_ms`).
+  - `ToolCall`: parallel tool or sub-task invocation checkpoint (`run_id`, `call_id`, `tool_name`, `args_json`, `status`, `child_run_id`, `result_json`, `replace_key`).
+- **Cascade Retention & Lineage Edges**:
+  - `(WorkflowRun)-[:part_of {retention: "owned_by_target"}]->(WorkflowRun)` (child sub-task runs expire atomically with their root `WorkflowRun`).
+  - `(WorkflowStep)-[:part_of {retention: "owned_by_target"}]->(WorkflowRun)` and `(ToolCall)-[:part_of {retention: "owned_by_target"}]->(WorkflowRun)`.
+  - `(ToolCall)-[:spawned_subtask]->(WorkflowRun)`, `(WorkflowRun)-[:instance_of]->(Workflow)`, and `(WorkflowRun)-[:in_state]->(State)`.
+- **Seeded Assistant Workflows**: `wf_assistant_turn` (`SubverseAssistantWorkflow`), `wf_subtask` (`FocusedSubtaskWorkflow`), and `wf_graph_query` (`ScopedGraphQueryWorkflow`).
+
+### Inspecting Live or Completed Runs via Cypher
+
+```cypher
+MATCH (root:WorkflowRun {depth: 0})
+OPTIONAL MATCH (tc:ToolCall)-[:part_of]->(root)
+OPTIONAL MATCH (tc)-[:spawned_subtask]->(child:WorkflowRun)
+RETURN root.id AS run_id, root.status AS status, root.current_state AS state,
+       tc.tool_name AS tool, tc.status AS tool_status, child.workflow_id AS child_workflow
+ORDER BY root.started_at_ms DESC
+```
+

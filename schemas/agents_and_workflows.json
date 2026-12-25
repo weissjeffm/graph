@@ -320,6 +320,359 @@
         "workflow_id": "wf_personal_agent",
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
+    },
+    {
+      "id": "node_workflow_run",
+      "type": "NodeType",
+      "name": "WorkflowRun",
+      "properties": {
+        "aliases": [
+          "AgentRun",
+          "TaskRun",
+          "SubtaskRun",
+          "ExecutionInstance"
+        ],
+        "description": "Persisted, crash-resumable execution instance of a Workflow, supporting bounded hierarchical sub-task trees via parent_run_id/root_run_id/depth.",
+        "format_string": "$workflow_id [$status @ $current_state] (d=$depth)",
+        "fields": {
+          "id": "string (required)",
+          "workflow_id": "string (required)",
+          "parent_run_id": "string (optional)",
+          "root_run_id": "string (required)",
+          "spawned_by_call_id": "string (optional)",
+          "depth": "integer (required)",
+          "max_depth": "integer (required)",
+          "goal": "string (optional)",
+          "current_state": "string (required)",
+          "status": "string (required: running | waiting_subtasks | waiting_input | completed | failed | cancelled)",
+          "weave_id": "string (required)",
+          "scope_id": "string (optional)",
+          "trigger_item_id": "string (optional)",
+          "requester_root": "string (optional)",
+          "agent_persona_id": "string (optional)",
+          "iteration": "integer (required)",
+          "max_iterations": "integer (required)",
+          "search_count": "integer (optional)",
+          "scrape_count": "integer (optional)",
+          "messages_json": "JSON (required)",
+          "result_summary": "string (optional)",
+          "thought_replace_key": "string (optional)",
+          "reply_item_id": "string (optional)",
+          "last_error": "string (optional)",
+          "started_at_ms": "integer (required)",
+          "updated_at_ms": "integer (required)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1",
+        "half_life": 604800,
+        "date_fields": [
+          "started_at_ms",
+          "updated_at_ms"
+        ]
+      }
+    },
+    {
+      "id": "node_workflow_step",
+      "type": "NodeType",
+      "name": "WorkflowStep",
+      "properties": {
+        "aliases": [
+          "AgentStep",
+          "StateExecution"
+        ],
+        "description": "Immutable or latest step checkpoint recording a State visit inside a WorkflowRun.",
+        "format_string": "$state_id #$step_index ($status)",
+        "fields": {
+          "id": "string (required)",
+          "run_id": "string (required)",
+          "state_id": "string (required)",
+          "step_index": "integer (required)",
+          "status": "string (required: running | completed | failed)",
+          "reasoning_text": "string (optional)",
+          "output_summary": "string (optional)",
+          "duration_ms": "integer (optional)",
+          "started_at_ms": "integer (required)",
+          "finished_at_ms": "integer (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1",
+        "half_life": 604800,
+        "date_fields": [
+          "started_at_ms",
+          "finished_at_ms"
+        ]
+      }
+    },
+    {
+      "id": "node_tool_call",
+      "type": "NodeType",
+      "name": "ToolCall",
+      "properties": {
+        "aliases": [
+          "AgentToolCall",
+          "ToolInvocation"
+        ],
+        "description": "Persisted parallel tool or sub-task invocation checkpoint inside a WorkflowRun, allowing crash recovery without re-running completed tools.",
+        "format_string": "$tool_name ($status)",
+        "fields": {
+          "id": "string (required)",
+          "run_id": "string (required)",
+          "step_id": "string (optional)",
+          "call_id": "string (required)",
+          "tool_name": "string (required)",
+          "args_json": "JSON (required)",
+          "status": "string (required: pending | running | waiting_subtask | ok | error)",
+          "child_run_id": "string (optional)",
+          "result_json": "JSON (optional)",
+          "replace_key": "string (optional)",
+          "started_at_ms": "integer (required)",
+          "finished_at_ms": "integer (optional)"
+        },
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1",
+        "half_life": 604800,
+        "date_fields": [
+          "started_at_ms",
+          "finished_at_ms"
+        ]
+      }
+    },
+    {
+      "id": "rel_instance_of",
+      "type": "RelationType",
+      "name": "instance_of",
+      "properties": {
+        "aliases": [
+          "executes_workflow"
+        ],
+        "description": "Links a runtime WorkflowRun to its declarative Workflow definition.",
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "rel_in_state",
+      "type": "RelationType",
+      "name": "in_state",
+      "properties": {
+        "aliases": [
+          "at_state",
+          "current_step"
+        ],
+        "description": "Links a runtime WorkflowRun to its active State node.",
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "rel_spawned_subtask",
+      "type": "RelationType",
+      "name": "spawned_subtask",
+      "properties": {
+        "aliases": [
+          "delegated_to_run",
+          "child_run"
+        ],
+        "description": "Links a parent ToolCall to the child sub-task WorkflowRun it spawned.",
+        "is_core": true,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "wf_assistant_turn",
+      "type": "Workflow",
+      "name": "SubverseAssistantWorkflow",
+      "properties": {
+        "name": "SubverseAssistantWorkflow",
+        "description": "Resumable Subverse LocalAI turn workflow supporting parallel tools, sub-tasks, context folding, and human-in-the-loop waits.",
+        "initial_state": "state_asst_ingest",
+        "is_default": false,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_asst_ingest",
+      "type": "State",
+      "name": "AssistantIngest",
+      "properties": {
+        "name": "AssistantIngest",
+        "action_type": "ingest_context",
+        "workflow_id": "wf_assistant_turn",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_asst_reason",
+      "type": "State",
+      "name": "AssistantReason",
+      "properties": {
+        "name": "AssistantReason",
+        "action_type": "llm_reason",
+        "model": "large",
+        "workflow_id": "wf_assistant_turn",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_asst_act",
+      "type": "State",
+      "name": "AssistantAct",
+      "properties": {
+        "name": "AssistantAct",
+        "action_type": "tool_execute",
+        "workflow_id": "wf_assistant_turn",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_asst_join_subtasks",
+      "type": "State",
+      "name": "AssistantJoinSubtasks",
+      "properties": {
+        "name": "AssistantJoinSubtasks",
+        "action_type": "join_subtasks",
+        "workflow_id": "wf_assistant_turn",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_asst_fold",
+      "type": "State",
+      "name": "AssistantFold",
+      "properties": {
+        "name": "AssistantFold",
+        "action_type": "context_fold",
+        "model": "small",
+        "workflow_id": "wf_assistant_turn",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_asst_wait_input",
+      "type": "State",
+      "name": "AssistantWaitInput",
+      "properties": {
+        "name": "AssistantWaitInput",
+        "action_type": "wait_user_input",
+        "workflow_id": "wf_assistant_turn",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_asst_deliver",
+      "type": "State",
+      "name": "AssistantDeliver",
+      "properties": {
+        "name": "AssistantDeliver",
+        "action_type": "deliver_reply",
+        "workflow_id": "wf_assistant_turn",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "wf_subtask",
+      "type": "Workflow",
+      "name": "FocusedSubtaskWorkflow",
+      "properties": {
+        "name": "FocusedSubtaskWorkflow",
+        "description": "Depth-bounded child sub-task workflow that isolates intermediate tool/scrape noise and returns a distilled summary to its parent WorkflowRun.",
+        "initial_state": "state_sub_reason",
+        "is_default": false,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_sub_reason",
+      "type": "State",
+      "name": "SubtaskReason",
+      "properties": {
+        "name": "SubtaskReason",
+        "action_type": "llm_reason",
+        "model": "large",
+        "workflow_id": "wf_subtask",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_sub_act",
+      "type": "State",
+      "name": "SubtaskAct",
+      "properties": {
+        "name": "SubtaskAct",
+        "action_type": "tool_execute",
+        "workflow_id": "wf_subtask",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_sub_deliver",
+      "type": "State",
+      "name": "SubtaskDeliver",
+      "properties": {
+        "name": "SubtaskDeliver",
+        "action_type": "deliver_subtask",
+        "workflow_id": "wf_subtask",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "wf_graph_query",
+      "type": "Workflow",
+      "name": "ScopedGraphQueryWorkflow",
+      "properties": {
+        "name": "ScopedGraphQueryWorkflow",
+        "description": "Scoped Text2Cypher sub-workflow: FTS/SA grounding -> optional short-circuit -> schema discovery -> validated Cypher generation & repair.",
+        "initial_state": "state_gq_ground",
+        "is_default": false,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_gq_ground",
+      "type": "State",
+      "name": "GraphQueryGround",
+      "properties": {
+        "name": "GraphQueryGround",
+        "action_type": "graph_ground",
+        "model": "small",
+        "workflow_id": "wf_graph_query",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_gq_discover",
+      "type": "State",
+      "name": "GraphQueryDiscoverSchema",
+      "properties": {
+        "name": "GraphQueryDiscoverSchema",
+        "action_type": "schema_discover",
+        "model": "small",
+        "workflow_id": "wf_graph_query",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_gq_cypher",
+      "type": "State",
+      "name": "GraphQueryCypherExec",
+      "properties": {
+        "name": "GraphQueryCypherExec",
+        "action_type": "cypher_generate_and_exec",
+        "model": "large",
+        "workflow_id": "wf_graph_query",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "id": "state_gq_done",
+      "type": "State",
+      "name": "GraphQueryDone",
+      "properties": {
+        "name": "GraphQueryDone",
+        "action_type": "deliver_subtask",
+        "workflow_id": "wf_graph_query",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
     }
   ],
   "edges": [
@@ -460,6 +813,294 @@
       "properties": {
         "description": "Schema template: AgentPersona is composed_of Role",
         "retention": "pin_target",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "node_workflow_run",
+      "relation": "defines_type",
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "node_workflow_step",
+      "relation": "defines_type",
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "node_tool_call",
+      "relation": "defines_type",
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "rel_instance_of",
+      "relation": "defines_relation",
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "rel_in_state",
+      "relation": "defines_relation",
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "stream_schema_agents_and_workflows_v1",
+      "target_id": "rel_spawned_subtask",
+      "relation": "defines_relation",
+      "properties": {
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "node_workflow_run",
+      "target_id": "node_workflow_run",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: child sub-task WorkflowRun is part_of parent WorkflowRun (cascade GC)",
+        "retention": "owned_by_target",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "node_workflow_step",
+      "target_id": "node_workflow_run",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: WorkflowStep is part_of WorkflowRun (cascade GC)",
+        "retention": "owned_by_target",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "node_tool_call",
+      "target_id": "node_workflow_run",
+      "relation": "part_of",
+      "properties": {
+        "description": "Schema template: ToolCall is part_of WorkflowRun (cascade GC)",
+        "retention": "owned_by_target",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "node_tool_call",
+      "target_id": "node_workflow_run",
+      "relation": "spawned_subtask",
+      "properties": {
+        "description": "Schema template: ToolCall spawned child sub-task WorkflowRun",
+        "retention": "independent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "node_workflow_run",
+      "target_id": "node_workflow",
+      "relation": "instance_of",
+      "properties": {
+        "description": "Schema template: WorkflowRun is instance_of Workflow",
+        "retention": "independent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "node_workflow_run",
+      "target_id": "node_state",
+      "relation": "in_state",
+      "properties": {
+        "description": "Schema template: WorkflowRun is currently in_state State",
+        "retention": "independent",
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_ingest",
+      "target_id": "state_asst_reason",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_reason",
+      "target_id": "state_asst_act",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "needs_tools",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_reason",
+      "target_id": "state_asst_join_subtasks",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "wait_subtasks",
+        "priority": 2,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_reason",
+      "target_id": "state_asst_wait_input",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "wait_input",
+        "priority": 3,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_reason",
+      "target_id": "state_asst_deliver",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "ready",
+        "priority": 4,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_act",
+      "target_id": "state_asst_join_subtasks",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "wait_subtasks",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_act",
+      "target_id": "state_asst_fold",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "needs_fold",
+        "priority": 2,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_act",
+      "target_id": "state_asst_reason",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "always",
+        "priority": 3,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_join_subtasks",
+      "target_id": "state_asst_reason",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_fold",
+      "target_id": "state_asst_reason",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_asst_wait_input",
+      "target_id": "state_asst_reason",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "resumed",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_sub_reason",
+      "target_id": "state_sub_act",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "needs_tools",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_sub_reason",
+      "target_id": "state_sub_deliver",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "ready",
+        "priority": 2,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_sub_act",
+      "target_id": "state_sub_reason",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_gq_ground",
+      "target_id": "state_gq_done",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "short_circuit",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_gq_ground",
+      "target_id": "state_gq_discover",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "need_cypher",
+        "priority": 2,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_gq_discover",
+      "target_id": "state_gq_cypher",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "always",
+        "priority": 1,
+        "stream_id": "stream_schema_agents_and_workflows_v1"
+      }
+    },
+    {
+      "source_id": "state_gq_cypher",
+      "target_id": "state_gq_done",
+      "relation": "transitions_to",
+      "properties": {
+        "condition": "always",
+        "priority": 1,
         "stream_id": "stream_schema_agents_and_workflows_v1"
       }
     }
