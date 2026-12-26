@@ -3722,7 +3722,8 @@ impl GraphStore {
     ) -> Result<ViewDiffStats> {
         use std::collections::{BTreeSet, HashMap, HashSet};
 
-        let like_pat = Self::escape_like_prefix(target_id);
+        let prefix_start = format!("{target_id}/");
+        let prefix_end = format!("{target_id}0");
         let tx = self.conn.transaction()?;
         let (ident_id, ident_kind): (i64, String) = tx
             .query_row(
@@ -3738,7 +3739,8 @@ impl GraphStore {
             )));
         }
 
-        // Load existing live nodes for target_id and target_id/%
+        // Load existing live nodes for target_id and target_id/% using B-tree index range seek
+        // on uidx_nodes_latest(identity_id, id) WHERE is_latest = 1.
         let mut existing_nodes: HashMap<String, (String, String, String)> = HashMap::new();
         {
             let mut stmt = tx.prepare(
@@ -3747,9 +3749,9 @@ impl GraphStore {
                  WHERE identity_id = ?1
                    AND is_latest = 1
                    AND op = 'upsert'
-                   AND (id = ?2 OR id LIKE ?3 ESCAPE '\\')",
+                   AND (id = ?2 OR (id >= ?3 AND id < ?4))",
             )?;
-            let rows = stmt.query_map(params![ident_id, target_id, like_pat], |r| {
+            let rows = stmt.query_map(params![ident_id, target_id, prefix_start, prefix_end], |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
@@ -3774,17 +3776,17 @@ impl GraphStore {
                  WHERE identity_id = ?1
                    AND is_latest = 1
                    AND op = 'upsert'
-                   AND (source_id = ?2 OR source_id LIKE ?3 ESCAPE '\\' OR target_id = ?2)"
+                   AND (source_id = ?2 OR (source_id >= ?3 AND source_id < ?4) OR target_id = ?2)"
             } else {
                 "SELECT edge_id, source_id, relation, target_id, properties
                  FROM edges
                  WHERE identity_id = ?1
                    AND is_latest = 1
                    AND op = 'upsert'
-                   AND (source_id = ?2 OR source_id LIKE ?3 ESCAPE '\\')"
+                   AND (source_id = ?2 OR (source_id >= ?3 AND source_id < ?4))"
             };
             let mut stmt = tx.prepare(sql)?;
-            let rows = stmt.query_map(params![ident_id, target_id, like_pat], |r| {
+            let rows = stmt.query_map(params![ident_id, target_id, prefix_start, prefix_end], |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
@@ -3927,6 +3929,301 @@ impl GraphStore {
             }
             last_commit_seq = cs;
             stats.edges_tombstoned += 1;
+        }
+
+        tx.commit()?;
+
+        if let Some(first_cs) = first_commit_seq {
+            self.emit_commit(CommitNotice {
+                prev_frontier: first_cs.saturating_sub(1),
+                new_frontier: last_commit_seq,
+                touched_streams: vec![view_stream_id.to_string()],
+                touched_node_types: touched_node_types.into_iter().collect(),
+                touched_relations: touched_relations.into_iter().collect(),
+                has_tombstone: stats.nodes_tombstoned > 0 || stats.edges_tombstoned > 0,
+            });
+        }
+
+        Ok(stats)
+    }
+
+    /// Batched variant of [`apply_view_entity_diff`]: reconciles multiple target entities inside
+    /// a single SQLite transaction, loading existing live nodes/edges for `view_stream_id` once
+    /// so importing or reconciling hundreds of OS PIM records is $O(N)$ instead of $O(N \cdot M)$.
+    pub fn apply_view_entity_diffs_batch(
+        &mut self,
+        view_stream_id: &str,
+        batch: &[(String, Vec<DesiredNode>, Vec<DesiredEdge>)],
+        timestamp: i64,
+    ) -> Result<ViewDiffStats> {
+        use std::collections::{BTreeSet, HashMap, HashSet};
+
+        if batch.is_empty() {
+            return Ok(ViewDiffStats::default());
+        }
+        if batch.len() == 1 {
+            let (tid, nodes, edges) = &batch[0];
+            return self.apply_view_entity_diff(view_stream_id, tid, nodes, edges, timestamp);
+        }
+
+        let tx = self.conn.transaction()?;
+        let (ident_id, ident_kind): (i64, String) = tx
+            .query_row(
+                "SELECT id, kind FROM identities WHERE identifier = ?1 LIMIT 1",
+                params![view_stream_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or_else(|| StoreError::StreamNotFound(view_stream_id.to_string()))?;
+        if ident_kind != "view" {
+            return Err(StoreError::InvalidData(format!(
+                "apply_view_entity_diffs_batch requires kind='view' stream, got '{ident_kind}' for '{view_stream_id}'"
+            )));
+        }
+
+        let batch_targets: HashSet<&str> = batch.iter().map(|(tid, _, _)| tid.as_str()).collect();
+        let owner_for = |id: &str| -> Option<&str> {
+            if let Some(&t) = batch_targets.get(id) {
+                return Some(t);
+            }
+            if let Some((prefix, _)) = id.split_once('/') {
+                if let Some(&t) = batch_targets.get(prefix) {
+                    return Some(t);
+                }
+            }
+            None
+        };
+
+        // Load all live nodes for this view stream once and bucket by target_id.
+        let mut nodes_by_target: HashMap<String, HashMap<String, (String, String, String)>> =
+            HashMap::new();
+        {
+            let mut stmt = tx.prepare(
+                "SELECT id, type, name, properties
+                 FROM nodes
+                 WHERE identity_id = ?1
+                   AND is_latest = 1
+                   AND op = 'upsert'",
+            )?;
+            let rows = stmt.query_map(params![ident_id], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            })?;
+            for r in rows {
+                let (id, ty, name, props) = r?;
+                if let Some(owner) = owner_for(&id) {
+                    nodes_by_target
+                        .entry(owner.to_string())
+                        .or_default()
+                        .insert(id, (ty, name, props));
+                }
+            }
+        }
+
+        // Load all live edges for this view stream once and bucket by source root (+ incoming target for deletes).
+        let mut edges_by_target: HashMap<
+            String,
+            HashMap<String, (String, String, String, String)>,
+        > = HashMap::new();
+        let mut incoming_edges_by_target: HashMap<
+            String,
+            HashMap<String, (String, String, String, String)>,
+        > = HashMap::new();
+        {
+            let mut stmt = tx.prepare(
+                "SELECT edge_id, source_id, relation, target_id, properties
+                 FROM edges
+                 WHERE identity_id = ?1
+                   AND is_latest = 1
+                   AND op = 'upsert'",
+            )?;
+            let rows = stmt.query_map(params![ident_id], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                ))
+            })?;
+            for r in rows {
+                let (eid, src, rel, tgt, props) = r?;
+                if let Some(owner) = owner_for(&src) {
+                    edges_by_target
+                        .entry(owner.to_string())
+                        .or_default()
+                        .insert(eid.clone(), (src.clone(), rel.clone(), tgt.clone(), props.clone()));
+                }
+                if batch_targets.contains(tgt.as_str()) {
+                    incoming_edges_by_target
+                        .entry(tgt.clone())
+                        .or_default()
+                        .insert(eid, (src, rel, tgt, props));
+                }
+            }
+        }
+
+        let mut stats = ViewDiffStats::default();
+        let mut first_commit_seq: Option<u64> = None;
+        let mut last_commit_seq: u64 = 0;
+        let mut touched_node_types: BTreeSet<String> = BTreeSet::new();
+        let mut touched_relations: BTreeSet<String> = BTreeSet::new();
+
+        for (target_id, desired_nodes, desired_edges) in batch {
+            let existing_nodes = nodes_by_target.entry(target_id.clone()).or_default();
+
+            // 1. Node upserts
+            let mut desired_node_ids: HashSet<&str> = HashSet::with_capacity(desired_nodes.len());
+            for dn in desired_nodes {
+                desired_node_ids.insert(dn.id.as_str());
+                let canon_props = canonical_json_string(&dn.properties)?;
+                let unchanged = existing_nodes.get(&dn.id).map_or(false, |(t, n, p)| {
+                    t == &dn.node_type && n == &dn.name && p == &canon_props
+                });
+                if !unchanged {
+                    let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+                    let cs = Self::insert_node_event_tx(
+                        &tx,
+                        ident_id,
+                        seq,
+                        EventOp::Upsert,
+                        &dn.id,
+                        &dn.node_type,
+                        &dn.name,
+                        &canon_props,
+                        timestamp,
+                    )?;
+                    if first_commit_seq.is_none() {
+                        first_commit_seq = Some(cs);
+                    }
+                    last_commit_seq = cs;
+                    if !dn.node_type.is_empty() {
+                        touched_node_types.insert(dn.node_type.clone());
+                    }
+                    existing_nodes.insert(
+                        dn.id.clone(),
+                        (dn.node_type.clone(), dn.name.clone(), canon_props),
+                    );
+                    stats.nodes_upserted += 1;
+                }
+            }
+
+            // 2. Node tombstones
+            let mut removed_node_ids: Vec<String> = existing_nodes
+                .keys()
+                .filter(|id| !desired_node_ids.contains(id.as_str()))
+                .cloned()
+                .collect();
+            removed_node_ids.sort();
+            for rid in removed_node_ids {
+                let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+                let cs = Self::insert_node_event_tx(
+                    &tx,
+                    ident_id,
+                    seq,
+                    EventOp::Tombstone,
+                    &rid,
+                    "",
+                    "",
+                    "{}",
+                    timestamp,
+                )?;
+                if first_commit_seq.is_none() {
+                    first_commit_seq = Some(cs);
+                }
+                last_commit_seq = cs;
+                existing_nodes.remove(&rid);
+                stats.nodes_tombstoned += 1;
+            }
+
+            // 3. Edge upserts & tombstones
+            let existing_edges = edges_by_target.entry(target_id.clone()).or_default();
+            if desired_nodes.is_empty() {
+                if let Some(inc) = incoming_edges_by_target.remove(target_id.as_str()) {
+                    for (eid, tuple) in inc {
+                        existing_edges.entry(eid).or_insert(tuple);
+                    }
+                }
+            }
+
+            let mut desired_edge_ids: HashSet<&str> = HashSet::with_capacity(desired_edges.len());
+            for de in desired_edges {
+                desired_edge_ids.insert(de.edge_id.as_str());
+                let canon_props = canonical_json_string(&de.properties)?;
+                let unchanged = existing_edges
+                    .get(&de.edge_id)
+                    .map_or(false, |(s, r, t, p)| {
+                        s == &de.source_id
+                            && r == &de.relation
+                            && t == &de.target_id
+                            && p == &canon_props
+                    });
+                if !unchanged {
+                    let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+                    let cs = Self::insert_edge_event_tx(
+                        &tx,
+                        ident_id,
+                        seq,
+                        EventOp::Upsert,
+                        &de.edge_id,
+                        &de.source_id,
+                        &de.relation,
+                        &de.target_id,
+                        &canon_props,
+                        timestamp,
+                    )?;
+                    if first_commit_seq.is_none() {
+                        first_commit_seq = Some(cs);
+                    }
+                    last_commit_seq = cs;
+                    if !de.relation.is_empty() {
+                        touched_relations.insert(de.relation.clone());
+                    }
+                    existing_edges.insert(
+                        de.edge_id.clone(),
+                        (
+                            de.source_id.clone(),
+                            de.relation.clone(),
+                            de.target_id.clone(),
+                            canon_props,
+                        ),
+                    );
+                    stats.edges_upserted += 1;
+                }
+            }
+
+            let mut removed_edge_ids: Vec<String> = existing_edges
+                .keys()
+                .filter(|eid| !desired_edge_ids.contains(eid.as_str()))
+                .cloned()
+                .collect();
+            removed_edge_ids.sort();
+            for eid in removed_edge_ids {
+                if let Some((src, rel, tgt, _)) = existing_edges.remove(&eid) {
+                    let (_, seq) = Self::claim_next_seq_tx(&tx, view_stream_id)?;
+                    let cs = Self::insert_edge_event_tx(
+                        &tx,
+                        ident_id,
+                        seq,
+                        EventOp::Tombstone,
+                        &eid,
+                        &src,
+                        &rel,
+                        &tgt,
+                        "{}",
+                        timestamp,
+                    )?;
+                    if first_commit_seq.is_none() {
+                        first_commit_seq = Some(cs);
+                    }
+                    last_commit_seq = cs;
+                    stats.edges_tombstoned += 1;
+                }
+            }
         }
 
         tx.commit()?;
